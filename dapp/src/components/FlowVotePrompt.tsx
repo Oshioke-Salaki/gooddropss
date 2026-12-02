@@ -37,12 +37,27 @@ let dismissedThisVisit = false;
 const anyDialogOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
 const HIDDEN_ON = ["/admin", "/auth", "/switch-to-email", "/renew", "/qa"];
 
-async function readBallot(address: Address): Promise<Ballot> {
+async function readBallot(address: Address, blockNumber?: bigint): Promise<Ballot> {
+  const at = blockNumber ? { blockNumber } : {};
   const [voter, votes] = await Promise.all([
-    publicClient.readContract({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "getVoter", args: [address] }),
-    publicClient.readContract({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "getVotes", args: [address] }),
+    publicClient.readContract({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "getVoter", args: [address], ...at }),
+    publicClient.readContract({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "getVotes", args: [address], ...at }),
   ]);
   return toBallot(voter, votes);
+}
+
+/**
+ * Does the chain show GoodDrops with at least `target` of this wallet's votes?
+ * Retries for a few seconds: right after a vote, a read can land on an RPC node
+ * that is a block behind and still show the old number.
+ */
+async function voteLanded(address: Address, target: number, blockNumber?: bigint): Promise<boolean> {
+  for (let i = 0; i < 6; i++) {
+    const b = await readBallot(address, i === 0 ? blockNumber : undefined).catch(() => null);
+    if (b && b.forUs >= target) return true;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return false;
 }
 
 /** Checked once per wallet per visit. */
@@ -130,6 +145,8 @@ export function FlowVotePrompt() {
     busy.current = true;
     setError("");
     const a = address as Address;
+    // Set once a vote is sent: from then on, the chain decides what we show.
+    let target = 0;
     try {
       let b = await readBallot(a);
 
@@ -189,15 +206,25 @@ export function FlowVotePrompt() {
       // Check it would go through before asking the wallet, so a problem shows
       // its real reason instead of a failed send.
       await publicClient.simulateContract({ ...params, account: a });
+      const goal = b.forUs + b.available;
       const hash = await writeContractAsync(params as never, { onToppingUp: () => setPhase("toppingUp") });
+      target = goal;
       setPhase("voting");
       const rc = await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
       if (rc.status !== "success") throw new Error("vote reverted");
-      const after = await readBallot(a).catch(() => null);
-      if (after && after.forUs < b.forUs + b.available) throw new Error("vote not recorded");
+      // A confirmed vote is the proof. Read it back at the vote's own block (and
+      // retry) so a node that's a block behind can't make it look like it failed.
+      if (!(await voteLanded(a, goal, rc.blockNumber))) throw new Error("vote not recorded");
       track("flow_vote_cast", { points: b.available });
       setPhase("done");
     } catch (e) {
+      // Before showing any error, ask the chain: the vote may have gone through
+      // even if waiting for it timed out or a read was stale.
+      if (target > 0 && (await voteLanded(a, target))) {
+        track("flow_vote_cast", { points: target });
+        setPhase("done");
+        return;
+      }
       const msg = e instanceof Error ? e.message : String(e);
       const fe = friendlyClaimError(e);
       if (fe.kind === "rejected") { setPhase("ask"); return; }
