@@ -125,7 +125,13 @@ export type InviteReason =
   | "taken"      // rejected: someone else invited them first
   | "expired";   // rejected: waited too long without qualifying
 
-export interface InviteResult { status: InviteStatus; reason?: InviteReason; referrer?: string }
+export interface InviteResult {
+  status: InviteStatus; reason?: InviteReason; referrer?: string;
+  /** Whole G$ welcome the invitee was just given for joining (sponsored invite bonus). */
+  bonusG?: number;
+  /** Who sponsors that welcome, e.g. "GoodCash". */
+  bonusFrom?: string;
+}
 
 /** Terminal = nothing more will ever happen for this invite. */
 export function isFinalInvite(status: InviteStatus): boolean {
@@ -139,6 +145,7 @@ export function isFinalInvite(status: InviteStatus): boolean {
 export function inviteOutcome(r: InviteResult, name: string): { tone: "ok" | "info" | "error"; text: string } {
   switch (r.status) {
     case "credited":
+      if (r.bonusG) return { tone: "ok", text: `Your invite from ${name} counted, and ${r.bonusG.toLocaleString("en-US")} G$${r.bonusFrom ? ` from ${r.bonusFrom}` : ""} is on its way to your wallet as a welcome. Thanks for joining!` };
       return { tone: "ok", text: `Your invite from ${name} counted. Thanks for joining!` };
     case "already":
       return { tone: "ok", text: `You're already counted as ${name}'s invite.` };

@@ -13,10 +13,11 @@ import {
   type Phase, type BoardEntry,
 } from "./shared";
 
-interface ClaimerRef { root: string; username: string | null; referred: boolean; gG: number }
+interface ClaimerRef { root: string; username: string | null; referred: boolean; gG: number; big?: boolean }
 interface Participant {
   root: string; username: string | null;
-  reach: number; claims: number; refs: number; depth: number; downline: number; base: number;
+  reach: number; reachPts?: number; bigReach?: number; claims: number; refs: number;
+  depth: number; depthFresh?: number; downline: number; base: number;
   score: number; dropsClaimed: number; gDropped: number;
   rank: number; prizeG: number; claimers: ClaimerRef[];
 }
@@ -25,7 +26,11 @@ interface Data {
   ok: boolean;
   phase: Phase;
   stats: Stats;
-  config: { startsAt: number; endsAt: number; potWei: string; tiers: number[]; minDropWei: string | null; downlineWeights: number[] | null; referralBonusWeight: number | null };
+  config: {
+    startsAt: number; endsAt: number; potWei: string; tiers: number[]; minDropWei: string | null;
+    downlineWeights: number[] | null; legacyDownlineWeights?: number[] | null;
+    bigDropWei?: string | null; bigDropPoints?: number | null; referralBonusWeight: number | null;
+  };
   participants: Participant[];
   you: (Participant & { rank: number | null }) | null;
 }
@@ -39,12 +44,14 @@ interface Props {
   onPhase?: (p: Phase) => void;
   /** The page's run-up banner already shows the start countdown. */
   runUp?: boolean;
+  /** The sponsored invite bonus, when it is the current referral competition. */
+  inviteBonus?: { bonusG: number; sponsor: string } | null;
 }
 
 // The POINTS competition: drop + claim + refer + downline network bonus, top-N
 // split the pot. Only mounted while its tab is selected, so switching tabs never
 // pays for the other board's computation.
-export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runUp }: Props) {
+export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runUp, inviteBonus }: Props) {
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -95,10 +102,17 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
   const minDropG = cfg?.minDropWei ? Math.round(Number(cfg.minDropWei) / 1e18) : 0;
   const dw = cfg?.downlineWeights ?? [0.25, 0.1];
   const l1Pct = Math.round((dw[0] ?? 0) * 100), l2Pct = Math.round((dw[1] ?? 0) * 100);
+  // Your older team (referred before this season) counts for less, when set.
+  const lw = cfg?.legacyDownlineWeights ?? null;
+  const oldL1Pct = lw ? Math.round((lw[0] ?? 0) * 100) : null, oldL2Pct = lw ? Math.round((lw[1] ?? 0) * 100) : null;
+  const splitTeam = oldL1Pct !== null && (oldL1Pct !== l1Pct || oldL2Pct !== l2Pct);
+  const bigDropG = cfg?.bigDropWei ? Math.round(Number(cfg.bigDropWei) / 1e18) : 0;
+  const bigPts = cfg?.bigDropPoints ?? 1;
+  const hasBig = bigDropG > 0 && bigPts > 1;
   const refWeight = cfg?.referralBonusWeight ?? 1;
   const refPts = `${refWeight} point${refWeight === 1 ? "" : "s"}`;
   const stats = data?.stats;
-  const other = useOtherStanding("/api/comp/referrals", address);
+  const other = useOtherStanding(inviteBonus ? "/api/comp/invite-bonus" : "/api/comp/referrals", address);
   const you = data?.you ?? null;
   // Stable unless the data changes — the memos below key on it, and a fresh
   // [] every render made them all recompute on every render.
@@ -139,10 +153,10 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
   const details = (p: Participant) => (
     <>
       <div className="flex flex-wrap gap-2">
-        <Chip tone="surface">{p.reach} drop pts</Chip>
+        <Chip tone="surface">{fmtScore(p.reachPts ?? p.reach)} drop pts{p.bigReach ? ` · ${p.bigReach} big` : ""}</Chip>
         <Chip tone="surface">{p.claims} claim pts</Chip>
-        <Chip tone="surface">{p.refs} referral pts</Chip>
-        {p.depth > 0 && <Chip tone="surface">+{fmtScore(p.depth)} network · {p.downline}</Chip>}
+        <Chip tone="surface">{fmtScore(p.refs * refWeight)} referral pts</Chip>
+        {p.depth > 0 && <Chip tone="surface">+{fmtScore(p.depth)} team · {p.downline}{p.depthFresh ? ` · ${fmtScore(p.depthFresh)} from this season` : ""}</Chip>}
         {p.prizeG > 0 && <Chip tone="brand" icon={<Gift strokeWidth={2} />}>In the money · {p.prizeG.toLocaleString()} G$</Chip>}
       </div>
       <div>
@@ -245,10 +259,14 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
             {cfg && (
               <HowToPlay title="How to play" open={howOpen} onToggle={() => setHowOpen((v) => !v)}>
                 <ol className="flex flex-col gap-y-4">
-                  <HowStep n={1}><b>Drop</b> G$ around town{minDropG > 0 ? <> (at least <b>{minDropG.toLocaleString()} G$</b> a drop)</> : ""} and get people to claim it. Each <b>different person</b> who claims your drop is <b>1 point</b>.</HowStep>
+                  <HowStep n={1}><b>Drop</b> G$ around town{minDropG > 0 ? <> (at least <b>{minDropG.toLocaleString()} G$</b> a drop)</> : ""} and get people to claim it. Each <b>different person</b> who claims your drop is <b>1 point</b>{hasBig ? <>, or <b>{bigPts} points</b> if they claimed a drop of <b>{bigDropG.toLocaleString()} G$ or more</b></> : ""}.</HowStep>
                   <HowStep n={2}><b>Claim</b> other people&apos;s drops too. Each <b>different person</b> whose drop you claim is <b>1 point</b>.</HowStep>
-                  <HowStep n={3}><b>Refer</b> new people with your link. Each friend who joins, verifies and plays is <b>{refPts}</b>.</HowStep>
-                  <HowStep n={4}><b>Grow a team.</b> You also earn <b>{l1Pct}%</b> of the points your referrals score, and <b>{l2Pct}%</b> of the points their referrals score.</HowStep>
+                  <HowStep n={3}><b>Refer</b> new people with your link. Each friend who joins, verifies and plays is <b>{refPts}</b>.{inviteBonus ? <> They also get <b>{inviteBonus.bonusG.toLocaleString()} G$</b> from {inviteBonus.sponsor} while spots last.</> : null}</HowStep>
+                  {splitTeam ? (
+                    <HowStep n={4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. Your older team still counts, at <b>{oldL1Pct}%</b> and <b>{oldL2Pct}%</b>, so new players can win too.</HowStep>
+                  ) : (
+                    <HowStep n={4}><b>Grow a team.</b> You also earn <b>{l1Pct}%</b> of the points your referrals score, and <b>{l2Pct}%</b> of the points their referrals score.</HowStep>
+                  )}
                 </ol>
                 <p className="text-sm/[150%] text-nav-muted">
                   Each person counts once for a drop and once for a claim, so the way to climb is to reach and claim with as many
@@ -285,7 +303,9 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                 label="Referral competition"
                 icon={<UserPlus className="w-5 h-5" strokeWidth={1.75} />}
                 standing={other}
-                detail={other?.rank ? `${fmtG(other.earnedWei)} G$ earned there` : "Earn G$ for every friend you bring"}
+                detail={inviteBonus
+                  ? (other?.count ? `${other.count} friend${other.count === 1 ? "" : "s"} brought in there` : `Friends you invite get ${inviteBonus.bonusG.toLocaleString()} G$ from ${inviteBonus.sponsor}`)
+                  : other?.rank ? `${fmtG(other.earnedWei)} G$ earned there` : "Earn G$ for every friend you bring"}
                 onSwitch={onSwitch}
               />
             </section>

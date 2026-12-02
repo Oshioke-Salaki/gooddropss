@@ -1,6 +1,7 @@
 "use client";
 import { Trophy, UserPlus, ArrowRight, CalendarDays } from "lucide-react";
 import { coveredReferralSlots, podiumWei, type CompConfig, type RefCompConfig } from "@/lib/competition";
+import { inviteBonusG, inviteBonusSlots, type InviteBonusConfig } from "@/lib/inviteBonus";
 import { Countdown, fmtG, useNow } from "./shared";
 
 // Start/end in WAT: the season is run from Nigeria and every flyer quotes WAT,
@@ -16,15 +17,19 @@ const endLabel = (sec: number) => when(sec - 1, { weekday: "short", day: "numeri
  * The run-up to a season: one countdown, the combined prize, and a card per
  * competition that jumps to its board (rules and prizes live there).
  */
-export function SeasonRunUp({ points, refs, onPick }: {
+export function SeasonRunUp({ points, refs, bonus, onPick }: {
   points: CompConfig;
   refs: RefCompConfig;
+  /** The sponsored invite bonus, when it is the current referral competition. */
+  bonus?: InviteBonusConfig | null;
   onPick: (tab: "points" | "referrals") => void;
 }) {
   const now = useNow(); // ticks here only, so the boards below don't re-render each second
-  const startsAt = Math.min(points.startsAt, refs.startsAt);
-  const endsAt = Math.max(points.endsAt, refs.endsAt);
-  const totalWei = (BigInt(points.potWei) + BigInt(refs.potWei) + BigInt(podiumWei(refs))).toString();
+  const ref = bonus ?? refs;
+  const startsAt = Math.min(points.startsAt, ref.startsAt);
+  const endsAt = Math.max(points.endsAt, ref.endsAt);
+  const refPotWei = bonus ? BigInt(bonus.potWei) : BigInt(refs.potWei) + BigInt(podiumWei(refs));
+  const totalWei = (BigInt(points.potWei) + refPotWei).toString();
   const perRefG = Math.round(Number(refs.perReferralWei) / 1e18);
   const winners = points.tiers.length;
   const slots = coveredReferralSlots(refs);
@@ -66,17 +71,31 @@ export function SeasonRunUp({ points, refs, onPick }: {
           cta="Prizes and rules"
           onClick={() => onPick("points")}
         />
-        <CompCard
-          icon={<UserPlus className="w-5 h-5" strokeWidth={1.75} />}
-          name="Referral competition"
-          pot={fmtG(refs.potWei)}
-          lines={[
-            `${perRefG.toLocaleString()} G$ for every friend who joins`,
-            `Unlock at ${refs.threshold} referrals, then paid as you go · ${slots} paid spots`,
-          ]}
-          cta="How it works"
-          onClick={() => onPick("referrals")}
-        />
+        {bonus ? (
+          <CompCard
+            icon={<UserPlus className="w-5 h-5" strokeWidth={1.75} />}
+            name={`Referral competition · sponsored by ${bonus.sponsor}`}
+            pot={fmtG(bonus.potWei)}
+            lines={[
+              `Every new friend you invite gets ${inviteBonusG(bonus).toLocaleString()} G$`,
+              `${inviteBonusSlots(bonus)} spots, first come, first served`,
+            ]}
+            cta="How it works"
+            onClick={() => onPick("referrals")}
+          />
+        ) : (
+          <CompCard
+            icon={<UserPlus className="w-5 h-5" strokeWidth={1.75} />}
+            name="Referral competition"
+            pot={fmtG(refs.potWei)}
+            lines={[
+              `${perRefG.toLocaleString()} G$ for every friend who joins`,
+              `Unlock at ${refs.threshold} referrals, then paid as you go · ${slots} paid spots`,
+            ]}
+            cta="How it works"
+            onClick={() => onPick("referrals")}
+          />
+        )}
       </div>
     </section>
   );

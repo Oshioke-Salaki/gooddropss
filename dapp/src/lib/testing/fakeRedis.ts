@@ -7,6 +7,14 @@
 
 type Entry = { kind: "str"; v: string; exp?: number } | { kind: "set"; v: Set<string> } | { kind: "zset"; v: Map<string, number> };
 
+// Upstash parses JSON, but keeps a number too big to be exact (a wei amount) as
+// its original text, so precision is never lost. Checked against production.
+function parseLikeUpstash(v: string): unknown {
+  let out: unknown;
+  try { out = JSON.parse(v); } catch { return v; }
+  return typeof out === "number" && !Number.isSafeInteger(out) && /^-?\d+$/.test(v) ? v : out;
+}
+
 export class FakeRedis {
   private m = new Map<string, Entry>();
   /** Milliseconds "now" for expiry. Tests can move it. */
@@ -36,7 +44,7 @@ export class FakeRedis {
     this.log.push("get");
     const e = this.live(key);
     if (!e || e.kind !== "str") return null;
-    try { return JSON.parse(e.v) as T; } catch { return e.v as T; }
+    return parseLikeUpstash(e.v) as T;
   }
   async set(key: string, value: unknown, opts: { nx?: boolean; ex?: number; px?: number } = {}): Promise<"OK" | null> {
     this.log.push("set");
@@ -45,6 +53,24 @@ export class FakeRedis {
     const exp = opts.ex ? this.clock + opts.ex * 1000 : opts.px ? this.clock + opts.px : undefined;
     this.m.set(key, { kind: "str", v, exp });
     return "OK";
+  }
+  async mget<T = unknown[]>(...ks: string[]): Promise<T> {
+    this.log.push("mget");
+    const out: unknown[] = [];
+    for (const k of ks) {
+      const e = this.live(k);
+      if (!e || e.kind !== "str") { out.push(null); continue; }
+      out.push(parseLikeUpstash(e.v));
+    }
+    return out as T;
+  }
+  /** One page holding every match (cursor "0"): enough for the code's scan loops. */
+  async scan(_cursor: string | number, opts: { match?: string; count?: number } = {}): Promise<[string, string[]]> {
+    this.log.push("scan");
+    const pat = opts.match ?? "*";
+    const prefix = pat.endsWith("*") ? pat.slice(0, -1) : null;
+    const ks = [...this.m.keys()].filter((k) => this.live(k) && (prefix !== null ? k.startsWith(prefix) : k === pat));
+    return ["0", ks];
   }
   async del(...ks: string[]): Promise<number> {
     this.log.push("del");
@@ -101,10 +127,36 @@ export class FakeRedis {
     const lo = min === "-inf" ? -Infinity : Number(min), hi = max === "+inf" ? Infinity : Number(max);
     return [...(this.zset(key)?.values() ?? [])].filter((s) => s >= lo && s <= hi).length;
   }
-  async zrange<T = string[]>(key: string, start: number, stop: number): Promise<T> {
+  /**
+   * By rank (start/stop), or by score with { byScore: true } (both ends
+   * inclusive, like Upstash). { withScores: true } flattens to [member, score, ...];
+   * { rev: true } reverses the order.
+   */
+  async zrange<T = string[]>(key: string, start: number | string, stop: number | string, opts: { byScore?: boolean; withScores?: boolean; rev?: boolean } = {}): Promise<T> {
     this.log.push("zrange");
-    const rows = [...(this.zset(key)?.entries() ?? [])].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).map(([m]) => m);
-    return rows.slice(start, stop < 0 ? rows.length + stop + 1 : stop + 1) as T;
+    let rows = [...(this.zset(key)?.entries() ?? [])].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+    if (opts.byScore) {
+      const lo = start === "-inf" ? -Infinity : Number(start), hi = stop === "+inf" ? Infinity : Number(stop);
+      rows = rows.filter(([, sc]) => sc >= lo && sc <= hi);
+      if (opts.rev) rows.reverse();
+    } else {
+      if (opts.rev) rows.reverse();
+      const a = Number(start), b = Number(stop);
+      rows = rows.slice(a, b < 0 ? rows.length + b + 1 : b + 1);
+    }
+    return (opts.withScores ? rows.flatMap(([m, sc]) => [m, sc]) : rows.map(([m]) => m)) as T;
+  }
+  /** Queues calls and runs them in order on exec(), like an Upstash pipeline. */
+  pipeline() {
+    const calls: (() => Promise<unknown>)[] = [];
+    const self = this as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+    const p: Record<string, unknown> = {
+      exec: async <T>() => { const out: unknown[] = []; for (const c of calls) out.push(await c()); return out as T; },
+    };
+    for (const name of ["get", "set", "zrange", "zscore", "zadd", "sadd", "smembers", "scard", "incr", "incrby", "del", "expire"]) {
+      p[name] = (...args: unknown[]) => { calls.push(() => self[name](...args)); return p; };
+    }
+    return p as { exec<T = unknown[]>(): Promise<T> } & Record<string, (...a: unknown[]) => unknown>;
   }
   async zremrangebyscore(key: string, min: number, max: number): Promise<number> {
     this.log.push("zremrangebyscore");
@@ -117,5 +169,5 @@ export class FakeRedis {
   has(key: string): boolean { return !!this.live(key); }
   members(key: string): string[] { return [...(this.set_(key) ?? [])].sort(); }
   zmembers(key: string): [string, number][] { return [...(this.zset(key)?.entries() ?? [])].sort((a, b) => a[1] - b[1]); }
-  writes(): string[] { return this.log.filter((c) => !["get", "scard", "smembers", "srandmember", "zcount", "zrange"].includes(c)); }
+  writes(): string[] { return this.log.filter((c) => !["get", "mget", "scan", "scard", "smembers", "srandmember", "zcount", "zrange"].includes(c)); }
 }

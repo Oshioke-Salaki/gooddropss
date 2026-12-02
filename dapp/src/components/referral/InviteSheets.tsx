@@ -6,6 +6,7 @@ import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useProfile } from "@/hooks/useProfile";
 import { friendlyClaimError } from "@/lib/claimErrors";
 import { InviteRequestError } from "@/hooks/useReferral";
+import { useInviteBonusOffer } from "@/hooks/useInviteBonusOffer";
 import {
   inviteOutcome, isFinalInvite, parseInviterInput, shortAddress,
   type InviteResult,
@@ -46,6 +47,18 @@ function Outcome({ result, name, onClose }: { result: InviteResult; name: string
   );
 }
 
+// ── The welcome, when an invite that counted came with a sponsored bonus ─────
+
+/** Shown once when a background-accepted invite counts and brings a welcome bonus. */
+export function WelcomeBonusSheet({ result, referrer, onClose }: { result: InviteResult; referrer: string; onClose: () => void }) {
+  const name = useInviterName(referrer);
+  return (
+    <Sheet title="Welcome to GoodDrops" onClose={onClose} zIndex={Z} width={420}>
+      <Outcome result={result} name={name} onClose={onClose} />
+    </Sheet>
+  );
+}
+
 // ── "You were invited": for wallets that show a prompt ───────────────────────
 
 /**
@@ -60,6 +73,7 @@ export function ConfirmInviteSheet({ referrer, accept, onClose }: {
   onClose: (final: boolean) => void;
 }) {
   const name = useInviterName(referrer);
+  const offer = useInviteBonusOffer();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<InviteResult | null>(null);
@@ -82,6 +96,13 @@ export function ConfirmInviteSheet({ referrer, accept, onClose }: {
           <p className="text-base/[150%] text-heading">
             <span className="font-medium">{name}</span> invited you to GoodDrops. Confirm it so they get credit when you start hunting.
           </p>
+          {offer && (
+            <p className="w-full rounded-2xl bg-brand-soft text-heading text-sm/[150%] px-4 py-3">
+              New here? You get <span className="font-medium">{offer.bonusG.toLocaleString("en-US")} G$</span>
+              {offer.sponsor ? <> from {offer.sponsor}</> : null} once you verify and find or hide your first drop.
+              Only {offer.spotsLeft} spot{offer.spotsLeft === 1 ? "" : "s"} left.
+            </p>
+          )}
           <button type="button" onClick={confirm} disabled={busy}
             className="w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed">
             {busy && <Loader2 className="w-5 h-5 animate-spin" />}

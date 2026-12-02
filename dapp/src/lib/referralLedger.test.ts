@@ -337,3 +337,45 @@ describe("creditReferral", () => {
     expect(redis.zmembers(keys.referralCredited(REF_ROOT))[0][1]).toBe(world.now - 1000);
   });
 });
+
+// ── The invite bonus hand-off ───────────────────────────────────────────────
+
+describe("welcome bonus hand-off", () => {
+  it("tells the hook the invitee's own wallet, and passes the welcome back to them", async () => {
+    qualify(NEW);
+    await offerInvite(asRedis(redis), NEW, REF, deps());
+    const seen: { inviteeWallet?: string }[] = [];
+    const d = { ...deps(), onCredited: async (c: { inviteeWallet?: string }) => { seen.push(c); return { bonusG: 6_000 }; } };
+    const r = await settleInvite(asRedis(redis), NEW, d);
+    expect(r).toMatchObject({ status: "credited", referrer: REF_ROOT, bonusG: 6_000 });
+    expect(seen).toEqual([expect.objectContaining({ inviteeWallet: NEW })]);
+  });
+
+  it("no bonus from the hook means no bonus in the answer", async () => {
+    qualify(NEW);
+    await offerInvite(asRedis(redis), NEW, REF, deps());
+    const r = await settleInvite(asRedis(redis), NEW, deps());
+    expect(r.status).toBe("credited");
+    expect(r.bonusG).toBeUndefined();
+  });
+
+  it("a hook that throws never undoes the referral", async () => {
+    qualify(NEW);
+    await offerInvite(asRedis(redis), NEW, REF, deps());
+    const d = { ...deps(), onCredited: async () => { throw new Error("payout down"); } };
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await settleInvite(asRedis(redis), NEW, d)).status).toBe("credited");
+    expect(await redis.get(keys.referredBy(NEW))).toBe(REF_ROOT);
+    spy.mockRestore();
+  });
+
+  it("an already-counted referral never fires the hook again, so no second welcome", async () => {
+    qualify(NEW);
+    await offerInvite(asRedis(redis), NEW, REF, deps());
+    await settleInvite(asRedis(redis), NEW, deps());
+    const onCredited = vi.fn(async () => ({ bonusG: 6_000 }));
+    const again = await creditReferral(asRedis(redis), { inviteeRoot: NEW, inviteeWallet: NEW, account: REF_ROOT, referrerWallet: REF, referrerRoot: REF_ROOT, at: world.now }, { onCredited });
+    expect(onCredited).not.toHaveBeenCalled();
+    expect(again.bonusG).toBeUndefined();
+  });
+});

@@ -148,3 +148,13 @@ describe("wallets and names", () => {
     expect(shortAddress("0x1234567890abcdef1234567890abcdef12345678")).toBe("0x1234…5678");
   });
 });
+
+describe("inviteOutcome with a welcome bonus", () => {
+  it("tells the invitee the welcome is on its way, with the amount", () => {
+    const o = inviteOutcome({ status: "credited", bonusG: 6000, bonusFrom: "GoodCash" }, "@ada");
+    expect(o.tone).toBe("ok");
+    expect(o.text).toContain("6,000 G$");
+    expect(o.text).toContain("@ada");
+    expect(o.text).toContain("from GoodCash");
+  });
+});

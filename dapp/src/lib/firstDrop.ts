@@ -18,6 +18,7 @@
 
 import type { Redis } from "@upstash/redis";
 import { keys } from "@/lib/redis";
+import { runBonusQueue, type BonusQueue, type BonusRecord, type BonusPayoutResult, type BonusSender } from "@/lib/bonusQueue";
 
 export const FIRST_DROP_BONUS_G = 200;
 export const FIRST_DROP_BONUS_WEI = BigInt(FIRST_DROP_BONUS_G) * 10n ** 18n;
@@ -36,16 +37,9 @@ export const FIRST_DROP_SINCE = 1_795_478_400;
  */
 export type FirstDropStatus = "offer" | "owed" | "sending" | "paid" | "done" | "unverified";
 
-export interface FirstDropRecord {
-  root: string;
-  /** The wallet that made the drop: the bonus goes here. */
-  wallet: string;
+export interface FirstDropRecord extends BonusRecord {
+  /** The drop that earned it. `wallet` is the wallet that made it: the bonus goes there. */
   dropId: string;
-  /** Unix seconds registered. */
-  at: number;
-  status: "owed" | "sending" | "paid";
-  tx?: string;
-  paidAt?: number;
 }
 
 export interface FirstDropView {
@@ -134,64 +128,19 @@ export async function firstDropState(redis: Redis, wallet: string, deps: FirstDr
 }
 
 // ── Paying ───────────────────────────────────────────────────────────────────
+// The send loop itself is shared with the invite bonus (lib/bonusQueue).
 
-export interface BonusSender {
-  balance(): Promise<bigint>;
-  /** Broadcasts the transfer; resolves with its hash. Throws if nothing was sent. */
-  transfer(to: string, wei: bigint): Promise<string>;
-}
+export type { BonusSender };
+export type FirstDropPayoutResult = BonusPayoutResult;
 
-export interface FirstDropPayoutResult {
-  ok: boolean;
-  reason?: string;
-  paid: { root: string; to: string; tx: string }[];
-  waiting: number;
-  errors: { root: string; error: string }[];
-}
-
-/** Most bonuses one run sends; the rest wait for the next. */
-const BATCH = 25;
+export const FIRST_DROP_QUEUE: BonusQueue = {
+  owedKey: keys.firstDropOwed(),
+  recordKey: keys.firstDrop,
+  amountG: FIRST_DROP_BONUS_G,
+  paidGKey: keys.firstDropPaidG(),
+};
 
 /** Pay every queued bonus the wallet can cover, oldest first. */
-export async function runFirstDropPayout(redis: Redis, sender: BonusSender, lockKey: string): Promise<FirstDropPayoutResult> {
-  const out: FirstDropPayoutResult = { ok: false, paid: [], waiting: 0, errors: [] };
-  const queued = await redis.zrange<string[]>(keys.firstDropOwed(), 0, BATCH - 1);
-  if (!queued.length) return { ...out, ok: true };
-
-  const locked = await redis.set(lockKey, Date.now(), { nx: true, ex: 300 });
-  if (locked !== "OK") return { ...out, reason: "another-run-in-progress", waiting: queued.length };
-
-  try {
-    let bal = await sender.balance();
-    for (const root of queued) {
-      const rec = await redis.get<FirstDropRecord>(keys.firstDrop(root));
-      if (!rec || rec.status !== "owed") { await redis.zrem(keys.firstDropOwed(), root); continue; }
-      if (bal < FIRST_DROP_BONUS_WEI) { out.reason = "wallet-short"; out.waiting++; continue; }
-
-      // Mark first (see header).
-      await redis.set(keys.firstDrop(root), JSON.stringify({ ...rec, status: "sending" }));
-      await redis.zrem(keys.firstDropOwed(), root);
-      await redis.incrby(keys.firstDropPaidG(), FIRST_DROP_BONUS_G);
-
-      let tx: string;
-      try {
-        tx = await sender.transfer(rec.wallet, FIRST_DROP_BONUS_WEI);
-      } catch (e) {
-        // Nothing left the wallet: put it back exactly as it was.
-        await redis.set(keys.firstDrop(root), JSON.stringify(rec));
-        await redis.zadd(keys.firstDropOwed(), { score: rec.at, member: root });
-        await redis.incrby(keys.firstDropPaidG(), -FIRST_DROP_BONUS_G);
-        out.errors.push({ root, error: (e as { shortMessage?: string; message?: string }).shortMessage ?? (e as Error).message });
-        out.waiting++;
-        continue;
-      }
-      bal -= FIRST_DROP_BONUS_WEI;
-      const nowS = Math.floor(Date.now() / 1000);
-      await redis.set(keys.firstDrop(root), JSON.stringify({ ...rec, status: "paid", tx, paidAt: nowS }));
-      out.paid.push({ root, to: rec.wallet, tx });
-    }
-    return { ...out, ok: true };
-  } finally {
-    await redis.del(lockKey);
-  }
+export function runFirstDropPayout(redis: Redis, sender: BonusSender, lockKey: string): Promise<FirstDropPayoutResult> {
+  return runBonusQueue(redis, sender, lockKey, FIRST_DROP_QUEUE);
 }

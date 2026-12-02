@@ -7,10 +7,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { Trophy, UserPlus } from "lucide-react";
 import { PointsBoard } from "./PointsBoard";
 import { ReferralBoard } from "./ReferralBoard";
+import { InviteBonusBoard } from "./InviteBonusBoard";
 import { PhasePill, type Phase } from "./shared";
 import { OffSeasonCard, OffSeasonSkeleton, useSeasonStatus } from "./OffSeason";
 import { SeasonRunUp } from "./SeasonRunUp";
 import { compPhase, inRefCompWindow } from "@/lib/competition";
+import { inInviteBonusWindow, inviteBonusG } from "@/lib/inviteBonus";
 
 type Tab = "points" | "referrals";
 const TAB_KEY = "gd:comp:tab";
@@ -21,6 +23,9 @@ const TABS: { id: Tab; label: string; Icon: typeof Trophy }[] = [
 ];
 
 // Two competitions run side by side, each with its own pot, rules and leaderboard.
+// The Referrals tab shows whichever referral competition is current: the
+// sponsored invite bonus, or the classic pay-per-referral one (whose last
+// season stays one click away).
 // Only the selected board is mounted, so the other one never fetches or renders —
 // switching tabs costs one request, not two.
 export default function CompetitionPage() {
@@ -34,18 +39,21 @@ export default function CompetitionPage() {
   // on its own when the next window opens — nothing is removed.
   const season = useSeasonStatus();
   const [showPast, setShowPast] = useState(false);
+  // The previous classic referral season, opened from the invite-bonus board.
+  const [pastRefs, setPastRefs] = useState(false);
   // The page re-renders once, at the start time, so the run-up flips to the live
   // boards without a reload. (The countdown ticks inside the banner, so the
   // boards below never re-render every second.)
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  const nextStart = season ? Math.min(season.points.startsAt, season.refs.startsAt) : 0;
+  const refCfg = season ? (season.referral === "bonus" ? season.bonus : season.refs) : null;
+  const nextStart = season && refCfg ? Math.min(season.points.startsAt, refCfg.startsAt) : 0;
   useEffect(() => {
     const ms = nextStart * 1000 - Date.now();
     if (!nextStart || ms <= 0 || ms > 2 ** 31 - 1) return;
     const t = setTimeout(() => setNow(Math.floor(Date.now() / 1000)), ms + 50);
     return () => clearTimeout(t);
   }, [nextStart]);
-  const liveNow = !!season && (compPhase(season.points, now) === "live" || inRefCompWindow(season.refs, now));
+  const liveNow = !!season && (compPhase(season.points, now) === "live" || inRefCompWindow(season.refs, now) || inInviteBonusWindow(season.bonus, now));
   const runUp = !!season && season.upcoming && !liveNow && now < nextStart;
   const boardsVisible = liveNow || runUp || showPast;
 
@@ -114,7 +122,7 @@ export default function CompetitionPage() {
           </div>
 
           {runUp && season && (
-            <SeasonRunUp points={season.points} refs={season.refs} onPick={(t) => {
+            <SeasonRunUp points={season.points} refs={season.refs} bonus={season.referral === "bonus" ? season.bonus : null} onPick={(t) => {
               pick(t);
               document.getElementById("comp-boards")?.scrollIntoView({ behavior: "smooth", block: "start" });
             }} />
@@ -126,8 +134,23 @@ export default function CompetitionPage() {
           ) : !boardsVisible ? (
             <OffSeasonCard hasPast={season.hasPast} onShowPast={() => setShowPast(true)} />
           ) : tab === "points"
-            ? <PointsBoard address={address} myLink={myLink} onSwitch={() => pick("referrals")} onSignIn={login} onPhase={setPhase} runUp={runUp} />
-            : <ReferralBoard address={address} myLink={myLink} onSwitch={() => pick("points")} onSignIn={login} onPhase={setPhase} runUp={runUp} />}
+            ? <PointsBoard address={address} myLink={myLink} onSwitch={() => pick("referrals")} onSignIn={login} onPhase={setPhase} runUp={runUp}
+                inviteBonus={season.referral === "bonus" ? { bonusG: inviteBonusG(season.bonus), sponsor: season.bonus.sponsor } : null} />
+            : season.referral === "bonus" && !pastRefs
+              ? <InviteBonusBoard address={address} myLink={myLink} onSwitch={() => pick("points")} onSignIn={login} onPhase={setPhase} runUp={runUp}
+                  refPoints={season.points.referralBonusWeight ?? null}
+                  onShowPast={season.refs.startsAt < season.bonus.startsAt ? () => setPastRefs(true) : undefined} />
+              : (
+                <>
+                  {pastRefs && (
+                    <button type="button" onClick={() => setPastRefs(false)}
+                      className="mb-4 inline-flex items-center gap-2 text-sm/none text-brand cursor-pointer px-2">
+                      Back to the {season.bonus.sponsor} referral competition
+                    </button>
+                  )}
+                  <ReferralBoard address={address} myLink={myLink} onSwitch={() => pick("points")} onSignIn={login} onPhase={setPhase} runUp={runUp} />
+                </>
+              )}
           </div>
         </div>
       </div>

@@ -4,9 +4,9 @@ import { useAccount } from "wagmi";
 import { useReferral, settleInvite } from "@/hooks/useReferral";
 import { useIdentityStatus } from "@/hooks/useIdentityStatus";
 import { REF_CAPTURED_EVENT } from "@/components/ReferralCapture";
-import { ConfirmInviteSheet } from "@/components/referral/InviteSheets";
+import { ConfirmInviteSheet, WelcomeBonusSheet } from "@/components/referral/InviteSheets";
 import {
-  readCapturedRef, clearCapturedRef, confirmsSilently, isFinalInvite, type CapturedRef,
+  readCapturedRef, clearCapturedRef, confirmsSilently, isFinalInvite, type CapturedRef, type InviteResult,
 } from "@/lib/referral";
 
 /**
@@ -43,6 +43,11 @@ export function ReferralAutoCredit() {
 
   const [captured, setCaptured] = useState<CapturedRef | null>(null);
   const [asking, setAsking] = useState<string | null>(null); // referrer shown in the card
+  // A background-counted invite that came with a sponsored welcome: say so once.
+  const [welcome, setWelcome] = useState<{ result: InviteResult; referrer: string } | null>(null);
+  const greet = useCallback((r: InviteResult) => {
+    if (r.status === "credited" && r.bonusG && r.referrer) setWelcome({ result: r, referrer: r.referrer });
+  }, []);
   const tried = useRef(new Set<string>());                     // `${address}:${ref}` accepted this session
 
   // The invite this device carries (and any captured later this session).
@@ -54,7 +59,7 @@ export function ReferralAutoCredit() {
   }, []);
 
   // New wallet, new state.
-  useEffect(() => { setAsking(null); }, [address]);
+  useEffect(() => { setAsking(null); setWelcome(null); }, [address]);
 
   const inviteState = status?.invite.status;
 
@@ -81,7 +86,7 @@ export function ReferralAutoCredit() {
     if (confirmsSilently(connector.id)) {
       tried.current.add(key);
       accept(captured.ref)
-        .then((r) => { if (isFinalInvite(r.status) || r.status === "waiting") { clearCapturedRef(); setCaptured(null); } })
+        .then((r) => { greet(r); if (isFinalInvite(r.status) || r.status === "waiting") { clearCapturedRef(); setCaptured(null); } })
         // Declined or offline: leave it on the device and try again next visit.
         .catch(() => {});
     } else if (!snoozed(me, captured.ref)) {
@@ -90,7 +95,7 @@ export function ReferralAutoCredit() {
       const t = setTimeout(() => setAsking(captured.ref), 1200);
       return () => clearTimeout(t);
     }
-  }, [address, walletStatus, connector, status, inviteState, captured, accept]);
+  }, [address, walletStatus, connector, status, inviteState, captured, accept, greet]);
 
   const closeAsk = (final: boolean) => {
     if (address && asking) {
@@ -113,7 +118,7 @@ export function ReferralAutoCredit() {
         if (id !== burst.current.id) return;
         try {
           const r = await settleInvite(address);
-          if (r.status !== "waiting") { refresh(); return; } // counted, final, or nothing saved
+          if (r.status !== "waiting") { greet(r); refresh(); return; } // counted, final, or nothing saved
           // Not verified yet: no amount of retrying helps until they are.
           if (r.reason === "verify") return;
         } catch { /* offline: keep going */ }
@@ -121,7 +126,7 @@ export function ReferralAutoCredit() {
       }, SETTLE_DELAYS_MS[i]);
     };
     run(0);
-  }, [address, refresh]);
+  }, [address, refresh, greet]);
 
   useEffect(() => () => { burst.current.id++; if (burst.current.timer) clearTimeout(burst.current.timer); }, [address]);
 
@@ -142,6 +147,8 @@ export function ReferralAutoCredit() {
     };
   }, [inviteState, isVerified, settleBurst]);
 
-  if (!address || !asking) return null;
-  return <ConfirmInviteSheet referrer={asking} accept={accept} onClose={closeAsk} />;
+  if (!address) return null;
+  if (asking) return <ConfirmInviteSheet referrer={asking} accept={accept} onClose={closeAsk} />;
+  if (welcome) return <WelcomeBonusSheet result={welcome.result} referrer={welcome.referrer} onClose={() => setWelcome(null)} />;
+  return null;
 }

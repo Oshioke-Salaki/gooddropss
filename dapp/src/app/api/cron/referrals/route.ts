@@ -4,6 +4,7 @@ import { settleInvite, PENDING_TTL_S } from "@/lib/referralLedger";
 import { ledgerDeps } from "@/lib/referralDeps";
 import { tryRefPayout } from "@/lib/refPayout";
 import { tryFirstDropPayout } from "@/lib/firstDropServer";
+import { inviteBonusesOwed, tryInviteBonusPayout } from "@/lib/inviteBonusServer";
 import { reclaimExpiredChests } from "@/lib/welcomeServer";
 
 export const runtime = "nodejs";
@@ -26,7 +27,7 @@ function authorized(req: NextRequest): boolean {
 // GET /api/cron/referrals — every 10 minutes (vercel.json).
 // Re-checks every saved invite, so an invitee is counted soon after they qualify
 // even if they never open GoodDrops again. Expired invites are cleaned up.
-// Also retries any first-drop bonus still owed.
+// Also pays any invite welcome or first-drop bonus still owed.
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const redis = getRedis();
@@ -60,6 +61,9 @@ export async function GET(req: NextRequest) {
 
     // Pay once for everything this run credited.
     if (tally.credited) await tryRefPayout();
+    // Invite welcomes still waiting (just credited by this run, the wallet was
+    // short, or a send failed). One cheap read when there's nothing to do.
+    if (await inviteBonusesOwed()) await tryInviteBonusPayout();
     // First-drop bonuses still waiting (wallet was short, or a send failed).
     if ((await redis.zrange<string[]>(keys.firstDropOwed(), 0, 0)).length) await tryFirstDropPayout();
     // Welcome chests that ran out unclaimed go back to the reward wallet. One

@@ -31,3 +31,4 @@ describe("G$ circulated", () => {
     expect(REWARDS_BASE_G + AUTO_REWARDS_FLOOR_G).toBeGreaterThanOrEqual(4_068_200);
   });
 });
+

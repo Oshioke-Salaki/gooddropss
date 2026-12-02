@@ -6,7 +6,10 @@ import { AdminPage, Button, Card, Field, Hint, Input, SectionTitle, Stat } from 
 interface Config {
   id: string; startsAt: number; endsAt: number; potWei: string;
   tiers?: number[]; minDropWei?: string; referralBonusWeight?: number; downlineWeights?: number[];
+  legacyDownlineWeights?: number[]; bigDropWei?: string; bigDropPoints?: number;
 }
+interface IbConfig { id: string; startsAt: number; endsAt: number; potWei: string; perInviteWei: string; sponsor: string }
+interface IbStats { slots: number; slotsUsed: number; paidWei: string; referrals: number }
 interface RefConfig {
   id: string; startsAt: number; endsAt: number; potWei: string;
   perReferralWei: string; threshold: number;
@@ -29,12 +32,24 @@ export function CompetitionBody() {
   const [minDrop, setMinDrop] = useState("");
   const [bonus, setBonus] = useState("");
   const [downline, setDownline] = useState("");
+  const [legacy, setLegacy] = useState("");
+  const [bigDrop, setBigDrop] = useState("");
+  const [bigPts, setBigPts] = useState("");
+  // GoodCash-style sponsored invite bonus (the invitee gets a fixed welcome).
+  const [ibCfg, setIbCfg] = useState<IbConfig | null>(null);
+  const [ibStats, setIbStats] = useState<IbStats | null>(null);
+  const [iPot, setIPot] = useState("");
+  const [iPer, setIPer] = useState("");
+  const [iSponsor, setISponsor] = useState("");
+  const [iStarts, setIStarts] = useState("");
+  const [iEnds, setIEnds] = useState("");
+  const [iMsg, setIMsg] = useState("");
   const [msg, setMsg] = useState("");
   const [refReferrer, setRefReferrer] = useState("");
   const [refInvitee, setRefInvitee] = useState("");
   const [crediting, setCrediting] = useState(false);
   const [creditMsg, setCreditMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState<"" | "save" | "saveRef">("");
+  const [busy, setBusy] = useState<"" | "save" | "saveRef" | "saveIb">("");
   // Referral competition (runs alongside the points one, fully independent config).
   const [refCfg, setRefCfg] = useState<RefConfig | null>(null);
   const [rPot, setRPot] = useState("");
@@ -64,7 +79,21 @@ export function CompetitionBody() {
       setMinDrop(c.minDropWei ? String(Math.round(Number(c.minDropWei) / 1e18)) : "");
       setBonus(String(c.referralBonusWeight ?? 1));
       setDownline(Array.isArray(c.downlineWeights) ? c.downlineWeights.join(", ") : "");
+      setLegacy(Array.isArray(c.legacyDownlineWeights) ? c.legacyDownlineWeights.join(", ") : "");
+      setBigDrop(c.bigDropWei ? String(Math.round(Number(c.bigDropWei) / 1e18)) : "");
+      setBigPts(c.bigDropPoints ? String(c.bigDropPoints) : "");
     }).catch(() => {});
+    fetch("/api/comp/invite-bonus/config").then((r) => r.json()).then((c: IbConfig) => {
+      if (!c?.potWei) return;
+      setIbCfg(c);
+      setIPot(String(Math.round(Number(c.potWei) / 1e18)));
+      setIPer(String(Math.round(Number(c.perInviteWei) / 1e18)));
+      setISponsor(c.sponsor ?? "");
+      setIStarts(toLocalInput(c.startsAt));
+      setIEnds(toLocalInput(c.endsAt));
+    }).catch(() => {});
+    fetch(`/api/comp/invite-bonus?_=${Date.now()}`, { cache: "no-store" }).then((r) => r.json())
+      .then((d: { stats?: IbStats }) => { if (d?.stats) setIbStats(d.stats); }).catch(() => {});
   }, []);
   useEffect(() => { loadConfig(); }, [loadConfig]);
 
@@ -86,6 +115,9 @@ export function CompetitionBody() {
           ...(minDrop.trim() ? { minDrop: Number(minDrop) } : {}),
           ...(bonus.trim() ? { referralBonusWeight: Number(bonus) } : {}),
           ...(downline.trim() ? { downlineWeights: downline } : {}),
+          ...(legacy.trim() ? { legacyDownlineWeights: legacy } : {}),
+          ...(bigDrop.trim() ? { bigDrop: Number(bigDrop) } : {}),
+          ...(bigPts.trim() ? { bigDropPoints: Number(bigPts) } : {}),
         }),
       });
       const d = await res.json();
@@ -111,6 +143,28 @@ export function CompetitionBody() {
       setRMsg("Saved.");
       loadConfig();
     } catch { setRMsg("Network error"); }
+    finally { setBusy(""); }
+  }
+
+  async function saveIb() {
+    if (!iStarts || !iEnds || Number.isNaN(new Date(iStarts).getTime()) || Number.isNaN(new Date(iEnds).getTime())) {
+      setIMsg("Set a start and an end date first.");
+      return;
+    }
+    setBusy("saveIb"); setIMsg("");
+    try {
+      const res = await fetch("/api/comp/invite-bonus/config", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pot: Number(iPot), perInvite: Number(iPer), sponsor: iSponsor,
+          startsAt: new Date(iStarts).toISOString(), endsAt: new Date(iEnds).toISOString(),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) { setIMsg(d.error ?? "Save failed"); return; }
+      setIMsg("Saved.");
+      loadConfig();
+    } catch { setIMsg("Network error"); }
     finally { setBusy(""); }
   }
 
@@ -142,7 +196,7 @@ export function CompetitionBody() {
   return (
     <AdminPage
       title="Competitions"
-      subtitle="Two competitions run side by side, each with its own pot and leaderboard. Config is live the moment you save; amounts are in whole G$."
+      subtitle="Competitions run side by side, each with its own pot and leaderboard. Config is live the moment you save; amounts are in whole G$."
       actions={
         <a
           href="/competition" target="_blank" rel="noopener noreferrer"
@@ -192,12 +246,18 @@ export function CompetitionBody() {
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Points per referral"><Input type="number" value={bonus} onChange={(e) => setBonus(e.target.value)} placeholder="1" /></Field>
-            <Field label="Downline bonus (L1, L2)"><Input type="text" value={downline} onChange={(e) => setDownline(e.target.value)} placeholder="0.25, 0.1" /></Field>
+            <Field label="Team bonus, this season's recruits (L1, L2)"><Input type="text" value={downline} onChange={(e) => setDownline(e.target.value)} placeholder="0.4, 0.15" /></Field>
+            <Field label="Team bonus, older team (L1, L2)"><Input type="text" value={legacy} onChange={(e) => setLegacy(e.target.value)} placeholder="0.1, 0.04" /></Field>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Big drop from (G$)"><Input type="number" value={bigDrop} onChange={(e) => setBigDrop(e.target.value)} placeholder="200" /></Field>
+              <Field label="Points per person"><Input type="number" value={bigPts} onChange={(e) => setBigPts(e.target.value)} placeholder="2" /></Field>
+            </div>
           </div>
           <p className="text-xs/[150%] text-nav-muted px-1">
-            Score = people who claimed your drops (reach) + people whose drops you claimed (claim) + referral-weight × people you
-            referred + downline bonus (a fraction of your referrals&apos; score, and their referrals&apos; score). Fractions 0–1,
-            e.g. 0.25 = 25%. Every side must be verified; only drops ≥ min drop count.
+            Score = people who claimed your drops (a big drop&apos;s claimer counts &quot;points per person&quot;) + people whose drops you
+            claimed + points-per-referral × people you referred this season + team bonus (a fraction of your referrals&apos; score and
+            their referrals&apos; score; people referred this season use the first pair, your older team the second). Fractions 0 to 1,
+            e.g. 0.4 = 40%. Every side must be verified; only drops at or above the min drop count.
           </p>
           <Button type="submit" variant="primary" size="lg" busy={busy === "save"}>
             {busy !== "save" && <Save className="w-4 h-4" strokeWidth={2} />} Save config
@@ -237,6 +297,39 @@ export function CompetitionBody() {
             {busy !== "saveRef" && <Save className="w-4 h-4" strokeWidth={2} />} Save referral config
           </Button>
           <Hint text={rMsg} tone={rMsg === "Saved." ? "ok" : "bad"} className="px-1" />
+        </form>
+      </Card>
+
+      {/* ── Sponsored invite bonus ───────────────────────────────────────── */}
+      <SectionTitle className="mt-10">Sponsored invite bonus</SectionTitle>
+      <p className="text-sm/[140%] text-nav-muted mt-2 mb-4">
+        Every new person whose invite counts inside the window gets a fixed welcome from the sponsor&apos;s pot, first come first served.
+        Paid automatically from the reward wallet the moment it counts; anything left waiting (wallet short) is retried every 10 minutes.
+      </p>
+      <div className="grid grid-cols-3 gap-3 mb-4">
+        <Stat tone="accent" loading={!ibCfg} value={ibStats ? `${ibStats.slotsUsed} / ${ibStats.slots}` : "—"} label="Welcomes given" />
+        <Stat loading={!ibCfg} value={ibStats ? fmtG(ibStats.paidWei) : "—"} label="G$ sent" />
+        <Stat loading={!ibCfg} value={ibStats ? ibStats.referrals.toLocaleString() : "—"} label="Referrals" />
+      </div>
+      <Card>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); saveIb(); }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Pot (G$)"><Input type="number" value={iPot} onChange={(e) => setIPot(e.target.value)} /></Field>
+            <Field label="Per new person (G$)"><Input type="number" value={iPer} onChange={(e) => setIPer(e.target.value)} /></Field>
+            <Field label="Sponsor"><Input type="text" value={iSponsor} onChange={(e) => setISponsor(e.target.value)} placeholder="GoodCash" /></Field>
+            <div className="hidden sm:block" />
+            <Field label="Starts"><Input type="datetime-local" value={iStarts} onChange={(e) => setIStarts(e.target.value)} /></Field>
+            <Field label="Ends"><Input type="datetime-local" value={iEnds} onChange={(e) => setIEnds(e.target.value)} /></Field>
+          </div>
+          <p className="text-xs/[150%] text-nav-muted px-1">
+            Pot ÷ per person = <span className="text-heading">{Number(iPer) > 0 ? Math.floor(Number(iPot) / Number(iPer)) : 0}</span> welcomes.
+            The amount per person can&apos;t change once welcomes have been given, and the pot can&apos;t drop below what&apos;s been given.
+            {ibCfg ? <> Run id: <code className="text-heading">{ibCfg.id}</code>.</> : null}
+          </p>
+          <Button type="submit" variant="primary" size="lg" busy={busy === "saveIb"}>
+            {busy !== "saveIb" && <Save className="w-4 h-4" strokeWidth={2} />} Save invite bonus
+          </Button>
+          <Hint text={iMsg} tone={iMsg === "Saved." ? "ok" : "bad"} className="px-1" />
         </form>
       </Card>
 

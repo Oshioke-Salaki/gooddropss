@@ -78,7 +78,9 @@ export async function POST(req: NextRequest) {
   const nowSec = Math.floor(Date.now() / 1000);
   const scoreTs = Math.min(Math.max(nowSec, cfg.startsAt), Math.max(cfg.startsAt, cfg.endsAt - 1));
 
-  const res = await creditReferral(redis, { inviteeRoot, account, referrerWallet: refAddr, referrerRoot, at: scoreTs, payoutWallet: "keep" }, ledgerDeps());
+  // The invitee's wallet was checked as verified above, so a welcome bonus (if one
+  // is running) can go to it.
+  const res = await creditReferral(redis, { inviteeRoot, inviteeWallet: invAddr, account, referrerWallet: refAddr, referrerRoot, at: scoreTs, payoutWallet: "keep" }, ledgerDeps());
   if (res.status === "rejected") {
     return NextResponse.json({ error: `@${invInput} was already referred by someone else — first referrer wins.` }, { status: 409 });
   }
@@ -89,5 +91,6 @@ export async function POST(req: NextRequest) {
     referrerRoot: account,
     inviteeRoot,
     newReferral: res.status === "credited",
+    ...(res.bonusG ? { welcomeBonusG: res.bonusG } : {}),
   });
 }

@@ -56,6 +56,35 @@ export async function POST(req: NextRequest) {
     patch.downlineWeights = w.slice(0, 2);
   }
 
+  if (b.legacyDownlineWeights !== undefined) {
+    // Network weights for people referred BEFORE the window; same format as above.
+    const raw = Array.isArray(b.legacyDownlineWeights) ? b.legacyDownlineWeights : String(b.legacyDownlineWeights).split(",");
+    const w = raw.map((x: unknown) => Number(String(x).trim())).filter((n: number) => Number.isFinite(n) && n >= 0 && n <= 1);
+    if (w.length === 0) return bad("legacyDownlineWeights");
+    patch.legacyDownlineWeights = w.slice(0, 2);
+  }
+  if (b.bigDrop !== undefined) {
+    // Whole G$; 0 turns big-drop points off.
+    const n = Number(b.bigDrop);
+    if (!Number.isFinite(n) || n < 0) return bad("bigDrop");
+    patch.bigDropWei = (BigInt(Math.round(n)) * 10n ** 18n).toString();
+  }
+  if (b.bigDropPoints !== undefined) {
+    const n = Number(b.bigDropPoints);
+    if (!Number.isFinite(n) || n < 1 || n > 10) return bad("bigDropPoints");
+    patch.bigDropPoints = n;
+  }
+
+  // Check the dates as they will be saved, not only when both arrive together.
+  const current = await getCompConfig(redis);
+  const startsAt = patch.startsAt ?? current.startsAt, endsAt = patch.endsAt ?? current.endsAt;
+  if (endsAt <= startsAt) return bad("endsAt (must be after startsAt)");
+  const tiers = patch.tiers ?? current.tiers, potWei = patch.potWei ?? current.potWei;
+  // The prizes must add up to the pot exactly: a typo here is real money.
+  if (BigInt(tiers.reduce((t, g) => t + Math.round(g), 0)) * 10n ** 18n !== BigInt(potWei)) {
+    return NextResponse.json({ error: "Prizes must add up to the pot exactly" }, { status: 400 });
+  }
+
   if (patch.startsAt !== undefined && patch.endsAt !== undefined && patch.endsAt <= patch.startsAt) {
     return bad("endsAt (must be after startsAt)");
   }

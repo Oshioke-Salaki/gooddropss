@@ -2,10 +2,8 @@ import { fetchAllDrops } from "@/lib/subgraph";
 import { resolveRoots, filterVerified } from "@/lib/roots";
 import { getRedis, keys } from "@/lib/redis";
 import { DROP_STATUS } from "@/types";
-import {
-  MIN_DROP_WEI_DEFAULT, REFERRAL_BONUS_WEIGHT_DEFAULT, DOWNLINE_WEIGHTS_DEFAULT,
-  type CompConfig,
-} from "@/lib/competition";
+import type { CompConfig } from "@/lib/competition";
+import { scoringWeights, isBigDrop, dropPoints, basePoints, networkBonus, round2 } from "@/lib/compScoring";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 const ADDR_RE = /^0x[0-9a-f]{40}$/;
@@ -14,16 +12,20 @@ export interface ReachClaimer {
   root: string;        // a person who claimed your drop(s)
   referred: boolean;   // did YOU refer them? (badge only)
   gG: number;          // total G$ that reached them via your claimed drops (whole G$)
+  big: boolean;        // claimed at least one big drop of yours (worth more points)
 }
 
 export interface ScoreEntry {
   root: string;          // identity root (payout target) — always a VERIFIED human
   reach: number;         // distinct verified people who claimed YOUR in-window drops
+  reachPts: number;      // drop points from them (a big drop's claimer counts more)
+  bigReach: number;      // of `reach`, how many claimed a big drop of yours
   claims: number;        // distinct verified people whose in-window drops YOU claimed
   refs: number;          // verified people you referred DURING the window
   depth: number;         // network bonus points from your downline's activity
+  depthFresh: number;    // of `depth`, from people referred during the window
   downline: number;      // how many downline members contributed to that bonus
-  base: number;          // reach + claims + refWeight × refs (your own activity)
+  base: number;          // reachPts + claims + refWeight × refs (your own activity)
   score: number;         // base + depth  (the rank key)
   dropsClaimed: number;  // how many of your drops got claimed (display)
   gDropped: number;      // total G$ that actually reached people (whole G$)
@@ -54,8 +56,12 @@ const addTo = (m: Map<string, Set<string>>, k: string, v: string) => {
 //   • REFS    — verified people you REFERRED during the window
 //   • DEPTH   — a fraction of your referees' base score (level 1) and your
 //               referees' referees' base score (level 2) — a network bonus.
-//   base  = reach + claims + refWeight × refs
-//   score = base + downlineWeights[0]·Σ base(L1) + downlineWeights[1]·Σ base(L2)
+//   base  = drop points + claims + refWeight × refs   (a big drop's claimer is
+//           worth bigDropPoints instead of 1)
+//   score = base + network bonus, where each downline member's base is weighted
+//           by level AND by whether they were referred during the window
+//           (downlineWeights) or before it (legacyDownlineWeights).
+// The rules themselves are pure and tested in lib/compScoring.
 //
 // Airtight & bounded:
 //   • Every claimer is GoodDollar-verified on-chain; droppers are verified too.
@@ -73,10 +79,8 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   const redis = getRedis();
   if (!redis) return EMPTY;
 
-  const minWei = BigInt(cfg.minDropWei ?? MIN_DROP_WEI_DEFAULT);
-  const refWeight = cfg.referralBonusWeight ?? REFERRAL_BONUS_WEIGHT_DEFAULT;
-  const dw = cfg.downlineWeights?.length ? cfg.downlineWeights : DOWNLINE_WEIGHTS_DEFAULT;
-  const l1 = dw[0] ?? 0, l2 = dw[1] ?? 0;
+  const w = scoringWeights(cfg);
+  const minWei = w.minDropWei;
 
   const drops = await fetchAllDrops();
   const inWin = (t: number) => t >= cfg.startsAt && t < cfg.endsAt;
@@ -120,6 +124,8 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   };
 
   const dropperClaimers = new Map<string, Map<string, bigint>>();
+  // dropper → claimers who got at least one BIG drop from them.
+  const bigClaimers = new Map<string, Set<string>>();
   const claimerDroppers = new Map<string, Set<string>>();
   const dropCount = new Map<string, number>();
   // Most recent scoring event per person — used to break ties by recency so the
@@ -131,6 +137,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     if (dr === cl) continue;
     let m = dropperClaimers.get(dr); if (!m) { m = new Map(); dropperClaimers.set(dr, m); }
     m.set(cl, (m.get(cl) ?? 0n) + d.amount);
+    if (isBigDrop(d.amount, w)) addTo(bigClaimers, dr, cl);
     addTo(claimerDroppers, cl, dr);
     dropCount.set(dr, (dropCount.get(dr) ?? 0) + 1);
     touch(dr, d.claimedAt); touch(cl, d.claimedAt);
@@ -197,52 +204,60 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   stats.referredUsers = [...refsOf.values()].reduce((s, n) => s + n, 0);
 
   // ── Base score per verified candidate ──
-  interface Base { reach: number; claims: number; refs: number; base: number; gDropped: number; dropsClaimed: number; claimers: ReachClaimer[] }
+  interface Base { reach: number; reachPts: number; bigReach: number; claims: number; refs: number; base: number; gDropped: number; dropsClaimed: number; claimers: ReachClaimer[] }
   const baseOf = new Map<string, Base>();
   for (const root of verifiedCandidates) {
     const cm = dropperClaimers.get(root);
+    const big = bigClaimers.get(root);
     const claimers: ReachClaimer[] = cm
       ? [...cm.entries()].filter(([cl]) => verified.has(cl)).map(([cl, wei]) => ({
-          root: cl, referred: parentOf.get(cl) === root, gG: Math.round(Number(wei / 10n ** 16n) / 100),
+          root: cl, referred: parentOf.get(cl) === root, gG: Math.round(Number(wei / 10n ** 16n) / 100), big: !!big?.has(cl),
         }))
       : [];
     const reach = claimers.length;
+    const reachPts = dropPoints(claimers, w);
+    const bigReach = claimers.filter((c) => c.big).length;
     const claims = claimerDroppers.get(root) ? [...claimerDroppers.get(root)!].filter((dr) => verified.has(dr)).length : 0;
     const refs = refsOf.get(root) ?? 0;
-    const base = reach + claims + refWeight * refs;
+    const base = basePoints({ dropPts: reachPts, claims, refs }, w);
     const gDropped = claimers.reduce((s, c) => s + c.gG, 0);
-    claimers.sort((a, b) => Number(b.referred) - Number(a.referred) || b.gG - a.gG);
-    baseOf.set(root, { reach, claims, refs, base, gDropped, dropsClaimed: dropCount.get(root) ?? 0, claimers });
+    claimers.sort((a, b) => Number(b.referred) - Number(a.referred) || Number(b.big) - Number(a.big) || b.gG - a.gG);
+    baseOf.set(root, { reach, reachPts, bigReach, claims, refs, base, gDropped, dropsClaimed: dropCount.get(root) ?? 0, claimers });
   }
 
-  // ── Depth (network) bonus: credit ancestors for each active node's base ──
-  const depthOf = new Map<string, number>();
-  const downlineOf = new Map<string, Set<string>>();
-  for (const [node, b] of baseOf) {
-    if (b.base <= 0) continue;
-    const p1 = parentOf.get(node) ?? null;
-    if (!p1 || p1 === node || !verified.has(p1)) continue;
-    depthOf.set(p1, (depthOf.get(p1) ?? 0) + l1 * b.base);
-    addTo(downlineOf, p1, node);
-    const p2 = grandOf.get(p1) ?? null;
-    if (!p2 || p2 === node || p2 === p1 || !verified.has(p2)) continue;
-    depthOf.set(p2, (depthOf.get(p2) ?? 0) + l2 * b.base);
-    addTo(downlineOf, p2, node);
+  // ── Depth (network) bonus ──
+  // Whether each active person was referred DURING the window decides how much
+  // they're worth to their network: their referral's credit time, one pipelined
+  // ZSCORE each. Unknown counts as "before" (the smaller weight), never more.
+  const active = [...baseOf.entries()].filter(([node, b]) => b.base > 0 && !!parentOf.get(node)).map(([node]) => node);
+  const joinedAt = new Map<string, number>();
+  if (active.length) {
+    const pipe = redis.pipeline();
+    for (const node of active) pipe.zscore(keys.referralCredited(parentOf.get(node)!), node);
+    const scores = await pipe.exec<(number | string | null)[]>();
+    active.forEach((node, i) => { const t = Number(scores[i]); if (scores[i] != null && Number.isFinite(t)) joinedAt.set(node, t); });
   }
+  const net = networkBonus({
+    base: new Map([...baseOf].map(([r, b]) => [r, b.base])),
+    parentOf, grandOf, verified,
+    joinedInWindow: (node) => { const t = joinedAt.get(node); return t !== undefined && inWin(t); },
+  }, w);
+  const depthOf = net.depth, downlineOf = net.downline;
 
   // ── Assemble entries: verified candidates + any verified ancestor who earned depth ──
   const allRoots = new Set<string>([...baseOf.keys(), ...depthOf.keys()]);
   const entries: ScoreEntry[] = [];
   for (const root of allRoots) {
     const b = baseOf.get(root);
-    const depth = Math.round((depthOf.get(root) ?? 0) * 100) / 100;
+    const depth = round2(depthOf.get(root) ?? 0);
     const base = b?.base ?? 0;
-    const score = Math.round((base + depth) * 100) / 100;
+    const score = round2(base + depth);
     if (score <= 0) continue;
     entries.push({
       root,
-      reach: b?.reach ?? 0, claims: b?.claims ?? 0, refs: b?.refs ?? refsOf.get(root) ?? 0,
-      depth, downline: downlineOf.get(root)?.size ?? 0, base,
+      reach: b?.reach ?? 0, reachPts: b?.reachPts ?? 0, bigReach: b?.bigReach ?? 0,
+      claims: b?.claims ?? 0, refs: b?.refs ?? refsOf.get(root) ?? 0,
+      depth, depthFresh: round2(net.fresh.get(root) ?? 0), downline: downlineOf.get(root)?.size ?? 0, base,
       score, dropsClaimed: b?.dropsClaimed ?? 0, gDropped: b?.gDropped ?? 0,
       lastAt: lastAt.get(root) ?? 0, claimers: b?.claimers ?? [],
       ...(foldedInto.has(root) ? { aliases: [...foldedInto.get(root)!] } : {}),

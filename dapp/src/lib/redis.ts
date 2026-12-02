@@ -156,6 +156,13 @@ export const keys = {
   firstDrop:         (root: string)          => `gd:fd:root:${root.toLowerCase()}`,   // JSON FirstDropRecord, one per person (SET NX)
   firstDropOwed:     ()                      => `gd:fd:owed`,                          // ZSET root → registered at (sec): waiting to be paid
   firstDropPaidG:    ()                      => `gd:fd:paid:g`,                        // integer whole G$ sent (for G$ circulated)
+  // Invite bonus: a sponsored G$ welcome for each new person who joins through an
+  // invite (lib/inviteBonus). Scoped by competition id so each run starts clean.
+  ibConfig:          ()                      => `gd:comp:ib:config`,                   // JSON InviteBonusConfig (admin-editable)
+  ibRecord:          (id: string, root: string) => `gd:ib:rec:${id}:${root.toLowerCase()}`, // JSON InviteBonusRecord, one per invitee (SET NX)
+  ibUsed:            (id: string)            => `gd:ib:used:${id}`,                    // integer: bonuses taken from the pot (INCR, never above the slots)
+  ibOwed:            (id: string)            => `gd:ib:owed:${id}`,                    // ZSET invitee root -> earned at (sec): waiting to be paid
+  ibPaidG:           (id: string)            => `gd:ib:paid:g:${id}`,                  // integer whole G$ sent (for G$ circulated)
   // Welcome chest: a private drop the reward wallet hides near a new verified player (lib/welcome).
   welcome:           (root: string)          => `gd:wc:root:${root.toLowerCase()}`,   // JSON WelcomeRecord, one per person
   welcomeDrop:       (dropId: string)        => `gd:wc:drop:${dropId}`,               // JSON WelcomeDropRecord: who may claim it, and where it is

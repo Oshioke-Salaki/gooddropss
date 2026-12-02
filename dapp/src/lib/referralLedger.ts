@@ -58,8 +58,12 @@ export interface LedgerDeps {
   hasActivity(address: string): Promise<boolean>;
   /** Earliest claim/drop across these wallets (unix s), null if none. Throws when it can't tell. */
   firstActivityAt(addresses: string[]): Promise<number | null>;
-  /** Called after a NEW referral is written (enrol in competitions, pay out). Never throws. */
-  onCredited?(c: { account: string; inviteeRoot: string; referrerWallet: string; at: number }): Promise<void>;
+  /**
+   * Called after a NEW referral is written (enrol in competitions, welcome bonus,
+   * pay out). `inviteeWallet` is the invitee's own verified wallet when known.
+   * May report a welcome bonus the invitee just got. Never throws.
+   */
+  onCredited?(c: { account: string; inviteeRoot: string; inviteeWallet?: string; referrerWallet: string; at: number }): Promise<void | { bonusG?: number; bonusFrom?: string }>;
   now?(): number; // unix seconds
 }
 
@@ -266,7 +270,7 @@ async function settleLocked(redis: Redis, inv: string, deps: LedgerDeps): Promis
   }
 
   const written = await creditReferral(redis, {
-    inviteeRoot, account, referrerWallet: pending.referrer, referrerRoot, at: now,
+    inviteeRoot, inviteeWallet: inv, account, referrerWallet: pending.referrer, referrerRoot, at: now,
   }, deps);
   await dropPending(redis, inv, pending, account);
   return written;
@@ -281,6 +285,8 @@ export async function creditReferral(
   redis: Redis,
   c: {
     inviteeRoot: string; account: string; referrerWallet: string; referrerRoot: string; at: number;
+    /** The invitee's own verified wallet (where a welcome bonus goes), when known. */
+    inviteeWallet?: string;
     /** "keep": only set the prize wallet if there's none (admin entries may be a root, not the wallet in use). */
     payoutWallet?: "replace" | "keep";
   },
@@ -307,11 +313,17 @@ export async function creditReferral(
   else await redis.set(keys.compPayoutWallet(account), lc(c.referrerWallet));
   if (added) {
     await redis.zincrby(keys.referralLeaders(), 1, account);
+    let bonusG: number | undefined, bonusFrom: string | undefined;
     if (deps.onCredited) {
-      try { await deps.onCredited({ account, inviteeRoot, referrerWallet: lc(c.referrerWallet), at: c.at }); }
-      catch (e) { console.error("[referral/onCredited]", e); }
+      try {
+        const r = await deps.onCredited({
+          account, inviteeRoot, referrerWallet: lc(c.referrerWallet), at: c.at,
+          ...(c.inviteeWallet && REF_ADDR_RE.test(c.inviteeWallet) ? { inviteeWallet: lc(c.inviteeWallet) } : {}),
+        });
+        if (r && typeof r.bonusG === "number" && r.bonusG > 0) { bonusG = r.bonusG; bonusFrom = r.bonusFrom; }
+      } catch (e) { console.error("[referral/onCredited]", e); }
     }
-    return { status: "credited", referrer: account };
+    return { status: "credited", referrer: account, ...(bonusG ? { bonusG, ...(bonusFrom ? { bonusFrom } : {}) } : {}) };
   }
   return { status: claimed === "OK" ? "credited" : "already", referrer: account };
 }

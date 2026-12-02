@@ -12,7 +12,7 @@ const ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
 // polls mostly hit the edge instead of a function. The refresh button cache-busts.
 const CDN = { "Cache-Control": "public, s-maxage=110, stale-while-revalidate=300" };
 
-interface ClaimerRef { root: string; username: string | null; referred: boolean; gG: number }
+interface ClaimerRef { root: string; username: string | null; referred: boolean; gG: number; big: boolean }
 
 // GET /api/comp/leaderboard[?address=0x…] — public, read-only, server-authoritative.
 // Rank by REACH: distinct verified people who claimed a drop you created (someone
@@ -34,7 +34,9 @@ export async function GET(req: NextRequest) {
   // on the next request.
   const settled = phase === "ended";
   const { entries, stats } = await memo(
-    `comp:scores:${cfg.id}:${cfg.startsAt}:${cfg.endsAt}:${cfg.potWei}:${cfg.minDropWei ?? ""}`,
+    // Every scoring setting is in the key (not just the dates), so any admin edit
+    // to weights or thresholds shows on the very next request.
+    `comp:scores:${JSON.stringify(cfg)}`,
     settled ? 10 * 60_000 : 60_000,
     () => computeScores(cfg),
   );
@@ -50,9 +52,12 @@ export async function GET(req: NextRequest) {
     aliases: a.aliases ?? [],
     username: displayName(a),
     reach: a.reach,
+    reachPts: a.reachPts,
+    bigReach: a.bigReach,
     claims: a.claims,
     refs: a.refs,
     depth: a.depth,
+    depthFresh: a.depthFresh,
     downline: a.downline,
     base: a.base,
     score: a.score,
@@ -61,17 +66,17 @@ export async function GET(req: NextRequest) {
     rank: i + 1,
     prizeG: tierPrizeG(cfg, i + 1),
     claimers: a.claimers.slice(0, 100).map((c) => ({
-      root: c.root, username: nameOf.get(c.root) ?? null, referred: c.referred, gG: c.gG,
+      root: c.root, username: nameOf.get(c.root) ?? null, referred: c.referred, gG: c.gG, big: c.big,
     }) as ClaimerRef),
   }));
 
   type P = (typeof participants)[number];
-  let you: P | { root: string; aliases: string[]; username: string | null; reach: number; claims: number; refs: number; depth: number; downline: number; base: number; score: number; dropsClaimed: number; gDropped: number; rank: null; prizeG: number; claimers: ClaimerRef[] } | null = null;
+  let you: P | { root: string; aliases: string[]; username: string | null; reach: number; reachPts: number; bigReach: number; claims: number; refs: number; depth: number; depthFresh: number; downline: number; base: number; score: number; dropsClaimed: number; gDropped: number; rank: null; prizeG: number; claimers: ClaimerRef[] } | null = null;
   if (address && ADDR_RE.test(address)) {
     const root = await resolveIdentityRoot(address.toLowerCase());
     const idx = participants.findIndex((p) => p.root === root || p.aliases.includes(root));
     you = idx >= 0 ? participants[idx]
-      : { root, aliases: [] as string[], username: nameOf.get(root) ?? null, reach: 0, claims: 0, refs: 0, depth: 0, downline: 0, base: 0, score: 0, dropsClaimed: 0, gDropped: 0, rank: null, prizeG: 0, claimers: [] };
+      : { root, aliases: [] as string[], username: nameOf.get(root) ?? null, reach: 0, reachPts: 0, bigReach: 0, claims: 0, refs: 0, depth: 0, depthFresh: 0, downline: 0, base: 0, score: 0, dropsClaimed: 0, gDropped: 0, rank: null, prizeG: 0, claimers: [] };
   }
 
   // ?me=1 — just this address's standing, for the cross-link on the other board.
@@ -85,6 +90,8 @@ export async function GET(req: NextRequest) {
     config: {
       startsAt: cfg.startsAt, endsAt: cfg.endsAt, potWei: cfg.potWei, tiers: cfg.tiers,
       minDropWei: cfg.minDropWei ?? null, downlineWeights: cfg.downlineWeights ?? null,
+      legacyDownlineWeights: cfg.legacyDownlineWeights ?? null,
+      bigDropWei: cfg.bigDropWei ?? null, bigDropPoints: cfg.bigDropPoints ?? null,
       referralBonusWeight: cfg.referralBonusWeight ?? null,
     },
     participants, you,

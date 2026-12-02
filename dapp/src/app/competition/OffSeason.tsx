@@ -6,10 +6,11 @@ import {
   COMP_DEFAULT, REF_COMP_DEFAULT, compPhase, inRefCompWindow,
   type CompConfig, type RefCompConfig,
 } from "@/lib/competition";
+import { INVITE_BONUS_DEFAULT, inInviteBonusWindow, type InviteBonusConfig } from "@/lib/inviteBonus";
 import { Skeleton } from "@/app/leaderboard/components/Skeleton";
 
 export interface SeasonStatus {
-  /** True while either the points or the referral competition is inside its window. */
+  /** True while any competition is inside its window. */
   live: boolean;
   /** A season opens within the next two weeks: show the run-up, not "off-season". */
   upcoming: boolean;
@@ -17,6 +18,12 @@ export interface SeasonStatus {
   hasPast: boolean;
   points: CompConfig;
   refs: RefCompConfig;
+  bonus: InviteBonusConfig;
+  /**
+   * Which referral competition the Referrals tab shows: the sponsored invite
+   * bonus or the classic pay-per-referral one, whichever started most recently.
+   */
+  referral: "bonus" | "classic";
 }
 
 /** How far ahead a scheduled season replaces the off-season card with its run-up. */
@@ -35,22 +42,28 @@ export function useSeasonStatus(): SeasonStatus | null {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [points, refs] = await Promise.all([
+      const [points, refs, bonus] = await Promise.all([
         fetch("/api/comp/config").then((r) => (r.ok ? (r.json() as Promise<CompConfig>) : null)).catch(() => null),
         fetch("/api/comp/referrals/config").then((r) => (r.ok ? (r.json() as Promise<RefCompConfig>) : null)).catch(() => null),
+        fetch("/api/comp/invite-bonus/config").then((r) => (r.ok ? (r.json() as Promise<InviteBonusConfig>) : null)).catch(() => null),
       ]);
       if (cancelled) return;
       const p = points ?? COMP_DEFAULT;
       const r = refs ?? REF_COMP_DEFAULT;
+      const b = bonus ?? INVITE_BONUS_DEFAULT;
+      const referral = b.startsAt >= r.startsAt ? "bonus" : "classic";
       const now = Math.floor(Date.now() / 1000);
-      const live = compPhase(p, now) === "live" || inRefCompWindow(r, now);
-      const nextStart = Math.min(...[p.startsAt, r.startsAt].filter((t) => t > now), Infinity);
+      const live = compPhase(p, now) === "live" || inRefCompWindow(r, now) || inInviteBonusWindow(b, now);
+      const refStart = referral === "bonus" ? b.startsAt : r.startsAt;
+      const nextStart = Math.min(...[p.startsAt, refStart].filter((t) => t > now), Infinity);
       setStatus({
         live,
         upcoming: !live && nextStart - now <= RUN_UP_SECS,
         hasPast: now >= p.endsAt || now >= r.endsAt,
         points: p,
         refs: r,
+        bonus: b,
+        referral,
       });
     })();
     return () => { cancelled = true; };

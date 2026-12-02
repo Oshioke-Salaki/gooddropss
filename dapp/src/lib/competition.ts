@@ -23,7 +23,16 @@ export interface CompConfig {
   referralBonusWeight?: number; // points awarded per verified person referred in-window
   // Downline (network) bonus: you earn a fraction of your referees' base score,
   // and a smaller fraction of your referees' referees'. [level1, level2].
+  // These weights apply to network members who were referred DURING the window.
   downlineWeights?: number[];
+  // The same for network members referred BEFORE the window (your older team).
+  // Smaller, so a fresh recruiter can compete with someone who referred hundreds
+  // in past seasons, without ignoring that older team. Unset = same as above.
+  legacyDownlineWeights?: number[];
+  // Big drops: a person who claimed a drop of yours worth at least `bigDropWei`
+  // counts `bigDropPoints` toward your drop points instead of 1. Unset = off.
+  bigDropWei?: string;
+  bigDropPoints?: number;
 }
 
 // Reach-mode defaults, applied when a stored config predates these fields.
@@ -31,23 +40,27 @@ export const MIN_DROP_WEI_DEFAULT = (100n * 10n ** 18n).toString(); // 100 G$
 export const REFERRAL_BONUS_WEIGHT_DEFAULT = 1.5;
 export const DOWNLINE_WEIGHTS_DEFAULT = [0.25, 0.1]; // 25% of L1's score, 10% of L2's
 
-// Season 4 — POINTS competition. Times are WAT (UTC+1, Nigeria — no DST):
-// Mon 16 Nov 09:00 → end of Wed 25 Nov, 2026. Score = distinct people who claimed
-// your drops (drop) + distinct people whose drops you claimed (claim) + people you
-// referred in-window (refer) + downline bonus. Top-N split a 650,000 G$ pot, paid
-// once at the end. Runs ALONGSIDE the referral competition below; the two are fully
-// independent (separate configs, participant sets, leaderboards and pots).
+// December 2026 POINTS competition. Times are WAT (UTC+1, Nigeria, no DST): from
+// Wed 2 Dec to the end of Fri 11 Dec, 2026. Score = distinct people who claimed
+// your drops (drop, a big drop counts double) + distinct people whose drops you
+// claimed (claim) + people you referred in-window (refer, 3 points each) +
+// network bonus (bigger for people you referred this season than for your older
+// team). Top 10 split a 650,000 G$ pot, paid once at the end. Runs ALONGSIDE the
+// GoodCash invite bonus (lib/inviteBonus); fully independent of it.
 // The live values sit in Redis (admin-editable); these are the fallback.
 export const COMP_DEFAULT: CompConfig = {
-  // Bumping the id starts a clean participant/verification namespace — the safest
+  // Bumping the id starts a clean participant/verification namespace: the safest
   // way to reset a season without deleting anything.
-  id: "points-2026-11-16",
-  startsAt: Math.floor(Date.parse("2026-11-16T09:00:00+01:00") / 1000),
-  endsAt: Math.floor(Date.parse("2026-11-26T00:00:00+01:00") / 1000),
+  id: "points-2026-12-02",
+  startsAt: Math.floor(Date.parse("2026-12-02T17:00:00+01:00") / 1000),
+  endsAt: Math.floor(Date.parse("2026-12-12T00:00:00+01:00") / 1000),
   potWei: (650_000n * 10n ** 18n).toString(),
   minDropWei: MIN_DROP_WEI_DEFAULT,
-  referralBonusWeight: REFERRAL_BONUS_WEIGHT_DEFAULT,
-  downlineWeights: DOWNLINE_WEIGHTS_DEFAULT,
+  referralBonusWeight: 3,
+  downlineWeights: [0.4, 0.16],
+  legacyDownlineWeights: [0.1, 0.04],
+  bigDropWei: (200n * 10n ** 18n).toString(),
+  bigDropPoints: 2,
   // 10 winners, sums to exactly 650,000 G$. Edit in the admin.
   tiers: [130_000, 90_000, 75_000, 65_000, 60_000, 50_000, 50_000, 45_000, 45_000, 40_000],
 };
