@@ -426,7 +426,7 @@ function Row({ e, isMe, open, onToggle, details, pinned = false }: {
             <Link
               href={`/hunter/${e.root}`}
               onClick={(ev) => ev.stopPropagation()}
-              className="text-[15px]/none text-heading truncate motion-safe:transition-opacity hover:opacity-70"
+              className="text-[15px]/none text-heading truncate underline-offset-4 decoration-line hover:underline hover:decoration-heading"
             >
               {nameOrShort(e.username, e.root)}
             </Link>
@@ -442,7 +442,12 @@ function Row({ e, isMe, open, onToggle, details, pinned = false }: {
         <ChevronDown aria-hidden strokeWidth={2}
           className={clsx("w-4 h-4 shrink-0 text-nav-muted motion-safe:transition-transform", open && "rotate-180")} />
       </div>
-      {open && <div className="px-4 lg:px-6 pb-5 pt-1 flex flex-col gap-y-4 lg:pl-[88px]">{details}</div>}
+      {open && (
+        <div className="px-4 lg:px-6 pb-5 pt-1 flex flex-col gap-y-4 lg:pl-[88px]">
+          <ProfileButton root={e.root} name={nameOrShort(e.username, e.root)} className="self-start" />
+          {details}
+        </div>
+      )}
     </div>
   );
 }
@@ -506,10 +511,20 @@ export function BoardList({ entries, meRoot, details, anchorId }: {
       {hasPodium && <Podium entries={podium} meRoot={meRoot} open={open} onOpen={toggle} />}
       {podiumOpen && (
         <div className="mx-4 lg:mx-6 mt-3 rounded-2xl bg-surface p-4 flex flex-col gap-y-4">
-          <p className="text-sm/none text-heading">
-            {ordinal(podiumOpen.rank)} · {nameOrShort(podiumOpen.username, podiumOpen.root)}
-            <span className="text-nav-muted"> · {podiumOpen.sub}</span>
-          </p>
+          <div className="flex items-center gap-3 min-w-0">
+            <Link href={`/hunter/${podiumOpen.root}`} className="group flex items-center gap-3 min-w-0 flex-1">
+              <ProfileAvatar address={podiumOpen.root} size={36} ringColor="transparent" />
+              <span className="min-w-0">
+                <span className="block text-[15px]/none text-heading truncate underline-offset-4 decoration-line group-hover:underline group-hover:decoration-heading">
+                  {nameOrShort(podiumOpen.username, podiumOpen.root)}
+                </span>
+                <span className="mt-1.5 block text-xs/none text-nav-muted truncate">
+                  {ordinal(podiumOpen.rank)} · {podiumOpen.sub}
+                </span>
+              </span>
+            </Link>
+            <ProfileButton root={podiumOpen.root} name={nameOrShort(podiumOpen.username, podiumOpen.root)} />
+          </div>
           {details(podiumOpen.root)}
         </div>
       )}
@@ -579,6 +594,23 @@ export function StickyAside({ children, className = "" }: { children: React.Reac
     <div ref={ref} className={clsx("lg:sticky", className)} style={{ top }}>
       {children}
     </div>
+  );
+}
+
+/** The way through to someone's public profile from an opened board entry. */
+function ProfileButton({ root, name, className }: { root: string; name: string; className?: string }) {
+  return (
+    <Link
+      href={`/hunter/${root}`}
+      aria-label={`View ${name}'s profile`}
+      className={clsx(
+        "inline-flex items-center gap-1.5 h-9 pl-4 pr-3 rounded-full shrink-0 border border-line bg-card",
+        "text-sm/none text-heading motion-safe:transition-colors hover:border-brand hover:text-brand",
+        className,
+      )}
+    >
+      View profile <ArrowRight aria-hidden className="w-4 h-4" strokeWidth={2} />
+    </Link>
   );
 }
 
