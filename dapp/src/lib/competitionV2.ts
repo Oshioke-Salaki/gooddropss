@@ -22,6 +22,7 @@ export interface ScoreEntry {
   reachPts: number;      // drop points from them (a big drop's claimer counts more)
   bigReach: number;      // of `reach`, how many claimed a big drop of yours
   claims: number;        // distinct verified people whose in-window drops YOU claimed
+  claimPts: number;      // claim points from them (each scaled by the closed-circle rule)
   refs: number;          // verified people you referred DURING the window
   depth: number;         // network bonus points from your downline's activity
   depthFresh: number;    // of `depth`, from people referred during the window
@@ -211,7 +212,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   for (const [dr, m] of dropperClaimers) for (const cl of m.keys()) { addTo(contacts, dr, cl); addTo(contacts, cl, dr); }
   const circle = circleWeigher(contacts, w.circleFull);
 
-  interface Base { reach: number; reachPts: number; bigReach: number; claims: number; refs: number; base: number; circleCut: number; gDropped: number; dropsClaimed: number; claimers: ReachClaimer[] }
+  interface Base { reach: number; reachPts: number; bigReach: number; claims: number; claimPts: number; refs: number; base: number; circleCut: number; gDropped: number; dropsClaimed: number; claimers: ReachClaimer[] }
   const baseOf = new Map<string, Base>();
   for (const root of verifiedCandidates) {
     const cm = dropperClaimers.get(root);
@@ -226,14 +227,15 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     const reachPts = round2(dropPoints(claimers, w));
     const bigReach = claimers.filter((c) => c.big).length;
     const myDroppers = claimerDroppers.get(root) ? [...claimerDroppers.get(root)!].filter((dr) => verified.has(dr)) : [];
-    const claims = round2(myDroppers.reduce((t, dr) => t + circle(root, dr), 0));
+    const claims = myDroppers.length;
+    const claimPts = round2(myDroppers.reduce((t, dr) => t + circle(root, dr), 0));
     const refs = refsOf.get(root) ?? 0;
-    const base = basePoints({ dropPts: reachPts, claims, refs }, w);
+    const base = basePoints({ dropPts: reachPts, claims: claimPts, refs }, w);
     const fullBase = basePoints({ dropPts: dropPoints(claimers.map((c) => ({ big: c.big })), w), claims: myDroppers.length, refs }, w);
     const circleCut = round2(fullBase - base);
     const gDropped = claimers.reduce((s, c) => s + c.gG, 0);
     claimers.sort((a, b) => Number(b.referred) - Number(a.referred) || Number(b.big) - Number(a.big) || b.gG - a.gG);
-    baseOf.set(root, { reach, reachPts, bigReach, claims, refs, base, circleCut, gDropped, dropsClaimed: dropCount.get(root) ?? 0, claimers });
+    baseOf.set(root, { reach, reachPts, bigReach, claims, claimPts, refs, base, circleCut, gDropped, dropsClaimed: dropCount.get(root) ?? 0, claimers });
   }
 
   // ── Depth (network) bonus ──
@@ -267,7 +269,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     entries.push({
       root,
       reach: b?.reach ?? 0, reachPts: b?.reachPts ?? 0, bigReach: b?.bigReach ?? 0,
-      claims: b?.claims ?? 0, refs: b?.refs ?? refsOf.get(root) ?? 0,
+      claims: b?.claims ?? 0, claimPts: b?.claimPts ?? 0, refs: b?.refs ?? refsOf.get(root) ?? 0,
       depth, depthFresh: round2(net.fresh.get(root) ?? 0), downline: downlineOf.get(root)?.size ?? 0, base,
       score, circleCut: b?.circleCut ?? 0, dropsClaimed: b?.dropsClaimed ?? 0, gDropped: b?.gDropped ?? 0,
       lastAt: lastAt.get(root) ?? 0, claimers: b?.claimers ?? [],

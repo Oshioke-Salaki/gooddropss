@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
     reachPts: a.reachPts,
     bigReach: a.bigReach,
     claims: a.claims,
+    claimPts: a.claimPts,
     refs: a.refs,
     depth: a.depth,
     depthFresh: a.depthFresh,
@@ -72,12 +73,12 @@ export async function GET(req: NextRequest) {
   }));
 
   type P = (typeof participants)[number];
-  let you: P | { root: string; aliases: string[]; username: string | null; reach: number; reachPts: number; bigReach: number; claims: number; refs: number; depth: number; depthFresh: number; downline: number; base: number; score: number; circleCut: number; dropsClaimed: number; gDropped: number; rank: null; prizeG: number; claimers: ClaimerRef[] } | null = null;
+  let you: P | { root: string; aliases: string[]; username: string | null; reach: number; reachPts: number; bigReach: number; claims: number; claimPts: number; refs: number; depth: number; depthFresh: number; downline: number; base: number; score: number; circleCut: number; dropsClaimed: number; gDropped: number; rank: null; prizeG: number; claimers: ClaimerRef[] } | null = null;
   if (address && ADDR_RE.test(address)) {
     const root = await resolveIdentityRoot(address.toLowerCase());
     const idx = participants.findIndex((p) => p.root === root || p.aliases.includes(root));
     you = idx >= 0 ? participants[idx]
-      : { root, aliases: [] as string[], username: nameOf.get(root) ?? null, reach: 0, reachPts: 0, bigReach: 0, claims: 0, refs: 0, depth: 0, depthFresh: 0, downline: 0, base: 0, score: 0, circleCut: 0, dropsClaimed: 0, gDropped: 0, rank: null, prizeG: 0, claimers: [] };
+      : { root, aliases: [] as string[], username: nameOf.get(root) ?? null, reach: 0, reachPts: 0, bigReach: 0, claims: 0, claimPts: 0, refs: 0, depth: 0, depthFresh: 0, downline: 0, base: 0, score: 0, circleCut: 0, dropsClaimed: 0, gDropped: 0, rank: null, prizeG: 0, claimers: [] };
   }
 
   // ?me=1 — just this address's standing, for the cross-link on the other board.

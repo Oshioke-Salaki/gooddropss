@@ -16,7 +16,7 @@ import {
 interface ClaimerRef { root: string; username: string | null; referred: boolean; gG: number; big?: boolean }
 interface Participant {
   root: string; username: string | null;
-  reach: number; reachPts?: number; bigReach?: number; claims: number; refs: number;
+  reach: number; reachPts?: number; bigReach?: number; claims: number; claimPts?: number; refs: number;
   depth: number; depthFresh?: number; downline: number; base: number;
   score: number; circleCut?: number; dropsClaimed: number; gDropped: number;
   rank: number; prizeG: number; claimers: ClaimerRef[];
@@ -108,6 +108,9 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
   const oldL1Pct = lw ? Math.round((lw[0] ?? 0) * 100) : null, oldL2Pct = lw ? Math.round((lw[1] ?? 0) * 100) : null;
   const splitTeam = oldL1Pct !== null && (oldL1Pct !== l1Pct || oldL2Pct !== l2Pct);
   const circleOn = typeof cfg?.circleOverlap === "number";
+  // Activating your team is the point of the team bonus; the closed-circle rule
+  // only bites when a team plays with nobody else, so say how to keep it whole.
+  const teamTip = circleOn ? <> Get them dropping and claiming with everyone, not only with each other, and their points count for you in full.</> : null;
   const bigDropG = cfg?.bigDropWei ? Math.round(Number(cfg.bigDropWei) / 1e18) : 0;
   const bigPts = cfg?.bigDropPoints ?? 1;
   const hasBig = bigDropG > 0 && bigPts > 1;
@@ -156,7 +159,7 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
     <>
       <div className="flex flex-wrap gap-2">
         <Chip tone="surface">{fmtScore(p.reachPts ?? p.reach)} drop pts{p.bigReach ? ` · ${p.bigReach} big` : ""}</Chip>
-        <Chip tone="surface">{fmtScore(p.claims)} claim pts</Chip>
+        <Chip tone="surface">{fmtScore(p.claimPts ?? p.claims)} claim pts</Chip>
         <Chip tone="surface">{fmtScore(p.refs * refWeight)} referral pts</Chip>
         {(p.circleCut ?? 0) > 0 && <Chip tone="surface">−{fmtScore(p.circleCut!)} closed circle</Chip>}
         {p.depth > 0 && <Chip tone="surface">+{fmtScore(p.depth)} team · {p.downline}{p.depthFresh ? ` · ${fmtScore(p.depthFresh)} from this season` : ""}</Chip>}
@@ -266,18 +269,35 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                   <HowStep n={2}><b>Claim</b> other people&apos;s drops too. Each <b>different person</b> whose drop you claim is <b>1 point</b>.</HowStep>
                   <HowStep n={3}><b>Refer</b> new people with your link. Each friend who joins, verifies and plays is <b>{refPts}</b>.{inviteBonus ? <> They also get <b>{inviteBonus.bonusG.toLocaleString()} G$</b> from {inviteBonus.sponsor} while spots last.</> : null}</HowStep>
                   {splitTeam && !oldL1Pct && !oldL2Pct ? (
-                    <HowStep n={4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. People you referred before this season no longer add team points.</HowStep>
+                    <HowStep n={4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. People you referred before this season no longer add team points.{teamTip}</HowStep>
                   ) : splitTeam ? (
-                    <HowStep n={4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. Your older team still counts, at <b>{oldL1Pct}%</b> and <b>{oldL2Pct}%</b>, so new players can win too.</HowStep>
+                    <HowStep n={4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. Your older team still counts, at <b>{oldL1Pct}%</b> and <b>{oldL2Pct}%</b>, so new players can win too.{teamTip}</HowStep>
                   ) : (
-                    <HowStep n={4}><b>Grow a team.</b> You also earn <b>{l1Pct}%</b> of the points your referrals score, and <b>{l2Pct}%</b> of the points their referrals score.</HowStep>
+                    <HowStep n={4}><b>Grow a team.</b> You also earn <b>{l1Pct}%</b> of the points your referrals score, and <b>{l2Pct}%</b> of the points their referrals score.{teamTip}</HowStep>
                   )}
                 </ol>
                 <p className="text-sm/[150%] text-nav-muted">
                   Each person counts once for a drop and once for a claim, so the way to climb is to reach and claim with as many
-                  <span className="text-heading"> different</span> people as you can.{circleOn ? <> Points between people who mostly play with the same circle count for less, and nothing if the circle never plays with anyone else.</> : null} Both sides of every drop must be
+                  <span className="text-heading"> different</span> people as you can. Both sides of every drop must be
                   GoodDollar-verified. Prizes for the top {winners} are paid to your wallet when the competition ends.
                 </p>
+                <div className="rounded-2xl bg-surface p-4">
+                  <p className="text-sm/none text-heading mb-3">Fair play</p>
+                  <ul className="flex flex-col gap-y-2 text-sm/[150%] text-nav-muted list-disc pl-5 marker:text-nav-muted/60">
+                    <li>One person, one account. Every player is a verified real person.</li>
+                    <li>Hide drops and find them for real, where you are.</li>
+                    {circleOn && (
+                      <li>
+                        A group that only drops for and claims from each other earns little from those drops and claims.
+                        Playing with the wider community always counts in full. If this touches your points, your details on the board show it.
+                      </li>
+                    )}
+                    <li>
+                      We check the top {winners} before prizes are paid. Points from organised farming, shared accounts or faked
+                      locations can be removed, and a player who breaks these rules can lose their prize.
+                    </li>
+                  </ul>
+                </div>
               </HowToPlay>
             )}
           </section>
