@@ -33,6 +33,11 @@ export interface CompConfig {
   // counts `bigDropPoints` toward your drop points instead of 1. Unset = off.
   bigDropWei?: string;
   bigDropPoints?: number;
+  // Closed-circle rule. A drop or claim between two people is worth less when
+  // their circles of contacts overlap by more than this share (0..1), and
+  // nothing when the circles are identical: a group that only plays with itself
+  // can't farm points. Unset = off. See compScoring.circleWeigher.
+  circleOverlap?: number;
 }
 
 // Reach-mode defaults, applied when a stored config predates these fields.

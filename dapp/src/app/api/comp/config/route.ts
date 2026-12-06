@@ -69,6 +69,15 @@ export async function POST(req: NextRequest) {
     if (!Number.isFinite(n) || n < 0) return bad("bigDrop");
     patch.bigDropWei = (BigInt(Math.round(n)) * 10n ** 18n).toString();
   }
+  if (b.circleOverlap !== undefined) {
+    // Closed-circle rule threshold, 0..0.95; null or "" turns it off.
+    if (b.circleOverlap === null || b.circleOverlap === "") patch.circleOverlap = undefined;
+    else {
+      const n = Number(b.circleOverlap);
+      if (!Number.isFinite(n) || n < 0 || n > 0.95) return bad("circleOverlap");
+      patch.circleOverlap = n;
+    }
+  }
   if (b.bigDropPoints !== undefined) {
     const n = Number(b.bigDropPoints);
     if (!Number.isFinite(n) || n < 1 || n > 10) return bad("bigDropPoints");

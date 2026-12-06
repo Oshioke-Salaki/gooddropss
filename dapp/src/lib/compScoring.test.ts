@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { COMP_DEFAULT, type CompConfig } from "./competition";
-import { basePoints, dropPoints, isBigDrop, networkBonus, scoringWeights, type NetworkInput } from "./compScoring";
+import { basePoints, circleWeigher, dropPoints, isBigDrop, networkBonus, scoringWeights, type NetworkInput } from "./compScoring";
 
 const G = 10n ** 18n;
 const w = scoringWeights(COMP_DEFAULT);
@@ -84,5 +84,58 @@ describe("network bonus", () => {
 
   it("an inactive person (base 0) passes nothing on", () => {
     expect(networkBonus(input({ base: new Map([[NEW, 0]]) }), w).depth.size).toBe(0);
+  });
+});
+
+describe("closed-circle rule", () => {
+  // Undirected contact map from a list of pairs.
+  const graph = (pairs: [string, string][]) => {
+    const m = new Map<string, Set<string>>();
+    const add = (a: string, b: string) => { let s = m.get(a); if (!s) { s = new Set(); m.set(a, s); } s.add(b); };
+    for (const [a, b] of pairs) { add(a, b); add(b, a); }
+    return m;
+  };
+  const clique = (names: string[]) => names.flatMap((a, i) => names.slice(i + 1).map((b) => [a, b] as [string, string]));
+  const ring = Array.from({ length: 10 }, (_, i) => `g${i}`);
+
+  it("is off unless the season sets it", () => {
+    expect(scoringWeights(COMP_DEFAULT).circleFull).toBeNull();
+    const weigh = circleWeigher(graph(clique(ring)), null);
+    expect(weigh("g0", "g1")).toBe(1);
+  });
+  it("only accepts a share from 0 up to (not including) 1", () => {
+    for (const bad of [-0.1, 1, 2, NaN]) expect(scoringWeights({ ...COMP_DEFAULT, circleOverlap: bad }).circleFull).toBeNull();
+    expect(scoringWeights({ ...COMP_DEFAULT, circleOverlap: 0.6 }).circleFull).toBe(0.6);
+  });
+  it("a group that only plays with itself earns nothing from itself", () => {
+    const weigh = circleWeigher(graph(clique(ring)), 0.6);
+    expect(weigh("g0", "g1")).toBe(0);
+    expect(weigh("g1", "g0")).toBe(0); // symmetric
+  });
+  it("players whose circles barely overlap keep full points", () => {
+    // a and b met once; each has their own five other contacts, one shared.
+    const pairs: [string, string][] = [["a", "b"], ["a", "s"], ["b", "s"]];
+    for (let i = 0; i < 4; i++) { pairs.push(["a", `a${i}`]); pairs.push(["b", `b${i}`]); }
+    expect(circleWeigher(graph(pairs), 0.6)("a", "b")).toBe(1);
+  });
+  it("small friend groups are never touched", () => {
+    const five = ["f0", "f1", "f2", "f3", "f4"];
+    expect(circleWeigher(graph(clique(five)), 0.6)("f0", "f1")).toBe(1);
+  });
+  it("shrinks smoothly between the threshold and a fully shared circle", () => {
+    // a and b share 4 of a combined circle of 5 (overlap 0.8): (1 − 0.8) / (1 − 0.6) = 0.5
+    const pairs: [string, string][] = [["a", "b"], ["a", "x"]];
+    for (const s of ["s0", "s1", "s2", "s3"]) { pairs.push(["a", s]); pairs.push(["b", s]); }
+    expect(circleWeigher(graph(pairs), 0.6)("a", "b")).toBeCloseTo(0.5);
+  });
+  it("known limit: a group that plays as much with outsiders as with itself counts in full", () => {
+    // The rule makes farming cost as much real play as honest play; it can't
+    // tell a big honest community from a group doing that much outside play.
+    const pairs = clique(ring);
+    ring.forEach((g, i) => { for (let k = 0; k < 10; k++) pairs.push([g, `out${i}_${k}`]); });
+    expect(circleWeigher(graph(pairs), 0.6)("g0", "g1")).toBe(1);
+  });
+  it("drop points scale by each claimer's weight", () => {
+    expect(dropPoints([{ big: true, weight: 0.5 }, { big: false, weight: 0 }, { big: false }], w)).toBe(2);
   });
 });

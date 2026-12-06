@@ -3,7 +3,7 @@ import { resolveRoots, filterVerified } from "@/lib/roots";
 import { getRedis, keys } from "@/lib/redis";
 import { DROP_STATUS } from "@/types";
 import type { CompConfig } from "@/lib/competition";
-import { scoringWeights, isBigDrop, dropPoints, basePoints, networkBonus, round2 } from "@/lib/compScoring";
+import { scoringWeights, isBigDrop, dropPoints, basePoints, networkBonus, circleWeigher, round2 } from "@/lib/compScoring";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 const ADDR_RE = /^0x[0-9a-f]{40}$/;
@@ -13,6 +13,7 @@ export interface ReachClaimer {
   referred: boolean;   // did YOU refer them? (badge only)
   gG: number;          // total G$ that reached them via your claimed drops (whole G$)
   big: boolean;        // claimed at least one big drop of yours (worth more points)
+  weight?: number;     // closed-circle weight, 0..1 (1 = counts in full)
 }
 
 export interface ScoreEntry {
@@ -27,6 +28,7 @@ export interface ScoreEntry {
   downline: number;      // how many downline members contributed to that bonus
   base: number;          // reachPts + claims + refWeight × refs (your own activity)
   score: number;         // base + depth  (the rank key)
+  circleCut: number;     // own points removed by the closed-circle rule (display)
   dropsClaimed: number;  // how many of your drops got claimed (display)
   gDropped: number;      // total G$ that actually reached people (whole G$)
   lastAt: number;        // unix secs of their most recent scoring event (tiebreak)
@@ -204,7 +206,12 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   stats.referredUsers = [...refsOf.values()].reduce((s, n) => s + n, 0);
 
   // ── Base score per verified candidate ──
-  interface Base { reach: number; reachPts: number; bigReach: number; claims: number; refs: number; base: number; gDropped: number; dropsClaimed: number; claimers: ReachClaimer[] }
+  // Closed-circle rule: everyone each person dropped for or claimed from.
+  const contacts = new Map<string, Set<string>>();
+  for (const [dr, m] of dropperClaimers) for (const cl of m.keys()) { addTo(contacts, dr, cl); addTo(contacts, cl, dr); }
+  const circle = circleWeigher(contacts, w.circleFull);
+
+  interface Base { reach: number; reachPts: number; bigReach: number; claims: number; refs: number; base: number; circleCut: number; gDropped: number; dropsClaimed: number; claimers: ReachClaimer[] }
   const baseOf = new Map<string, Base>();
   for (const root of verifiedCandidates) {
     const cm = dropperClaimers.get(root);
@@ -212,17 +219,21 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     const claimers: ReachClaimer[] = cm
       ? [...cm.entries()].filter(([cl]) => verified.has(cl)).map(([cl, wei]) => ({
           root: cl, referred: parentOf.get(cl) === root, gG: Math.round(Number(wei / 10n ** 16n) / 100), big: !!big?.has(cl),
+          weight: circle(root, cl),
         }))
       : [];
     const reach = claimers.length;
-    const reachPts = dropPoints(claimers, w);
+    const reachPts = round2(dropPoints(claimers, w));
     const bigReach = claimers.filter((c) => c.big).length;
-    const claims = claimerDroppers.get(root) ? [...claimerDroppers.get(root)!].filter((dr) => verified.has(dr)).length : 0;
+    const myDroppers = claimerDroppers.get(root) ? [...claimerDroppers.get(root)!].filter((dr) => verified.has(dr)) : [];
+    const claims = round2(myDroppers.reduce((t, dr) => t + circle(root, dr), 0));
     const refs = refsOf.get(root) ?? 0;
     const base = basePoints({ dropPts: reachPts, claims, refs }, w);
+    const fullBase = basePoints({ dropPts: dropPoints(claimers.map((c) => ({ big: c.big })), w), claims: myDroppers.length, refs }, w);
+    const circleCut = round2(fullBase - base);
     const gDropped = claimers.reduce((s, c) => s + c.gG, 0);
     claimers.sort((a, b) => Number(b.referred) - Number(a.referred) || Number(b.big) - Number(a.big) || b.gG - a.gG);
-    baseOf.set(root, { reach, reachPts, bigReach, claims, refs, base, gDropped, dropsClaimed: dropCount.get(root) ?? 0, claimers });
+    baseOf.set(root, { reach, reachPts, bigReach, claims, refs, base, circleCut, gDropped, dropsClaimed: dropCount.get(root) ?? 0, claimers });
   }
 
   // ── Depth (network) bonus ──
@@ -258,7 +269,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
       reach: b?.reach ?? 0, reachPts: b?.reachPts ?? 0, bigReach: b?.bigReach ?? 0,
       claims: b?.claims ?? 0, refs: b?.refs ?? refsOf.get(root) ?? 0,
       depth, depthFresh: round2(net.fresh.get(root) ?? 0), downline: downlineOf.get(root)?.size ?? 0, base,
-      score, dropsClaimed: b?.dropsClaimed ?? 0, gDropped: b?.gDropped ?? 0,
+      score, circleCut: b?.circleCut ?? 0, dropsClaimed: b?.dropsClaimed ?? 0, gDropped: b?.gDropped ?? 0,
       lastAt: lastAt.get(root) ?? 0, claimers: b?.claimers ?? [],
       ...(foldedInto.has(root) ? { aliases: [...foldedInto.get(root)!] } : {}),
     });

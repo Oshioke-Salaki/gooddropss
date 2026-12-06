@@ -18,7 +18,7 @@ interface Participant {
   root: string; username: string | null;
   reach: number; reachPts?: number; bigReach?: number; claims: number; refs: number;
   depth: number; depthFresh?: number; downline: number; base: number;
-  score: number; dropsClaimed: number; gDropped: number;
+  score: number; circleCut?: number; dropsClaimed: number; gDropped: number;
   rank: number; prizeG: number; claimers: ClaimerRef[];
 }
 interface Stats { gCirculated: number; drops: number; claims: number; referredUsers: number }
@@ -30,6 +30,7 @@ interface Data {
     startsAt: number; endsAt: number; potWei: string; tiers: number[]; minDropWei: string | null;
     downlineWeights: number[] | null; legacyDownlineWeights?: number[] | null;
     bigDropWei?: string | null; bigDropPoints?: number | null; referralBonusWeight: number | null;
+    circleOverlap?: number | null;
   };
   participants: Participant[];
   you: (Participant & { rank: number | null }) | null;
@@ -106,6 +107,7 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
   const lw = cfg?.legacyDownlineWeights ?? null;
   const oldL1Pct = lw ? Math.round((lw[0] ?? 0) * 100) : null, oldL2Pct = lw ? Math.round((lw[1] ?? 0) * 100) : null;
   const splitTeam = oldL1Pct !== null && (oldL1Pct !== l1Pct || oldL2Pct !== l2Pct);
+  const circleOn = typeof cfg?.circleOverlap === "number";
   const bigDropG = cfg?.bigDropWei ? Math.round(Number(cfg.bigDropWei) / 1e18) : 0;
   const bigPts = cfg?.bigDropPoints ?? 1;
   const hasBig = bigDropG > 0 && bigPts > 1;
@@ -154,8 +156,9 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
     <>
       <div className="flex flex-wrap gap-2">
         <Chip tone="surface">{fmtScore(p.reachPts ?? p.reach)} drop pts{p.bigReach ? ` · ${p.bigReach} big` : ""}</Chip>
-        <Chip tone="surface">{p.claims} claim pts</Chip>
+        <Chip tone="surface">{fmtScore(p.claims)} claim pts</Chip>
         <Chip tone="surface">{fmtScore(p.refs * refWeight)} referral pts</Chip>
+        {(p.circleCut ?? 0) > 0 && <Chip tone="surface">−{fmtScore(p.circleCut!)} closed circle</Chip>}
         {p.depth > 0 && <Chip tone="surface">+{fmtScore(p.depth)} team · {p.downline}{p.depthFresh ? ` · ${fmtScore(p.depthFresh)} from this season` : ""}</Chip>}
         {p.prizeG > 0 && <Chip tone="brand" icon={<Gift strokeWidth={2} />}>In the money · {p.prizeG.toLocaleString()} G$</Chip>}
       </div>
@@ -272,8 +275,8 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                 </ol>
                 <p className="text-sm/[150%] text-nav-muted">
                   Each person counts once for a drop and once for a claim, so the way to climb is to reach and claim with as many
-                  <span className="text-heading"> different</span> people as you can. Both sides of every drop must be
-                  GoodDollar-verified, and claims made through a VPN or a faked location are blocked. Prizes for the top {winners} are paid to your wallet when the competition ends.
+                  <span className="text-heading"> different</span> people as you can.{circleOn ? <> Points between people who mostly play with the same circle count for less, and nothing if the circle never plays with anyone else.</> : null} Both sides of every drop must be
+                  GoodDollar-verified. Prizes for the top {winners} are paid to your wallet when the competition ends.
                 </p>
               </HowToPlay>
             )}

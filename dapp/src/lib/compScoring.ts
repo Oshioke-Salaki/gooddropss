@@ -11,6 +11,9 @@
 //                  weight depends on the level (1 or 2) AND on whether that person
 //                  was referred during the window (bigger) or before it (smaller)
 //   score        = base + network
+//   closed circle = when set, each drop/claim pair above is scaled by
+//                  circleWeigher (people who only play with each other earn
+//                  little from each other); network uses the scaled base.
 
 import {
   MIN_DROP_WEI_DEFAULT, REFERRAL_BONUS_WEIGHT_DEFAULT, DOWNLINE_WEIGHTS_DEFAULT,
@@ -27,6 +30,8 @@ export interface ScoringWeights {
   /** Drops at least this big earn bigPoints per person (null: off). */
   bigDropWei: bigint | null;
   bigPoints: number;
+  /** Closed-circle rule: overlap share above which a pair starts to count less (null: off). */
+  circleFull: number | null;
 }
 
 const clamp01 = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
@@ -47,6 +52,43 @@ export function scoringWeights(cfg: CompConfig): ScoringWeights {
     l1Old: clamp01(lw[0]), l2Old: clamp01(lw[1]),
     bigDropWei: big !== null && big > 0n ? big : null,
     bigPoints: big !== null && big > 0n ? bigPoints : 1,
+    circleFull: typeof cfg.circleOverlap === "number" && cfg.circleOverlap >= 0 && cfg.circleOverlap < 1 ? cfg.circleOverlap : null,
+  };
+}
+
+/** Below this many people in two players' combined circle, the closed-circle rule never applies. */
+export const CIRCLE_MIN_PEOPLE = 5;
+
+/**
+ * The closed-circle rule. `contacts` holds, for each person, everyone they
+ * dropped for or claimed from this season. For a pair (a, b), overlap is the
+ * share of their combined circle (leaving out the two of them) that both know.
+ *
+ *   weight = 1                               when overlap ≤ full
+ *          = (1 − overlap) / (1 − full)      above it, down to 0 at overlap 1
+ *
+ * Measured on this season: pairs inside a 28-person group that only traded
+ * with itself had overlap 0.77–1.0; every other pair had a median of 0.33 and
+ * 90% sat at 0.54 or below. So at full = 0.6 ordinary players keep their
+ * points and a closed group earns next to nothing from itself. To get around
+ * it a group must play as much with outsiders as with itself, which is play
+ * the game wants anyway. Symmetric, so one cache entry per pair.
+ */
+export function circleWeigher(contacts: Map<string, Set<string>>, full: number | null): (a: string, b: string) => number {
+  if (full === null) return () => 1;
+  const none = new Set<string>();
+  const cache = new Map<string, number>();
+  return (a, b) => {
+    const k = a < b ? `${a}|${b}` : `${b}|${a}`;
+    const hit = cache.get(k);
+    if (hit !== undefined) return hit;
+    const na = contacts.get(a) ?? none, nb = contacts.get(b) ?? none;
+    let shared = 0, union = 0;
+    for (const x of na) if (x !== a && x !== b) { union++; if (nb.has(x)) shared++; }
+    for (const x of nb) if (x !== a && x !== b && !na.has(x)) union++;
+    const v = union < CIRCLE_MIN_PEOPLE ? 1 : Math.max(0, Math.min(1, (1 - shared / union) / (1 - full)));
+    cache.set(k, v);
+    return v;
   };
 }
 
@@ -55,9 +97,9 @@ export function isBigDrop(amountWei: bigint, w: ScoringWeights): boolean {
   return w.bigDropWei !== null && amountWei >= w.bigDropWei;
 }
 
-/** Drop points from your claimers: each person once, big ones worth more. */
-export function dropPoints(claimers: { big: boolean }[], w: ScoringWeights): number {
-  return claimers.reduce((t, c) => t + (c.big ? w.bigPoints : 1), 0);
+/** Drop points from your claimers: each person once, big ones worth more, scaled by the closed-circle weight. */
+export function dropPoints(claimers: { big: boolean; weight?: number }[], w: ScoringWeights): number {
+  return claimers.reduce((t, c) => t + (c.big ? w.bigPoints : 1) * (c.weight ?? 1), 0);
 }
 
 export function basePoints(p: { dropPts: number; claims: number; refs: number }, w: ScoringWeights): number {
