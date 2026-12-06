@@ -1,14 +1,15 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, Check, ChevronDown, ChevronUp, Copy, Lock, RefreshCw, Timer, Users,
+  ArrowRight, Check, ChevronDown, ChevronUp, Copy, Lock, RefreshCw, Search, Timer, Users, X,
 } from "lucide-react";
 import clsx from "clsx";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { Skeleton } from "@/app/leaderboard/components/Skeleton";
 import { ordinal } from "@/app/leaderboard/components/RankBadge";
 import { track } from "@/lib/analytics";
+import { normalizeQuery, searchBoard } from "./boardSearch";
 
 // Shared presentation helpers for the two competition boards (points + referrals).
 export const fmtG = (wei: string) => Math.round(Number(wei) / 1e18).toLocaleString();
@@ -472,6 +473,51 @@ export function BoardListSkeleton() {
   );
 }
 
+/** The small search field above a board: find a player by username or address. */
+function BoardSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="px-4 lg:px-6 pb-4">
+      <label htmlFor={id} className="sr-only">Search players by username</label>
+      <div className="relative">
+        <Search aria-hidden strokeWidth={2}
+          className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-nav-muted pointer-events-none" />
+        <input
+          ref={input}
+          id={id}
+          type="search"
+          inputMode="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={64}
+          placeholder="Search players"
+          value={value}
+          onChange={(ev) => onChange(ev.target.value)}
+          onKeyDown={(ev) => { if (ev.key === "Escape" && value) { ev.preventDefault(); onChange(""); } }}
+          className="w-full h-11 rounded-full bg-surface pl-11 pr-11 text-base/none sm:text-sm/none text-heading
+            placeholder:text-nav-muted outline-none border border-transparent motion-safe:transition-colors
+            focus:border-brand focus:bg-card [&::-webkit-search-cancel-button]:appearance-none"
+        />
+        {value && (
+          <button
+            type="button"
+            onClick={() => { onChange(""); input.current?.focus(); }}
+            aria-label="Clear search"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center
+              text-nav-muted cursor-pointer motion-safe:transition-colors hover:text-heading hover:bg-nav-controls"
+          >
+            <X className="w-4 h-4" strokeWidth={2} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The whole board body: podium, the first rows, "Show more" in steps, and
  * your own row kept in view. Long boards stay short by default (top ten), and
@@ -487,6 +533,14 @@ export function BoardList({ entries, meRoot, details, anchorId }: {
   anchorId: string;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  // Search: typing filters the whole board (podium included) to matching rows,
+  // each keeping its real rank. Deferred so typing stays smooth on long boards.
+  const [query, setQuery] = useState("");
+  const q = normalizeQuery(useDeferredValue(query));
+  const results = useMemo(() => (q ? searchBoard(entries, q) : null), [entries, q]);
+  // How many matches to show; starts over whenever the search changes.
+  const [more, setMore] = useState<{ q: string; n: number }>({ q: "", n: STEP });
+  const resultLimit = more.q === q ? more.n : STEP;
   const hasPodium = entries.length >= 3;
   const podium = hasPodium ? entries.slice(0, 3) : [];
   const rest = hasPodium ? entries.slice(3) : entries;
@@ -506,8 +560,52 @@ export function BoardList({ entries, meRoot, details, anchorId }: {
     document.getElementById(anchorId)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const searchable = total > FIRST;
+
+  if (results) {
+    const shownResults = results.slice(0, resultLimit);
+    return (
+      <>
+        <BoardSearch value={query} onChange={setQuery} />
+        <p role="status" className="sr-only">
+          {results.length === 0 ? "No players found" : `${results.length} ${results.length === 1 ? "player" : "players"} found`}
+        </p>
+        {results.length === 0 ? (
+          <div className="border-t border-line px-6 py-12 text-center">
+            <p className="text-[15px]/none text-heading mb-2">No players found</p>
+            <p className="text-sm/[140%] text-nav-muted mb-5">Nobody on this board has a name matching &ldquo;{query.trim()}&rdquo;.</p>
+            <button type="button" onClick={() => setQuery("")}
+              className="h-10 px-5 rounded-full bg-surface text-sm/none text-heading cursor-pointer motion-safe:transition-colors hover:bg-nav-controls">
+              Clear search
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="border-t border-line">
+              {shownResults.map((e) => (
+                <Row key={e.root} e={e} isMe={e.root === meRoot} open={open === e.root} onToggle={() => toggle(e.root)} details={details(e.root)} />
+              ))}
+            </div>
+            <div className="border-t border-line px-4 lg:px-6 py-4 flex items-center justify-between gap-3">
+              <span className="text-sm/none text-nav-muted">
+                <span className="text-heading tabular-nums">{results.length.toLocaleString("en-US")}</span> {results.length === 1 ? "player" : "players"} found
+              </span>
+              {results.length > resultLimit && (
+                <button type="button" onClick={() => setMore({ q, n: resultLimit + STEP })}
+                  className="h-10 px-5 rounded-full bg-surface text-sm/none text-heading cursor-pointer motion-safe:transition-colors hover:bg-nav-controls">
+                  Show {Math.min(STEP, results.length - resultLimit)} more
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </>
+    );
+  }
+
   return (
     <>
+      {searchable && <BoardSearch value={query} onChange={setQuery} />}
       {hasPodium && <Podium entries={podium} meRoot={meRoot} open={open} onOpen={toggle} />}
       {podiumOpen && (
         <div className="mx-4 lg:mx-6 mt-3 rounded-2xl bg-surface p-4 flex flex-col gap-y-4">
