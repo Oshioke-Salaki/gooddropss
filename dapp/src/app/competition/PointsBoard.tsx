@@ -262,7 +262,9 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                   <HowStep n={1}><b>Drop</b> G$ around town{minDropG > 0 ? <> (at least <b>{minDropG.toLocaleString()} G$</b> a drop)</> : ""} and get people to claim it. Each <b>different person</b> who claims your drop is <b>1 point</b>{hasBig ? <>, or <b>{bigPts} points</b> if they claimed a drop of <b>{bigDropG.toLocaleString()} G$ or more</b></> : ""}.</HowStep>
                   <HowStep n={2}><b>Claim</b> other people&apos;s drops too. Each <b>different person</b> whose drop you claim is <b>1 point</b>.</HowStep>
                   <HowStep n={3}><b>Refer</b> new people with your link. Each friend who joins, verifies and plays is <b>{refPts}</b>.{inviteBonus ? <> They also get <b>{inviteBonus.bonusG.toLocaleString()} G$</b> from {inviteBonus.sponsor} while spots last.</> : null}</HowStep>
-                  {splitTeam ? (
+                  {splitTeam && !oldL1Pct && !oldL2Pct ? (
+                    <HowStep n={4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. People you referred before this season no longer add team points.</HowStep>
+                  ) : splitTeam ? (
                     <HowStep n={4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. Your older team still counts, at <b>{oldL1Pct}%</b> and <b>{oldL2Pct}%</b>, so new players can win too.</HowStep>
                   ) : (
                     <HowStep n={4}><b>Grow a team.</b> You also earn <b>{l1Pct}%</b> of the points your referrals score, and <b>{l2Pct}%</b> of the points their referrals score.</HowStep>
@@ -271,7 +273,7 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                 <p className="text-sm/[150%] text-nav-muted">
                   Each person counts once for a drop and once for a claim, so the way to climb is to reach and claim with as many
                   <span className="text-heading"> different</span> people as you can. Both sides of every drop must be
-                  GoodDollar-verified. Prizes for the top {winners} are paid to your wallet when the competition ends.
+                  GoodDollar-verified, and claims made through a VPN or a faked location are blocked. Prizes for the top {winners} are paid to your wallet when the competition ends.
                 </p>
               </HowToPlay>
             )}
