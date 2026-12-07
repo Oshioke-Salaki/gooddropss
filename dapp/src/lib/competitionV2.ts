@@ -186,14 +186,10 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   if (toPersist.length) {
     try { await redis.sadd(seenKey, toPersist[0], ...toPersist.slice(1)); await redis.expire(seenKey, 60 * 60 * 24 * 120); } catch { /* best-effort */ }
   }
-  // Paused players (proven GPS faking) score nothing, and their faked claims give
-  // nobody points. What real people did with them still counts: claiming a drop
-  // a paused player hid, and the activity of honest people they invited (passed
-  // up to the person above them). Their referrals stay in the public "referred"
-  // total (pausedVerified), just never as points.
+  // Paused players (proven GPS faking) are scored like everyone else so the
+  // people who played with them keep every point, then left out of the ranking
+  // below: they can never place or win.
   const paused = await bannedRoots(redis);
-  const pausedVerified = candidates.filter((c) => verified.has(c) && paused.has(c));
-  for (const r of paused) verified.delete(r);
   const verifiedCandidates = candidates.filter((c) => verified.has(c));
 
   // ── In-window referral counts — one pipelined round-trip ──
@@ -201,8 +197,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   // timestamps — same single round trip a ZCOUNT would cost, but it also feeds the
   // recency tiebreak below.
   const refsOf = new Map<string, number>();
-  let pausedRefs = 0;
-  const refRoots = [...verifiedCandidates, ...pausedVerified];
+  const refRoots = verifiedCandidates;
   if (refRoots.length) {
     const pipe = redis.pipeline();
     for (const r of refRoots) {
@@ -212,12 +207,11 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     refRoots.forEach((r, i) => {
       const flat = rows[i] ?? [];
       const n = Math.floor(flat.length / 2);
-      if (i >= verifiedCandidates.length) { pausedRefs += n; return; }
       refsOf.set(r, n);
       for (let j = 1; j < flat.length; j += 2) touch(r, Number(flat[j]));
     });
   }
-  stats.referredUsers = [...refsOf.values()].reduce((s, n) => s + n, 0) + pausedRefs;
+  stats.referredUsers = [...refsOf.values()].reduce((s, n) => s + n, 0);
 
   // ── Base score per verified candidate ──
   // Closed-circle rule: everyone each person dropped for or claimed from.
@@ -239,8 +233,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     const reach = claimers.length;
     const reachPts = round2(dropPoints(claimers, w));
     const bigReach = claimers.filter((c) => c.big).length;
-    // A real claim of a paused player's drop still counts for the claimer.
-    const myDroppers = claimerDroppers.get(root) ? [...claimerDroppers.get(root)!].filter((dr) => verified.has(dr) || paused.has(dr)) : [];
+    const myDroppers = claimerDroppers.get(root) ? [...claimerDroppers.get(root)!].filter((dr) => verified.has(dr)) : [];
     const claims = myDroppers.length;
     const claimPts = round2(myDroppers.reduce((t, dr) => t + circle(root, dr), 0));
     const refs = refsOf.get(root) ?? 0;
@@ -266,7 +259,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   }
   const net = networkBonus({
     base: new Map([...baseOf].map(([r, b]) => [r, b.base])),
-    parentOf, grandOf, verified, paused,
+    parentOf, grandOf, verified,
     joinedInWindow: (node) => { const t = joinedAt.get(node); return t !== undefined && inWin(t); },
   }, w);
   const depthOf = net.depth, downlineOf = net.downline;
@@ -275,6 +268,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   const allRoots = new Set<string>([...baseOf.keys(), ...depthOf.keys()]);
   const entries: ScoreEntry[] = [];
   for (const root of allRoots) {
+    if (paused.has(root)) continue;
     const b = baseOf.get(root);
     const depth = round2(depthOf.get(root) ?? 0);
     const base = b?.base ?? 0;
