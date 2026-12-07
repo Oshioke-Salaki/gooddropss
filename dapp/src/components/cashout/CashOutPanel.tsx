@@ -212,7 +212,7 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
       ) : !setup ? (
         <div className="flex flex-col gap-4" aria-busy="true">
           <div className="h-[120px] rounded-3xl bg-surface animate-pulse" />
-          <div className="h-14 rounded-full bg-surface animate-pulse" />
+          <div className="h-12 rounded-full bg-surface animate-pulse" />
         </div>
       ) : setup.paused ? (
         <div className="flex flex-col items-center text-center gap-3 pt-2 pb-1">

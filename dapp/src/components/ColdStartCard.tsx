@@ -154,11 +154,10 @@ export function ColdStartCard({ drops, userLoc, loading, onDrop, onShowNearest, 
       role="region"
       aria-label={title}
       className="modal-rise fixed left-1/2 -translate-x-1/2 w-[min(440px,calc(100vw-24px))] font-sans
-        bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] p-5"
+        bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] p-4"
       style={{
-        // Sit directly above the bottom nav rather than at a fixed 92px, which
-        // on mobile put it underneath the nav's own shadow.
-        bottom: "calc(var(--gd-nav-h, 0px) + 12px)",
+        // 12px off the bottom edge (clear of the iPhone home bar in an installed app).
+        bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)",
         // Above the FABs (999) and the map controls (1000) — it's a prompt that
         // needs an answer, so nothing should overlap it. The others move aside
         // via --gd-cold-inset.
@@ -166,22 +165,22 @@ export function ColdStartCard({ drops, userLoc, loading, onDrop, onShowNearest, 
       }}
     >
       <div className="flex items-center gap-3">
-        <span className="w-11.5 h-11.5 shrink-0 rounded-full bg-brand-soft text-brand flex items-center justify-center">
-          <Icon className="w-5 h-5" strokeWidth={1.75} />
+        <span className="w-9 h-9 shrink-0 rounded-full bg-brand-soft text-brand flex items-center justify-center">
+          <Icon className="w-4 h-4" strokeWidth={1.9} />
         </span>
-        <p className="flex-1 min-w-0 text-lg/[1.2] text-heading line-clamp-2">{title}</p>
+        <p className="flex-1 min-w-0 text-base/[1.25] text-heading text-balance line-clamp-2">{title}</p>
         <button
           type="button"
           onClick={() => setDismissed(true)}
           aria-label="Dismiss"
-          className="w-8 h-8 shrink-0 rounded-full bg-surface text-nav-muted flex items-center justify-center
+          className="w-7 h-7 shrink-0 rounded-full bg-surface text-nav-muted flex items-center justify-center
             cursor-pointer motion-safe:transition-colors hover:bg-nav-controls hover:text-heading"
         >
-          <X className="w-4 h-4" strokeWidth={2} />
+          <X className="w-3.5 h-3.5" strokeWidth={2} />
         </button>
       </div>
 
-      <p className="text-sm/[140%] text-nav-muted mt-3">
+      <p className="text-[13px]/[145%] text-nav-muted mt-2">
         {eventLead ? (
           <>
             {eventLead.live ? "Happening now: " : "Coming up: "}
@@ -211,7 +210,7 @@ export function ColdStartCard({ drops, userLoc, loading, onDrop, onShowNearest, 
       </p>
 
       {/* The first action spans the card; the rest share a row beneath it. */}
-      <div className="grid grid-cols-2 gap-2.5 mt-4 [&>*:first-child]:col-span-2 [&>*:nth-child(2):last-child]:col-span-2">
+      <div className="grid grid-cols-2 gap-2 mt-3 [&>*:first-child]:col-span-2 [&>*:nth-child(2):last-child]:col-span-2">
         {eventLead && (
           <Link
             href={`/events/${eventLead.id}`}

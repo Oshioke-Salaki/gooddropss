@@ -272,7 +272,7 @@ export function HuntingMode({ drop, userLocation, onClose, onSuccess, privateTok
                 <button
                   type="button"
                   onClick={() => { track("welcome_tapped", { action: "pass_on" }); chest.onPassItOn(); }}
-                  className="h-14 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
+                  className="h-12 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
                     motion-safe:transition-colors hover:bg-brand/90"
                 >
                   <Gift className="w-5 h-5" strokeWidth={2} /> Hide G$ for a friend
@@ -295,7 +295,7 @@ export function HuntingMode({ drop, userLocation, onClose, onSuccess, privateTok
               <button
                 type="button"
                 onClick={onSuccess}
-                className="h-14 px-10 rounded-full bg-brand text-white text-base/none cursor-pointer
+                className="h-12 px-10 rounded-full bg-brand text-white text-base/none cursor-pointer
                   motion-safe:transition-colors hover:bg-brand/90"
               >
                 Back to map
@@ -424,7 +424,7 @@ export function HuntingMode({ drop, userLocation, onClose, onSuccess, privateTok
                 : handleClaim
               }
               disabled={busy || !claimable}
-              className="w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2
+              className="w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2
                 cursor-pointer motion-safe:transition-colors hover:bg-brand/90
                 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]"
               style={isClose && !busy ? { boxShadow: "0 8px 24px rgba(39,39,226,0.3)" } : undefined}

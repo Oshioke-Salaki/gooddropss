@@ -61,7 +61,7 @@ type ClaimStatus = "idle" | "gassing" | "claiming" | "done" | "error" | "gone";
 // ── Shared class recipes ──────────────────────────────────────────────────────
 const CARD = "bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] p-6";
 const PRIMARY =
-  "w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 " +
+  "w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 " +
   "cursor-pointer motion-safe:transition-colors hover:bg-brand/90 focus-visible:ring-2 ring-brand/40 outline-none " +
   "disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]";
 const SECONDARY =
@@ -752,7 +752,7 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
                           maxLength={60}
                           autoComplete="off"
                           aria-label="Riddle answer"
-                          className="mt-4 w-full h-14 rounded-full bg-surface px-5 text-base/none text-heading
+                          className="mt-4 w-full h-12 rounded-full bg-surface px-5 text-base/none text-heading
                             placeholder:text-nav-muted border border-transparent outline-none
                             motion-safe:transition-colors focus:border-brand"
                         />
@@ -1052,7 +1052,7 @@ function Shell({ children, dropId, isVerifying, setIsVerifying, fvLink, verifySt
       <div className="pt-nav">
         <main className="px-4 lg:px-15 pt-10 pb-20">
           <div className="flex items-center justify-between gap-4 mb-6">
-            <h1 className="text-[32px]/none lg:text-4xl/none text-heading truncate">
+            <h1 className="text-[26px]/none sm:text-[32px]/none lg:text-4xl/none text-heading truncate">
               Drop <span className="text-nav-muted">#{dropId}</span>
             </h1>
             <Link

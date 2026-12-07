@@ -582,7 +582,7 @@ export function SwitchFlow() {
                 {!mounted && <Loading text="Looking for your wallet…" />}
                 {mounted && walletConnectors.map((c) => (
                   <button key={c.uid} type="button" onClick={() => connectOld(c)} disabled={!!connecting}
-                    className="h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
+                    className="h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
                       motion-safe:transition-colors hover:bg-brand/90 disabled:opacity-70">
                     {connecting === c.id ? <Loader2 className="w-5 h-5 animate-spin" /> : <Wallet className="w-5 h-5" strokeWidth={1.75} />}
                     {c.id === "walletConnect" ? "Connect with WalletConnect" : `Connect ${c.name === "Injected" ? (walletName(undefined) === "Your wallet" ? "browser wallet" : walletName(undefined)) : c.name}`}
@@ -601,7 +601,7 @@ export function SwitchFlow() {
                 can be linked. It&apos;s free and takes about a minute.
               </p>
               <button type="button" onClick={() => { reloadAfterVerify.current = true; verify.setIsVerifying(true); }}
-                className="mt-4 h-14 w-full rounded-full bg-brand text-white text-base/none cursor-pointer motion-safe:transition-colors hover:bg-brand/90">
+                className="mt-4 h-12 w-full rounded-full bg-brand text-white text-base/none cursor-pointer motion-safe:transition-colors hover:bg-brand/90">
                 Renew with a face scan
               </button>
               <button type="button" onClick={() => oldAddr && loadOld(oldAddr)}
@@ -647,7 +647,7 @@ export function SwitchFlow() {
                   disabled={!step1Done || blocked || !step2Done || emailBusy}
                   className="h-14 rounded-2xl bg-surface px-5 text-base text-heading placeholder:text-nav-muted outline-none focus:ring-2 focus:ring-brand disabled:opacity-60" />
                 <button type="submit" disabled={!step1Done || blocked || !step2Done || emailBusy || !EMAIL_RE.test(emailInput.trim())}
-                  className="h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
+                  className="h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
                     motion-safe:transition-colors hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed">
                   {emailBusy ? <><Loader2 className="w-5 h-5 animate-spin" /> Waiting for your code…</> : "Send me a code"}
                 </button>
@@ -685,12 +685,12 @@ export function SwitchFlow() {
                     {runErr && <Note tone="danger">{runErr}</Note>}
                     {pending && !running ? (
                       <button type="button" onClick={checkAgain}
-                        className="h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90">
+                        className="h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90">
                         <RefreshCw className="w-5 h-5" strokeWidth={2} /> Check again
                       </button>
                     ) : (
                       <button type="button" onClick={run} disabled={running || (!linkWanted && !willMove && !willReclaim)}
-                        className="h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
+                        className="h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
                           motion-safe:transition-colors hover:bg-brand/90 disabled:opacity-60 disabled:cursor-not-allowed">
                         {running ? <><Loader2 className="w-5 h-5 animate-spin" /> Confirm in your wallet…</>
                           : runErr ? "Try again"
@@ -769,7 +769,7 @@ export function SwitchFlow() {
                 )}
               </ul>
               <button type="button" onClick={switchNow} disabled={switching}
-                className="mt-5 h-14 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
+                className="mt-5 h-12 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
                   motion-safe:transition-colors hover:bg-brand/90 disabled:opacity-70">
                 {switching ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowRight className="w-5 h-5" strokeWidth={2} />}
                 {onEmail ? "Back to the map" : "Switch to email now"}

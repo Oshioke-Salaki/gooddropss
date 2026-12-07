@@ -73,13 +73,13 @@ export function AvatarPicker() {
         type="button"
         onClick={save}
         disabled={!changed || busy}
-        className={`mt-3 w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer
+        className={`mt-3 w-full h-12 rounded-full bg-brand text-white text-[15px]/none cursor-pointer
           flex items-center justify-center gap-2 motion-safe:transition-colors hover:bg-brand/90
           disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]
           ${saved ? "disabled:!bg-brand" : ""}`}
       >
-        {saved ? <><Check className="w-5 h-5" /> Saved</>
-          : saving ? <><Loader2 className="w-5 h-5 animate-spin" /> Saving…</>
+        {saved ? <><Check className="w-4 h-4" /> Saved</>
+          : saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</>
           : "Save avatar"}
       </button>
     </Sheet>

@@ -59,7 +59,7 @@ export function AdminLogin({ configured }: { configured: boolean }) {
                 placeholder="Password"
                 disabled={busy}
                 aria-invalid={!!err}
-                className="w-full h-14 rounded-full bg-surface pl-5 pr-14 text-base/none text-heading
+                className="w-full h-12 rounded-full bg-surface pl-5 pr-14 text-base/none text-heading
                   placeholder:text-nav-muted border border-transparent outline-none
                   motion-safe:transition-colors focus:border-brand disabled:opacity-60"
               />
@@ -82,7 +82,7 @@ export function AdminLogin({ configured }: { configured: boolean }) {
             <button
               type="submit"
               disabled={!pw || busy}
-              className="mt-3 w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer
+              className="mt-3 w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer
                 flex items-center justify-center gap-2 motion-safe:transition-colors hover:bg-brand/90
                 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]"
             >

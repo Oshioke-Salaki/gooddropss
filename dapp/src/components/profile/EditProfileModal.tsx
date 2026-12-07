@@ -203,7 +203,7 @@ export function EditProfileModal({ address, onClose }: Props) {
             spellCheck={false}
             disabled={saving}
             aria-invalid={check === "invalid" || check === "taken" || !!error}
-            className="w-full h-14 rounded-full bg-surface pl-12 pr-5 text-base/none text-heading
+            className="w-full h-12 rounded-full bg-surface pl-12 pr-5 text-base/none text-heading
               placeholder:text-nav-muted border border-transparent outline-none
               motion-safe:transition-colors focus:border-brand disabled:opacity-60"
           />
@@ -223,7 +223,7 @@ export function EditProfileModal({ address, onClose }: Props) {
         <button
           type="submit"
           disabled={!canSave}
-          className="mt-3 w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer
+          className="mt-3 w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer
             motion-safe:transition-colors hover:bg-brand/90
             disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]"
         >

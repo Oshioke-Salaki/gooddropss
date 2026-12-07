@@ -132,7 +132,7 @@ export function ClaimSuccessCard({
         </p>
         <a
           href={`/drop/${parsed.chainNextId}`}
-          className="mt-6 w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center
+          className="mt-6 w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center
             motion-safe:transition-colors hover:bg-brand/90"
         >
           Go to next stop
@@ -719,7 +719,7 @@ export function ClaimSheet({ drop, userLocation, onClose, onSuccess, onHunt, onO
                       }
                       disabled={busy || (status !== "error" && !btnActive)}
                       aria-live="polite"
-                      className={`w-full h-14 rounded-full text-base/none flex items-center justify-center gap-2 cursor-pointer
+                      className={`w-full h-12 rounded-full text-base/none flex items-center justify-center gap-2 cursor-pointer
                         motion-safe:transition-colors disabled:cursor-not-allowed
                         ${terminal
                           ? "bg-nav-active text-white hover:opacity-90"

@@ -41,7 +41,7 @@ const SECONDARY =
   "h-11 px-5 rounded-full border border-line bg-white text-sm/none text-heading flex items-center justify-center gap-2 " +
   "cursor-pointer motion-safe:transition-colors hover:bg-surface whitespace-nowrap";
 const FIELD =
-  "w-full h-14 rounded-full bg-surface px-5 text-base/none text-heading placeholder:text-nav-muted " +
+  "w-full h-12 rounded-full bg-surface px-5 text-base/none text-heading placeholder:text-nav-muted " +
   "border border-transparent outline-none focus:border-brand motion-safe:transition-colors disabled:opacity-60";
 
 // ── Small pieces ──────────────────────────────────────────────────────────────

@@ -290,7 +290,7 @@ function ShopSheetBody({
                   value={amount}
                   disabled={status === "paying"}
                   onChange={(e) => { setAmount(e.target.value); if (status === "error") { setStatus("idle"); setErrMsg(""); } }}
-                  className="w-full h-14 rounded-full bg-surface pl-5 pr-14 text-base/none text-heading
+                  className="w-full h-12 rounded-full bg-surface pl-5 pr-14 text-base/none text-heading
                     placeholder:text-nav-muted border border-transparent outline-none
                     motion-safe:transition-colors focus:border-brand disabled:opacity-60"
                 />
@@ -319,7 +319,7 @@ function ShopSheetBody({
             <button
               type="button"
               disabled
-              className="w-full h-14 rounded-full bg-[#A4A4A4] text-white text-base/none cursor-not-allowed"
+              className="w-full h-12 rounded-full bg-[#A4A4A4] text-white text-base/none cursor-not-allowed"
             >
               Preview only
             </button>
@@ -327,7 +327,7 @@ function ShopSheetBody({
             <button
               type="button"
               disabled
-              className="w-full h-14 rounded-full bg-[#A4A4A4] text-white text-base/none cursor-not-allowed"
+              className="w-full h-12 rounded-full bg-[#A4A4A4] text-white text-base/none cursor-not-allowed"
             >
               Not taking G$ right now
             </button>
@@ -335,7 +335,7 @@ function ShopSheetBody({
             <button
               type="button"
               onClick={login}
-              className="w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer
+              className="w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer
                 motion-safe:transition-colors hover:bg-brand/90"
             >
               Sign in to pay
@@ -345,7 +345,7 @@ function ShopSheetBody({
               type="button"
               onClick={status === "error" ? () => { setStatus("idle"); setErrMsg(""); } : handlePay}
               disabled={status === "paying" || (status !== "error" && !canPay)}
-              className="w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer
+              className="w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer
                 flex items-center justify-center gap-2 motion-safe:transition-colors hover:bg-brand/90
                 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]"
             >

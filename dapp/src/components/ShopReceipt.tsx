@@ -48,7 +48,7 @@ export function ShopReceipt({ amount, shop, tx, paidAt, onDone, children }: {
       <button
         type="button"
         onClick={onDone}
-        className="w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer
+        className="w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer
           motion-safe:transition-colors hover:bg-brand/90"
       >
         Done

@@ -27,7 +27,27 @@ let settledThisVisit = false;
 // reconnect" (it keeps the last connector either way).
 const HINT_KEY = "gd:signed-in";
 export function markSignedIn(on: boolean) {
-  try { if (on) localStorage.setItem(HINT_KEY, "1"); else localStorage.removeItem(HINT_KEY); } catch { /* private mode */ }
+  try {
+    if (on) localStorage.setItem(HINT_KEY, "1");
+    else { localStorage.removeItem(HINT_KEY); localStorage.removeItem(LAST_ACCOUNT_KEY); }
+  } catch { /* private mode */ }
+}
+
+// The last signed-in account's look (address and G$ balance), so while a saved
+// session restores the nav shows the person's own pill at once instead of a grey
+// placeholder. Cleared on sign out and when a restore fails, with the marker.
+const LAST_ACCOUNT_KEY = "gd:last-account";
+export interface LastAccount { address: `0x${string}`; balance: string }
+export function rememberAccount(a: LastAccount) {
+  try { localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify(a)); } catch { /* private mode */ }
+}
+export function lastAccount(): LastAccount | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_ACCOUNT_KEY) || "null");
+    return v && /^0x[0-9a-fA-F]{40}$/.test(v.address) && typeof v.balance === "string" ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 export function hadSavedSession(): boolean {

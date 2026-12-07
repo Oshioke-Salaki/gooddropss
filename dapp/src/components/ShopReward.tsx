@@ -291,7 +291,7 @@ export function ShopReward({
 }
 
 const PRIMARY =
-  "w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer " +
+  "w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer " +
   "motion-safe:transition-colors hover:bg-brand/90";
 
 function Card({ children }: { children: React.ReactNode }) {

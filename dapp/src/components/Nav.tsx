@@ -16,6 +16,7 @@ const WalletModal = dynamic(() => loadWalletModal().then((m) => m.WalletModal), 
 import { Logo } from "@/components/Logo";
 import { StreakBadge } from "@/components/StreakBadge";
 import { useGoodDollarProfile } from "@/hooks/useGoodDollarProfile";
+import { lastAccount, rememberAccount, type LastAccount } from "@/hooks/useSessionRestore";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useVerification } from "@/hooks/useVerification";
 import { useIdentityStatus } from "@/hooks/useIdentityStatus";
@@ -69,7 +70,7 @@ function WalletButton({
   // wagmi is the single source of truth now, so logout is a clean disconnect.
   const handleDisconnect = logout;
 
-  const { balance } = useGoodDollarProfile();
+  const { balance, isFetching: balanceLoading } = useGoodDollarProfile();
   // NB: must stay ABOVE the early returns below — hooks can't be called
   // conditionally. useProfile handles an undefined address safely.
   const profile = useProfile(address);
@@ -87,9 +88,51 @@ function WalletButton({
     return () => window.removeEventListener("gd:openWallet", onOpenWallet);
   }, []);
 
-  // Restoring a saved session: hold the space with a quiet placeholder.
+  // Remember how this account's pill looks, so the next visit can show it at once
+  // while the saved session restores (see the !ready branch below).
+  useEffect(() => {
+    if (!authenticated || !address || balanceLoading) return;
+    rememberAccount({ address: address as `0x${string}`, balance: compactG(balance) });
+  }, [authenticated, address, balance, balanceLoading]);
+
+  // Read after mount only: the server render can't see localStorage.
+  const [cached, setCached] = useState<LastAccount | null>(null);
+  useEffect(() => { if (!ready) setCached(lastAccount()); }, [ready]);
+
+  // Not sure yet whether this browser is signed in (a saved session is restoring).
   if (!ready) {
-    return <span aria-label="Loading your account" className="block h-10 w-[132px] rounded-full bg-nav-controls motion-safe:animate-pulse" />;
+    // A returning player: their own pill straight away, from last visit. It
+    // becomes the live one when the session is back; it can't be opened before.
+    if (cached) {
+      return (
+        <span
+          aria-label="Restoring your account"
+          aria-busy="true"
+          className="flex items-center gap-2 rounded-full bg-nav-pill p-1 min-w-0"
+        >
+          <span className="shrink-0 leading-none">
+            <ProfileAvatar address={cached.address} size={28} ringColor="transparent" />
+          </span>
+          <span className="pr-2 text-base font-normal uppercase leading-none text-nav-active/60 truncate">
+            {cached.balance} G$
+          </span>
+        </span>
+      );
+    }
+    // Otherwise: before the app has loaded, the first paint already picks the
+    // right one (layout.tsx marks a browser with no saved session): a new visitor
+    // sees Sign in from the first frame, a returning one a quiet placeholder.
+    return (
+      <>
+        <span aria-label="Loading your account" className="gd-auth-wait block h-10 w-[132px] rounded-full bg-nav-controls motion-safe:animate-pulse" />
+        <button
+          onClick={login}
+          className="gd-auth-new flex items-center rounded-full bg-brand px-6 py-[11px] text-base font-normal leading-none text-white whitespace-nowrap cursor-pointer transition-opacity hover:opacity-90"
+        >
+          Sign in
+        </button>
+      </>
+    );
   }
 
   if (!authenticated) {
@@ -512,9 +555,9 @@ export function Nav() {
             id="nav-mobile-links"
             className="lg:hidden absolute top-full left-0 right-0 bg-nav border-t border-line shadow-[0px_4px_12px_0px_#0000000A]"
           >
-            {/* No gap — each link's own px-6 padding does the spacing, so the
-                active pill sits flush against its neighbours. */}
-            <div className="no-scrollbar flex items-center overflow-x-auto px-4 py-4">
+            {/* A stacked list on phones: every option visible at once (a sideways
+                strip cut "Rankings" off at 320px and hid the rest behind a swipe). */}
+            <div className="flex flex-col gap-0.5 px-3 py-3">
               {links.map(({ href, label, Icon }) => (
                 <Link
                   key={href}
@@ -522,7 +565,7 @@ export function Nav() {
                   aria-current={(path === href || (href !== "/" && path.startsWith(`${href}/`))) ? "page" : undefined}
                   className={clsx(
                     NAV_LINK_BASE,
-                    "shrink-0",
+                    "w-full h-11 py-0 px-4 text-[15px]",
                     (path === href || (href !== "/" && path.startsWith(`${href}/`))) ? NAV_LINK_ACTIVE : NAV_LINK_IDLE,
                   )}
                 >

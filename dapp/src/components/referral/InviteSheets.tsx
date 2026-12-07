@@ -40,7 +40,7 @@ function Outcome({ result, name, onClose }: { result: InviteResult; name: string
       </span>
       <p role="status" className="text-base/[150%] text-heading">{o.text}</p>
       <button type="button" onClick={onClose}
-        className="w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer hover:bg-brand/90">
+        className="w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer hover:bg-brand/90">
         {good ? "Back to the hunt" : "Close"}
       </button>
     </div>
@@ -104,7 +104,7 @@ export function ConfirmInviteSheet({ referrer, accept, onClose }: {
             </p>
           )}
           <button type="button" onClick={confirm} disabled={busy}
-            className="w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed">
+            className="w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed">
             {busy && <Loader2 className="w-5 h-5 animate-spin" />}
             {busy ? "Confirm in your wallet…" : "Confirm invite"}
           </button>
@@ -181,11 +181,11 @@ export function InvitedBySheet({ self, accept, onClose }: {
             placeholder="@username or invite link"
             autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go"
             aria-label="Their username or invite link"
-            className="h-14 w-full rounded-full bg-surface px-5 text-base/none text-heading outline-none border border-transparent focus:border-brand"
+            className="h-12 w-full rounded-full bg-surface px-5 text-base/none text-heading outline-none border border-transparent focus:border-brand"
           />
           {error && <p role="status" className="text-sm/[145%] text-danger -mt-1 px-1">{error}</p>}
           <button type="submit" disabled={busy || !value.trim()}
-            className="w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed">
+            className="w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed">
             {busy && <Loader2 className="w-5 h-5 animate-spin" />}
             {busy ? "Confirming…" : "Add my inviter"}
           </button>

@@ -115,7 +115,7 @@ export function ReportDropSheet({ dropId, onClose }: Props) {
           <button
             type="submit"
             disabled={!reason || busy}
-            className="mt-3 w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer
+            className="mt-3 w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer
               flex items-center justify-center gap-2 motion-safe:transition-colors hover:bg-brand/90
               disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]"
           >

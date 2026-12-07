@@ -103,7 +103,9 @@ const jsonLd = {
 
 const NO_SESSION_SCRIPT = `try{var s=localStorage.getItem("gd:signed-in")==="1";if(!s){var w=JSON.parse(localStorage.getItem("wagmi.store")||"null");var st=w&&w.state;s=!!(st&&st.current&&st.connections&&st.connections.value&&st.connections.value.length)}if(!s)document.documentElement.classList.add("gd-no-session")}catch(e){}`;
 
-const GATE_CSS = `.gd-no-session [aria-label="Loading GoodDrops"]{display:none}html:not(.gd-no-session) [aria-label="Loading GoodDrops"]{animation:none!important;opacity:1}`;
+// Also picks the nav's account slot before the app loads: Sign in for a browser
+// with nothing to restore, a placeholder for one that has (Nav WalletButton).
+const GATE_CSS = `.gd-no-session [aria-label="Loading GoodDrops"]{display:none}html:not(.gd-no-session) [aria-label="Loading GoodDrops"]{animation:none!important;opacity:1}.gd-no-session .gd-auth-wait{display:none}html:not(.gd-no-session) .gd-auth-new{display:none}`;
 
 export default function RootLayout({
   children,

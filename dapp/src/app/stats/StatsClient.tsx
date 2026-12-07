@@ -117,7 +117,7 @@ export function StatsClient({ initial }: { initial: PublicStats | null }) {
               <span className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center"><Coins className="w-5 h-5" /></span>
               <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
                 <div>
-                  {s ? <p className="font-anta text-[44px]/none lg:text-[56px]/none">{fmt(s.circulatedG)} <span className="text-[24px] lg:text-[28px] text-white/70">G$</span></p>
+                  {s ? <p className="font-anta text-[36px]/none min-[375px]:text-[44px]/none lg:text-[56px]/none whitespace-nowrap">{fmt(s.circulatedG)} <span className="text-[20px] min-[375px]:text-[24px] lg:text-[28px] text-white/70">G$</span></p>
                     : <Skeleton className="h-12 w-56 bg-white/20" />}
                   <p className="text-sm/none text-white/80 mt-3">G$ circulated</p>
                 </div>
@@ -180,7 +180,7 @@ function Tile({ icon, value, label, sub }: { icon: React.ReactNode; value: strin
     <div className={`${CARD} p-5 lg:p-6 flex flex-col gap-4 min-w-0`}>
       <span className="w-10 h-10 rounded-full bg-surface text-heading flex items-center justify-center">{icon}</span>
       <div className="min-w-0">
-        {value ? <p className="font-anta text-[26px]/none lg:text-[30px]/none text-heading truncate">{value}</p> : <Skeleton className="h-7 w-24" />}
+        {value ? <p className="font-anta text-[22px]/none min-[375px]:text-[26px]/none lg:text-[30px]/none text-heading truncate">{value}</p> : <Skeleton className="h-7 w-24" />}
         <p className="text-sm/none text-nav-muted mt-2.5 truncate">{label}</p>
         {sub && <p className="text-xs/none text-nav-muted/70 mt-1.5 truncate">{sub}</p>}
       </div>

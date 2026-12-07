@@ -63,7 +63,7 @@ export function PlacesBody() {
           onKeyDown={(e) => { if (e.key === "Escape" && query) setQuery(""); }}
           placeholder="Search places"
           aria-label="Search places"
-          className="w-full h-14 rounded-full bg-white border border-line pl-6 pr-14 text-sm/none text-heading
+          className="w-full h-12 rounded-full bg-white border border-line pl-6 pr-14 text-sm/none text-heading
             placeholder:text-nav-muted outline-none focus:border-brand motion-safe:transition-colors"
         />
         <button

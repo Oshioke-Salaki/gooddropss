@@ -141,7 +141,7 @@ export default function AuthCallbackPage() {
         <button
           type="button"
           onClick={() => router.replace(dest)}
-          className="mt-2 w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer
+          className="mt-2 w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer
             motion-safe:transition-colors hover:bg-brand/90"
         >
           Back to GoodDrops

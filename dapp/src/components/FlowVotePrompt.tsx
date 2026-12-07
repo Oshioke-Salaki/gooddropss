@@ -279,7 +279,7 @@ export function FlowVoteSheet({ phase, error, stopReason, working, closable, onV
         {phase === "done" ? (
           <>
             <p className="text-base/[150%] text-heading">Your votes are in. Thank you for backing GoodDrops.</p>
-            <button type="button" onClick={close} className="w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer hover:bg-brand/90">
+            <button type="button" onClick={close} className="w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer hover:bg-brand/90">
               Back to the hunt
             </button>
           </>
@@ -287,7 +287,7 @@ export function FlowVoteSheet({ phase, error, stopReason, working, closable, onV
           <>
             <p className="text-base/[150%] text-heading">{stopReason}</p>
             <a href={FLOW_COUNCIL_URL} target="_blank" rel="noopener noreferrer"
-              className="w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center hover:bg-brand/90">
+              className="w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center hover:bg-brand/90">
               Open Flow State
             </a>
             <button type="button" onClick={close} className="h-11 px-5 rounded-full text-sm/none text-nav-muted cursor-pointer hover:text-heading">
@@ -304,7 +304,7 @@ export function FlowVoteSheet({ phase, error, stopReason, working, closable, onV
               type="button"
               onClick={onVote}
               disabled={working}
-              className="w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed"
+              className="w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed"
             >
               {working && <Loader2 className="w-5 h-5 animate-spin" />}
               {phase === "enabling" ? "Getting your votes ready…" : phase === "toppingUp" ? "Getting things ready…" : phase === "voting" ? "Sending your vote…" : "Vote for GoodDrops"}

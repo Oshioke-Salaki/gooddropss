@@ -201,7 +201,7 @@ export function RenewFlow() {
                 Your account isn&apos;t linked to another wallet, so it renews by itself. Go back to GoodDrops and tap Verify.
               </p>
               <Link href="/"
-                className="mt-5 h-14 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2
+                className="mt-5 h-12 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2
                   motion-safe:transition-colors hover:bg-brand/90">
                 <ArrowRight className="w-5 h-5" strokeWidth={2} /> Back to GoodDrops
               </Link>
@@ -238,7 +238,7 @@ export function RenewFlow() {
                 {!mounted && <Loading text="Looking for your wallet…" />}
                 {mounted && walletConnectors.map((c) => (
                   <button key={c.uid} type="button" onClick={() => connectOld(c)} disabled={!!connecting}
-                    className="h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
+                    className="h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
                       motion-safe:transition-colors hover:bg-brand/90 disabled:opacity-70">
                     {connecting === c.id ? <Loader2 className="w-5 h-5 animate-spin" /> : <Wallet className="w-5 h-5" strokeWidth={1.75} />}
                     {c.id === "walletConnect" ? "Connect with WalletConnect" : `Connect ${c.name === "Injected" ? (walletName(undefined) === "Your wallet" ? "browser wallet" : walletName(undefined)) : c.name}`}
@@ -272,7 +272,7 @@ export function RenewFlow() {
                   It&apos;s free and takes about a minute. Use the same face as before; GoodDollar checks it&apos;s still you.
                 </p>
                 <button type="button" onClick={() => verify.setIsVerifying(true)}
-                  className="mt-4 h-14 w-full rounded-full bg-brand text-white text-base/none cursor-pointer motion-safe:transition-colors hover:bg-brand/90">
+                  className="mt-4 h-12 w-full rounded-full bg-brand text-white text-base/none cursor-pointer motion-safe:transition-colors hover:bg-brand/90">
                   Start the face scan
                 </button>
                 <button type="button" onClick={() => oldAddr && loadOld(oldAddr)}
@@ -293,7 +293,7 @@ export function RenewFlow() {
                 It can take a few minutes for everything to catch up.
               </p>
               <button type="button" onClick={backToApp} disabled={leaving}
-                className="mt-5 h-14 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
+                className="mt-5 h-12 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
                   motion-safe:transition-colors hover:bg-brand/90 disabled:opacity-70">
                 {leaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowRight className="w-5 h-5" strokeWidth={2} />}
                 Back to GoodDrops

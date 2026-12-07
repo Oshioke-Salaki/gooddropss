@@ -324,7 +324,7 @@ export function QRShareModal({ drop, onClose }: { drop: Drop; onClose: () => voi
                 setTimeout(() => setCopied(false), 2000);
               }
             }}
-            className="w-full h-14 rounded-full bg-nav-active text-white text-base/none flex items-center justify-center gap-2
+            className="w-full h-12 rounded-full bg-nav-active text-white text-base/none flex items-center justify-center gap-2
               cursor-pointer motion-safe:transition-opacity hover:opacity-90"
           >
             <Share2 className="w-5 h-5" strokeWidth={1.75} /> Share link

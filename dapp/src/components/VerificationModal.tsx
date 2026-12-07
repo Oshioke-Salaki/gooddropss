@@ -78,7 +78,7 @@ export function VerificationModal({ isOpen, onClose, fvLink, status, onRefresh, 
           <Link
             href={address ? `/renew?account=${address}` : "/renew"}
             onClick={onClose}
-            className="w-full h-14 mt-2 rounded-full bg-brand text-white text-base/none flex items-center justify-center
+            className="w-full h-12 mt-2 rounded-full bg-brand text-white text-base/none flex items-center justify-center
               motion-safe:transition-colors hover:bg-brand/90"
           >
             Open the renewal page
@@ -160,7 +160,7 @@ export function VerificationModal({ isOpen, onClose, fvLink, status, onRefresh, 
                   <button
                     type="button"
                     onClick={onRefresh}
-                    className="w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer
+                    className="w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer
                       motion-safe:transition-colors hover:bg-brand/90"
                   >
                     Try again

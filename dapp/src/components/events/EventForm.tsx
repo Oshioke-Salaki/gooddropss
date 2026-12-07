@@ -22,7 +22,7 @@ const LocationPickerSheet = dynamic(
 
 const ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
 const FIELD =
-  "w-full h-14 rounded-full bg-surface px-5 text-base/none text-heading placeholder:text-nav-muted " +
+  "w-full h-12 rounded-full bg-surface px-5 text-base/none text-heading placeholder:text-nav-muted " +
   "border border-transparent outline-none focus:border-brand motion-safe:transition-colors disabled:opacity-60";
 const LABEL = "text-sm/none text-nav-muted mb-2.5 block";
 
@@ -188,7 +188,7 @@ export function EventForm({ address, event, trusted = false, onClose, onSaved }:
             <button
               type="button"
               onClick={onClose}
-              className="mt-2 w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer motion-safe:transition-colors hover:bg-brand/90"
+              className="mt-2 w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer motion-safe:transition-colors hover:bg-brand/90"
             >
               Done
             </button>
@@ -357,7 +357,7 @@ export function EventForm({ address, event, trusted = false, onClose, onSaved }:
                 {error || (touched && !check.ok ? check.error : "")}
               </p>
               <button type="submit" disabled={busy}
-                className="w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
+                className="w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
                   motion-safe:transition-colors hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-wait">
                 {busy ? <><Loader2 className="w-5 h-5 animate-spin" /> {editing ? "Saving…" : "Submitting…"}</> : editing ? "Save changes" : "Submit for review"}
               </button>

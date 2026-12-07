@@ -104,7 +104,7 @@ export function OnboardingOverlay() {
       <button
         type="button"
         onClick={advance}
-        className="mt-8 w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2
+        className="mt-8 w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2
           cursor-pointer motion-safe:transition-colors hover:bg-brand/90"
       >
         {cta}

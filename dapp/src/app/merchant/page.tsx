@@ -31,7 +31,7 @@ const CATEGORIES: { id: string; label: string; Icon: LucideIcon }[] = [
 ];
 
 const INPUT =
-  "w-full h-14 rounded-full bg-surface px-5 text-base/none text-heading placeholder:text-nav-muted " +
+  "w-full h-12 rounded-full bg-surface px-5 text-base/none text-heading placeholder:text-nav-muted " +
   "border border-transparent outline-none motion-safe:transition-colors focus:border-brand disabled:opacity-60";
 
 const CARD = "bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A]";
@@ -377,7 +377,7 @@ export default function MerchantPage() {
                           </span>
                         </>
                       ) : (
-                        <div className="h-14 rounded-full bg-surface px-5 flex items-center justify-between gap-3">
+                        <div className="h-12 rounded-full bg-surface px-5 flex items-center justify-between gap-3">
                           <span className="text-sm/none text-heading truncate">
                             Your wallet {address ? `${address.slice(0, 6)}…${address.slice(-4)}` : ""}
                           </span>
@@ -398,7 +398,7 @@ export default function MerchantPage() {
                         type="button"
                         onClick={() => setPickerOpen(true)}
                         disabled={!!submitting}
-                        className={`w-full h-14 rounded-full px-5 flex items-center gap-3 text-base/none cursor-pointer
+                        className={`w-full h-12 rounded-full px-5 flex items-center gap-3 text-base/none cursor-pointer
                           motion-safe:transition-colors disabled:opacity-60
                           ${coords ? "bg-brand-soft text-brand" : "border border-line bg-white text-heading hover:bg-surface"}`}
                       >
@@ -428,7 +428,7 @@ export default function MerchantPage() {
                         type="button"
                         onClick={() => { setShowForm(false); setErrMsg(""); }}
                         disabled={!!submitting}
-                        className="h-14 sm:flex-1 rounded-full border border-line bg-white text-base/none text-heading cursor-pointer
+                        className="h-12 sm:flex-1 rounded-full border border-line bg-white text-base/none text-heading cursor-pointer
                           motion-safe:transition-colors hover:bg-surface disabled:opacity-60"
                       >
                         Cancel
@@ -436,7 +436,7 @@ export default function MerchantPage() {
                       <button
                         type="submit"
                         disabled={!canSubmit}
-                        className="h-14 sm:flex-1 rounded-full bg-brand text-white text-base/none cursor-pointer
+                        className="h-12 sm:flex-1 rounded-full bg-brand text-white text-base/none cursor-pointer
                           flex items-center justify-center gap-2 motion-safe:transition-colors hover:bg-brand/90
                           disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]"
                       >

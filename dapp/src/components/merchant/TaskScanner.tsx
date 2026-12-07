@@ -422,10 +422,10 @@ export function TaskScanner({ onClose }: { onClose: () => void }) {
 }
 
 const PRIMARY =
-  "w-full h-14 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer " +
+  "w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer " +
   "motion-safe:transition-colors hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed";
 const SECONDARY =
-  "h-14 rounded-full border border-line bg-white text-base/none text-heading cursor-pointer hover:bg-surface disabled:opacity-60";
+  "h-12 rounded-full border border-line bg-white text-base/none text-heading cursor-pointer hover:bg-surface disabled:opacity-60";
 
 function Centered({ children }: { children: React.ReactNode }) {
   return <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center px-6">{children}</div>;

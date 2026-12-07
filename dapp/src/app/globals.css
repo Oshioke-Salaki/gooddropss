@@ -120,12 +120,8 @@
    of each other. Instead, the overlays that occupy space publish their height
    here, and the floating controls reserve room for it. */
 :root {
-  --gd-nav-h:      0px;   /* bottom nav — mobile only */
   --gd-cold-inset: 0px;   /* space taken by the cold-start sheet, 0 when hidden */
   --gd-banner-h:   0px;   /* "verification required" banner under the header */
-}
-@media (max-width: 639px) {
-  :root { --gd-nav-h: 66px; }   /* h-16 + 2px top border */
 }
 
 @layer base {
@@ -457,4 +453,16 @@
 .fd-float  { animation: fd-float 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .fd-bob, .fd-shadow, .fd-ripple, .fd-float { animation: none; }
+}
+
+/* No zoom when a field is tapped. iPhones (Safari and in-app browsers such as
+   Valora's) zoom the whole page into any text field whose text is under 16px,
+   and the viewport's maximum-scale is not always honoured. On touch screens,
+   fields therefore use at least 16px. Fields already styled larger (an amount
+   field in text-2xl, say) keep their size. Outside any layer on purpose: it must
+   beat the text-sm / text-xs utilities. */
+@media (hover: none) and (pointer: coarse) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"], [type="button"], [type="submit"]), textarea, select):not([class*="text-lg"], [class*="text-xl"], [class*="text-2xl"], [class*="text-3xl"], [class*="text-4xl"], [class*="text-5xl"], [class*="text-6xl"], [class*="text-7xl"], [class*="text-8xl"], [class*="text-9xl"], [class*="text-[17px]"], [class*="text-[2"], [class*="text-[3"], [class*="text-[4"], [class*="text-[5"], [class*="text-[6"], [class*="text-[7"], [class*="text-[8"], [class*="text-[9"], [class*="text-[104px]"]) {
+    font-size: 16px;
+  }
 }

@@ -84,7 +84,19 @@ export function ActivityTicker() {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Phones show one at a time (a stack of three covered a small screen's map);
+  // wider screens keep up to three. The rest wait their turn in `visible`.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+
   if (!visible.length) return null;
+  const shown = visible.slice(0, wide ? 3 : 1);
 
   return (
     // Clipped container: the entrance animates vertically and the box never
@@ -100,7 +112,7 @@ export function ActivityTicker() {
       }}
     >
       <AnimatePresence>
-        {visible.map((item) => {
+        {shown.map((item) => {
           const isDrop = item.type === "drop";
           return (
             <m.button
@@ -112,26 +124,27 @@ export function ActivityTicker() {
               transition={{ type: "spring", damping: 26, stiffness: 360 }}
               onClick={() => dismiss(item.id)}
               title="Dismiss"
-              className="pointer-events-auto max-w-full flex items-center gap-2.5 rounded-full bg-white p-1.5 pr-4
+              className="pointer-events-auto max-w-full flex items-center gap-2 rounded-full bg-white p-1 pr-3.5
                 shadow-[0px_0px_12px_0px_#0000000A] cursor-pointer text-left
                 motion-safe:transition-shadow hover:shadow-[0px_2px_12px_0px_#00000014]"
             >
               <span
-                className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center ${
+                className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center ${
                   isDrop ? "bg-streak-bg text-streak" : "bg-brand-soft text-brand"
                 }`}
               >
                 {isDrop
-                  ? <Coins className="w-4 h-4" strokeWidth={2} />
-                  : <Target className="w-4 h-4" strokeWidth={2} />}
+                  ? <Coins className="w-3.5 h-3.5" strokeWidth={2} />
+                  : <Target className="w-3.5 h-3.5" strokeWidth={2} />}
               </span>
-              <span className="min-w-0 flex flex-col gap-y-1">
-                <span className="text-xs/none text-heading truncate">
+              {/* One line: who, what, how much, when. */}
+              <span className="min-w-0 flex items-baseline gap-1 text-xs/[16px] text-heading">
+                <span className="min-w-0 truncate">
                   <UserHandle address={item.address} />
                   <span className="text-nav-muted">{isDrop ? " dropped " : " claimed "}</span>
                   {formatG$(item.amount)} G$
                 </span>
-                <span className="text-[11px]/none text-nav-muted">{timeAgo(item.timestamp)}</span>
+                <span className="shrink-0 text-nav-muted">· {timeAgo(item.timestamp)}</span>
               </span>
             </m.button>
           );

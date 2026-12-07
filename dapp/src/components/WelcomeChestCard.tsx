@@ -42,7 +42,7 @@ function timeLeft(expiry: number, now: number): string {
  */
 export function WelcomeChestCard({ view, userLoc, hiding, error, onHide, onHunt, onVisibleChange }: Props) {
   const { address } = useAccount();
-  const { login } = useAuth();
+  const { login, ready } = useAuth();
   const [dismissed, setDismissed] = useState(false);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
@@ -50,7 +50,9 @@ export function WelcomeChestCard({ view, userLoc, hiding, error, onHide, onHunt,
     return () => window.clearInterval(t);
   }, []);
 
-  const state = !address ? "signed-out" : view?.state ?? null;
+  // Until we know whether a saved session is coming back, say nothing: never
+  // "Sign in to get it" to someone who is about to be signed in.
+  const state = !ready ? null : !address ? "signed-out" : view?.state ?? null;
   const shown = !dismissed && (state === "signed-out" || state === "verify" || state === "ready" || state === "creating" || state === "live" || state === "full");
 
   useEffect(() => { onVisibleChange?.(shown); }, [shown, onVisibleChange]);
@@ -80,13 +82,13 @@ export function WelcomeChestCard({ view, userLoc, hiding, error, onHide, onHunt,
   let body: React.ReactNode;
   let action: React.ReactNode = null;
   let Icon = Gift;
-  const primary = "h-12 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer motion-safe:transition-colors hover:bg-brand/90 disabled:opacity-70 disabled:cursor-wait";
+  const primary = "h-11 w-full rounded-full bg-brand text-white text-[15px]/none flex items-center justify-center gap-2 cursor-pointer motion-safe:transition-colors hover:bg-brand/90 disabled:opacity-70 disabled:cursor-wait";
 
   switch (state) {
     case "signed-out":
-      title = "A welcome chest is waiting for you";
-      body = "Sign up and we'll hide real G$ a short walk from you. Find it and it's yours.";
-      action = <button type="button" className={primary} onClick={() => { track("welcome_tapped", { action: "signup" }); login(); }}>Sign up to get it</button>;
+      title = "Your welcome chest is waiting";
+      body = "Sign in and we'll hide real G$ a short walk from you. Find it and it's yours.";
+      action = <button type="button" className={primary} onClick={() => { track("welcome_tapped", { action: "signup" }); login(); }}>Sign in to get it</button>;
       break;
     case "verify":
       Icon = ShieldCheck;
@@ -99,21 +101,21 @@ export function WelcomeChestCard({ view, userLoc, hiding, error, onHide, onHunt,
       body = "We'll hide some G$ a short walk from you. Find it and it's yours. Some chests hold a lot more than others.";
       action = (
         <button type="button" className={primary} disabled={hiding} onClick={() => { track("welcome_tapped", { action: "hide" }); onHide(); }}>
-          {hiding ? <><Loader2 className="w-5 h-5 animate-spin" /> Hiding your chest…</> : <><Gift className="w-5 h-5" strokeWidth={2} /> Hide my chest</>}
+          {hiding ? <><Loader2 className="w-4 h-4 animate-spin" /> Hiding your chest…</> : <><Gift className="w-4 h-4" strokeWidth={2} /> Hide my chest</>}
         </button>
       );
       break;
     case "creating":
       title = "Hiding your chest…";
       body = "This takes a few seconds.";
-      action = <button type="button" className={primary} disabled><Loader2 className="w-5 h-5 animate-spin" /> Almost ready</button>;
+      action = <button type="button" className={primary} disabled><Loader2 className="w-4 h-4 animate-spin" /> Almost ready</button>;
       break;
     case "live":
       title = dist !== null ? `Your chest is ${walk(dist)}` : "Your chest is hidden";
       body = <>It&apos;s {spotLabel(live!.kind, live!.name)}. {timeLeft(live!.expiry, now)}.</>;
       action = (
         <button type="button" className={primary} onClick={() => { track("welcome_tapped", { action: "hunt" }); onHunt(live!); }}>
-          <Navigation className="w-5 h-5" strokeWidth={2} /> Start hunting
+          <Navigation className="w-4 h-4" strokeWidth={2} /> Start hunting
         </button>
       );
       break;
@@ -128,29 +130,29 @@ export function WelcomeChestCard({ view, userLoc, hiding, error, onHide, onHunt,
       role="region"
       aria-label={title}
       className="modal-rise fixed left-1/2 -translate-x-1/2 w-[min(440px,calc(100vw-24px))] font-sans
-        bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] p-5"
-      style={{ bottom: "calc(var(--gd-nav-h, 0px) + 12px)", zIndex: 1001 }}
+        bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] p-4"
+      style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 1001 }}
     >
       <div className="flex items-center gap-3">
-        <span className="w-11.5 h-11.5 shrink-0 rounded-full bg-brand text-white flex items-center justify-center">
-          <Icon className="w-5 h-5" strokeWidth={1.9} />
+        <span className="w-9 h-9 shrink-0 rounded-full bg-brand text-white flex items-center justify-center">
+          <Icon className="w-4 h-4" strokeWidth={2} />
         </span>
-        <p className="flex-1 min-w-0 text-lg/[1.2] text-heading line-clamp-2">{title}</p>
+        <p className="flex-1 min-w-0 text-base/[1.25] text-heading text-balance line-clamp-2">{title}</p>
         {state !== "creating" && (
           <button
             type="button"
             onClick={() => setDismissed(true)}
             aria-label="Dismiss"
-            className="w-8 h-8 shrink-0 rounded-full bg-surface text-nav-muted flex items-center justify-center
+            className="w-7 h-7 shrink-0 rounded-full bg-surface text-nav-muted flex items-center justify-center
               cursor-pointer motion-safe:transition-colors hover:bg-nav-controls hover:text-heading"
           >
-            <X className="w-4 h-4" strokeWidth={2} />
+            <X className="w-3.5 h-3.5" strokeWidth={2} />
           </button>
         )}
       </div>
-      <p className="text-sm/[140%] text-nav-muted mt-3">{body}</p>
-      {error && <p role="alert" className="text-sm/[140%] text-danger mt-3">{error}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <p className="text-[13px]/[145%] text-nav-muted mt-2">{body}</p>
+      {error && <p role="alert" className="text-[13px]/[145%] text-danger mt-2">{error}</p>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }

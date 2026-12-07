@@ -212,7 +212,7 @@ export function FirstDropSheet({ bonusG, onStart, onLater }: { bonusG: number; o
         <button
           type="button"
           onClick={onStart}
-          className="mt-6 h-14 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer motion-safe:transition-colors hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2"
+          className="mt-6 h-12 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer motion-safe:transition-colors hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2"
         >
           <MapPin className="h-[18px] w-[18px]" strokeWidth={2} />
           Hide my first drop
