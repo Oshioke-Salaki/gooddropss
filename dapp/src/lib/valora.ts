@@ -4,6 +4,17 @@
 // straight into Valora — skipping WalletConnect's generic wallet list entirely.
 export const VALORA_WC_ID = "d01c7758d741b363e637a817a09bcf579feae4db9f5bb16f599fdd1f66e2f974";
 
+// Valora's WalletConnect deep link: `<scheme>://wallet/wc?uri=<encoded pairing uri>`.
+// Valora's in-app browser catches exactly this prefix (wallet-stack
+// WebViewScreen.handleLoadRequest -> isWalletConnectDeepLink, APP_DEEPLINK_PREFIX
+// with scheme "celo") and opens its connect screen. Checked Dec 2026.
+export const VALORA_WC_DEEPLINK = "celo://wallet/wc?uri=";
+
+/** The link that opens Valora's connect screen for a WalletConnect pairing URI. */
+export function valoraPairingLink(wcUri: string): string {
+  return VALORA_WC_DEEPLINK + encodeURIComponent(wcUri);
+}
+
 // True when the page is running inside an in-app WebView — which, for a Celo G$
 // dapp, is overwhelmingly Valora's Discover browser.
 //

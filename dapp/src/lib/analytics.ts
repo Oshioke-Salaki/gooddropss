@@ -9,6 +9,10 @@ export type ClaimSurface = "sheet" | "page" | "hunt" | "shop";
 type Events = {
   sign_in_opened: Record<string, never>;
   sign_in_completed: { method: "email" | "google" | "wallet" | "partner" };
+  /** "Connect with Valora" tapped inside Valora's browser. */
+  valora_connect_started: Record<string, never>;
+  /** It didn't finish: WalletConnect couldn't start, Valora never opened, the person declined, or another error. */
+  valora_connect_failed: { reason: "walletconnect_start" | "timeout" | "declined" | "error" };
   verify_started: Record<string, never>;
   verify_completed: Record<string, never>;
   onboarding_avatar_saved: Record<string, never>;

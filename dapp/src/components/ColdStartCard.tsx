@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAccount } from "wagmi";
 import { useAuth } from "@/hooks/useAuth";
 import { haversineDistance, formatG$, gpsToDeg } from "@/lib/utils";
-import { usePushSubscription } from "@/hooks/usePushSubscription";
+import { pushNeedsHomeScreen, usePushSubscription } from "@/hooks/usePushSubscription";
 import { DROP_STATUS, type Drop, type LatLng } from "@/types";
 
 interface Props {
@@ -104,6 +104,9 @@ export function ColdStartCard({ drops, userLoc, loading, onDrop, onShowNearest, 
   const subscribed = status === "subscribed";
   const blocked = status === "denied";
   const unsupported = status === "unsupported";
+  // Can this browser get alerts at all, now or after adding to the Home Screen?
+  // No inside an app's built-in browser (Valora), so we don't ask there.
+  const canAlert = !unsupported || pushNeedsHomeScreen();
   const empty = activeDrops.length === 0;
   const canShow = !empty && nearest && onShowNearest;
   // With no drops anywhere, an upcoming event is the best thing to point at.
@@ -188,15 +191,17 @@ export function ColdStartCard({ drops, userLoc, loading, onDrop, onShowNearest, 
         ) : empty ? (
           subscribed
             ? <>You&apos;re set. We&apos;ll ping you the moment G$ is hidden near you. Drops land often around campuses, events and sponsor campaigns.</>
-            : <>New drops land often around campuses, events and sponsor campaigns. Turn on alerts and we&apos;ll tell you the moment G$ is hidden near you.</>
+            : canAlert
+              ? <>New drops land often around campuses, events and sponsor campaigns. Turn on alerts and we&apos;ll tell you the moment G$ is hidden near you.</>
+              : <>New drops land often around campuses, events and sponsor campaigns. Check back soon, or hide one yourself.</>
         ) : (
           <>
             <span className="text-heading">{activeDrops.length}</span> drop{activeDrops.length !== 1 ? "s" : ""} holding{" "}
             <span className="text-heading">{formatG$(totalHiddenWei)} G$</span> {activeDrops.length !== 1 ? "are" : "is"} live, just not close to you yet.
-            {!subscribed && " Turn on alerts to hear when one lands nearby."}
+            {!subscribed && canAlert && " Turn on alerts to hear when one lands nearby."}
           </>
         )}
-        {(blocked || unsupported) && (
+        {(blocked || (unsupported && canAlert)) && (
           <span className="block mt-2 text-xs/[140%]">
             {blocked
               ? "Notifications are blocked for this site. Allow them in your browser settings to get drop alerts."

@@ -1,6 +1,21 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import { useAccount } from "wagmi";
+import { isValoraBrowser } from "@/lib/valora";
+
+/**
+ * When push is unsupported, is "add GoodDrops to your Home Screen" the fix?
+ * Only on an iPhone/iPad in Safari: there, web push works once the site is on the
+ * Home Screen. Inside an app's built-in browser (Valora and others) there is no
+ * Home Screen option and no push at all, and on other platforms the advice is
+ * wrong, so callers say nothing instead.
+ */
+export function pushNeedsHomeScreen(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  // Real iOS browsers carry the "Safari" token; app WebViews (Valora) don't.
+  return /iPhone|iPad|iPod/.test(ua) && /Safari/.test(ua) && !isValoraBrowser();
+}
 
 export type PushStatus = "unsupported" | "denied" | "subscribed" | "unsubscribed" | "loading";
 

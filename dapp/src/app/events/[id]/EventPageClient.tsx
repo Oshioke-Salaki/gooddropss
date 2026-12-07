@@ -15,7 +15,7 @@ import { UserHandle } from "@/components/UserHandle";
 import { DropGDrawer } from "@/components/drop/DropGDrawer";
 import { useAuth } from "@/hooks/useAuth";
 import { useSignedInAccount } from "@/hooks/useSignedInAccount";
-import { usePushSubscription } from "@/hooks/usePushSubscription";
+import { pushNeedsHomeScreen, usePushSubscription } from "@/hooks/usePushSubscription";
 import { useProfiles } from "@/hooks/useProfile";
 import { shareOrCopy } from "@/lib/share";
 import { track } from "@/lib/analytics";
@@ -548,7 +548,7 @@ function ActionsCard({ event: e, stats, phase, cancelled, interestedCount, viewe
           {pushOff && push.status === "denied" && (
             <p className="text-xs/[145%] text-danger text-center">Notifications are blocked for this site, so the reminder can&apos;t reach you. Allow them in your browser settings.</p>
           )}
-          {pushOff && push.status === "unsupported" && (
+          {pushOff && push.status === "unsupported" && pushNeedsHomeScreen() && (
             <p className="text-xs/[145%] text-nav-muted text-center">On iPhone, add GoodDrops to your Home Screen to get reminders.</p>
           )}
           {msg && <p className="text-xs/none text-danger text-center" role="alert">{msg}</p>}

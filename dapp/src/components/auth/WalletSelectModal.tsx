@@ -25,17 +25,17 @@ interface Props {
 export function WalletSelectModal({ connectors, pendingId, busy, onPick }: Props) {
   return (
     <>
-      <p className="text-sm/none text-nav-muted px-6 mt-6">
+      <p className="px-5 mt-1.5 text-sm/[145%] text-nav-muted">
         Connect the wallet that holds your G$.
       </p>
 
-      <div className="p-6 space-y-2.5">
+      <div className="px-5 pt-4 space-y-2">
         {connectors.map((c) => (
           <OptionRow
             key={c.uid}
             label={c.name}
             iconSrc={c.icon}
-            iconFallback={<Wallet className="w-5 h-5 text-heading" />}
+            iconFallback={<Wallet className="w-4 h-4 text-heading" />}
             onClick={() => onPick(c)}
             disabled={busy && pendingId !== c.id}
             busy={pendingId === c.id}

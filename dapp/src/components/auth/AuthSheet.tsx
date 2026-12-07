@@ -85,14 +85,14 @@ export function AuthSheet({
         aria-label={title}
         ref={sheetRef}
         style={sheetStyle}
-        className="modal-rise w-full max-w-[400px] max-h-full overflow-y-auto bg-white rounded-3xl py-6 shadow-[0px_0px_12px_0px_#0000000A]"
+        className="modal-rise w-full max-w-[400px] max-h-full overflow-y-auto bg-white rounded-3xl pt-5 pb-5 shadow-[0px_0px_12px_0px_#0000000A]"
       >
         {/* With a back button the title is centred between the two 32px controls
             (a 3-column grid keeps it truly centred, not just "after the arrow").
             Without one it sits left, opposite the close button. */}
         <header
           {...handleProps}
-          className={`px-6 items-center gap-3 ${
+          className={`px-5 items-center gap-3 ${
             onBack ? "grid grid-cols-[2rem_1fr_2rem]" : "flex justify-between"
           }`}
         >
@@ -106,7 +106,7 @@ export function AuthSheet({
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
-          <h2 className={`text-xl/none text-heading truncate ${onBack ? "text-center" : ""}`}>
+          <h2 className={`text-lg/[125%] text-heading truncate ${onBack ? "text-center" : ""}`}>
             {title}
           </h2>
           <button
