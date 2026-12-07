@@ -1,6 +1,7 @@
 import { fetchAllDrops } from "@/lib/subgraph";
 import { resolveRoots, filterVerified } from "@/lib/roots";
 import { getRedis, keys } from "@/lib/redis";
+import { bannedRoots } from "@/lib/bans";
 import { DROP_STATUS } from "@/types";
 import type { CompConfig } from "@/lib/competition";
 import { scoringWeights, isBigDrop, dropPoints, basePoints, networkBonus, circleWeigher, round2 } from "@/lib/compScoring";
@@ -185,6 +186,9 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   if (toPersist.length) {
     try { await redis.sadd(seenKey, toPersist[0], ...toPersist.slice(1)); await redis.expire(seenKey, 60 * 60 * 24 * 120); } catch { /* best-effort */ }
   }
+  // Paused players (proven GPS faking) count as unverified: they score nothing,
+  // and drops or claims with them add nothing to anyone else.
+  for (const r of await bannedRoots(redis)) verified.delete(r);
   const verifiedCandidates = candidates.filter((c) => verified.has(c));
 
   // ── In-window referral counts — one pipelined round-trip ──

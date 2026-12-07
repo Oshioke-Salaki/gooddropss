@@ -29,11 +29,13 @@ export interface Board {
  * the wallet they actually use — the most recently active member. Ties break by
  * count, then address, so the order is stable.
  *
+ * `paused`: identity roots that never rank (they still count in the totals).
+ *
  * Pure and deterministic: the server builds it once and every client gets the
  * same ranking, instead of every phone downloading the whole drop history to
  * compute it.
  */
-export function buildBoard(drops: Drop[], roots: Map<string, string>): Board {
+export function buildBoard(drops: Drop[], roots: Map<string, string>, paused: Set<string> = new Set()): Board {
   type Agg = { wei: bigint; count: number; displayAddr: string; latest: number };
   const hunterMap = new Map<string, Agg>();
   const dropperMap = new Map<string, Agg>();
@@ -72,8 +74,12 @@ export function buildBoard(drops: Drop[], roots: Map<string, string>): Board {
     }
   }
 
+  // Paused players (proven GPS faking) stay in the totals, since that G$ really
+  // moved, but don't rank.
   const toRanks = (map: Map<string, Agg>): BoardRank[] =>
-    Array.from(map.values())
+    Array.from(map.entries())
+      .filter(([key]) => !paused.has(key))
+      .map(([, agg]) => agg)
       .map(({ wei, count, displayAddr }) => ({ address: displayAddr, totalWei: wei, count }))
       .sort((a, b) =>
         a.totalWei === b.totalWei

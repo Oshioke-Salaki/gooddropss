@@ -11,7 +11,8 @@ import { parseDropHint, isWelcomeHint } from "@/lib/utils";
 import type { WelcomeDropRecord } from "@/lib/welcome";
 import { normalizePk } from "@/lib/pk";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
-import { antispoofMode, evaluateSpoofSignals, type SpoofFlag } from "@/lib/antispoof";
+import { antispoofMode, evaluateSpoofSignals, travelIsPlausible, type SpoofFlag } from "@/lib/antispoof";
+import { isBanned, BANNED_MESSAGE } from "@/lib/bans";
 import {
   hashAnswer, hashesEqual,
   RIDDLE_LOCK_SECONDS, RIDDLE_MAX_TRIES, RIDDLE_TRY_WINDOW_S,
@@ -22,7 +23,7 @@ export const runtime = "nodejs";
 
 const PROOF_TTL_S    = 90;   // proof expires after 90 seconds
 const CLAIM_RADIUS_M = 100;  // must be within 100m of the drop
-const MAX_SPEED_KMH  = 500;  // fastest legitimate travel (generous — covers planes)
+// Travel limits between claims live in lib/antispoof (travelIsPlausible).
 
 const onChainClient = createPublicClient({
   chain: celo,
@@ -167,14 +168,18 @@ export async function POST(req: NextRequest) {
     // movement history, so switching wallets can't reset the speed limit.
     const redis = getRedis();
     const root = (await resolveIdentityRoot(claimer)).toLowerCase();
+    // Paused players (proven GPS faking) can't claim, on any linked wallet.
+    if (await isBanned(redis, root)) {
+      return NextResponse.json({ error: BANNED_MESSAGE, code: "paused" }, { status: 403 });
+    }
     if (redis) {
       const velocityKey = keys.velocity(root);
       const last = await redis.get<{ lat: number; lng: number; ts: number }>(velocityKey);
       if (last) {
-        const elapsedHours = (Date.now() / 1000 - last.ts) / 3600;
-        const travelKm     = haversineMetres(last.lat, last.lng, userLat, userLng) / 1000;
-        const impliedSpeed = elapsedHours > 0 ? travelKm / elapsedHours : Infinity;
-        if (impliedSpeed > MAX_SPEED_KMH) {
+        const elapsedS = Date.now() / 1000 - last.ts;
+        const travelKm = haversineMetres(last.lat, last.lng, userLat, userLng) / 1000;
+        if (!travelIsPlausible(travelKm, elapsedS)) {
+          const impliedSpeed = elapsedS > 0 ? travelKm / (elapsedS / 3600) : Infinity;
           return NextResponse.json(
             { error: "Impossible travel detected", impliedSpeedKmh: Math.round(impliedSpeed) },
             { status: 403 },

@@ -132,3 +132,12 @@ describe("friendlyClaimError — the server's own claim sentences", () => {
     expect(friendlyClaimError(new Error("weird")).message).not.toMatch(/claim/i);
   });
 });
+
+describe("friendlyClaimError: paused players", () => {
+  it("shows the pause message as-is and stops retries", () => {
+    const fe = friendlyClaimError(new Error("This account has been paused from claiming drops. If you think this is a mistake, message the GoodDrops team."));
+    expect(fe.kind).toBe("paused");
+    expect(fe.terminal).toBe(true);
+    expect(fe.message).toMatch(/paused from claiming/);
+  });
+});

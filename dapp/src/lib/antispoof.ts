@@ -88,3 +88,22 @@ export interface SpoofFlag {
   blocked: boolean;
   reasons: string[];
 }
+
+// ── Travel between claims ────────────────────────────────────────────────────
+// Faked GPS shows up as hops between cities faster than any road allows. Short
+// hops are left to the loose overall cap, since GPS jitter over a few hundred
+// metres can look fast; long hops get a realistic ceiling. Measured on every
+// player's claim history in Dec 2026: no honest player ever made a 20 km+ hop
+// faster than 150 km/h, while the GPS fakers sat just under the old 500 cap.
+export const MAX_SPEED_KMH      = 500; // any distance
+export const LONG_HOP_KM        = 20;
+export const MAX_LONG_HOP_KMH   = 250; // door to door, even allowing a flight
+
+/** Is travelling `km` in `seconds` since the last claim believable? */
+export function travelIsPlausible(km: number, seconds: number): boolean {
+  const hours = seconds / 3600;
+  const speed = hours > 0 ? km / hours : km > 0 ? Infinity : 0;
+  if (speed > MAX_SPEED_KMH) return false;
+  if (km >= LONG_HOP_KM && speed > MAX_LONG_HOP_KMH) return false;
+  return true;
+}

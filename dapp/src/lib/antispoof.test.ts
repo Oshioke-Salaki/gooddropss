@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { evaluateSpoofSignals, IP_HARD_KM, IP_SOFT_KM } from "@/lib/antispoof";
+import { evaluateSpoofSignals, IP_HARD_KM, IP_SOFT_KM, travelIsPlausible } from "@/lib/antispoof";
 
 const clean = { ipDistanceKm: 20, proxyOrHosting: false, accuracyM: 15, fixAgeMs: 3_000 };
 
@@ -44,5 +44,25 @@ describe("evaluateSpoofSignals", () => {
   it("missing device signals (old clients) are fully ignored", () => {
     const v = evaluateSpoofSignals({ ipDistanceKm: 10, proxyOrHosting: false, accuracyM: null, fixAgeMs: null });
     expect(v.suspicious).toBe(false);
+  });
+});
+
+describe("travelIsPlausible", () => {
+  const min = 60;
+  it("allows normal movement and standing still", () => {
+    expect(travelIsPlausible(0, 1)).toBe(true);
+    expect(travelIsPlausible(0.05, 5)).toBe(true);          // GPS jitter
+    expect(travelIsPlausible(30, 40 * min)).toBe(true);      // 45 km/h across town
+    expect(travelIsPlausible(180, 120 * min)).toBe(true);    // a fast road trip
+    expect(travelIsPlausible(500, 150 * min)).toBe(true);    // a flight, door to door
+  });
+  it("refuses city hops faster than any road (what the GPS fakers did)", () => {
+    expect(travelIsPlausible(352, 53 * min)).toBe(false);    // Benin City -> Abuja in 53 min
+    expect(travelIsPlausible(151, 24 * min)).toBe(false);
+    expect(travelIsPlausible(395, 48 * min)).toBe(false);    // 499 km/h, just under the old cap
+  });
+  it("keeps the overall cap for short hops", () => {
+    expect(travelIsPlausible(5, 30)).toBe(false);            // 600 km/h
+    expect(travelIsPlausible(15, 3 * min)).toBe(true);       // 300 km/h but under 20 km: left to the overall cap
   });
 });

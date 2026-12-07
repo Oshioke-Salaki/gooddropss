@@ -9,6 +9,8 @@ import { fetchAllDrops } from "@/lib/subgraph";
 import { resolveRoots } from "@/lib/roots";
 import { memo } from "@/lib/serverCache";
 import { buildBoard, type Board } from "@/lib/board";
+import { getRedis } from "@/lib/redis";
+import { bannedRoots } from "@/lib/bans";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
@@ -30,7 +32,7 @@ export function getBoardSnapshot(opts: { fresh?: boolean } = {}): Promise<BoardS
       addrs.add(d.dropper.toLowerCase());
       if (d.claimer !== ZERO) addrs.add(d.claimer.toLowerCase());
     }
-    const roots = await resolveRoots([...addrs]);
-    return { drops, roots, board: buildBoard(drops, roots), at: Date.now() };
+    const [roots, paused] = await Promise.all([resolveRoots([...addrs]), bannedRoots(getRedis())]);
+    return { drops, roots, board: buildBoard(drops, roots, paused), at: Date.now() };
   }, { fresh: opts.fresh });
 }

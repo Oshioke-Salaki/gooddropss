@@ -63,3 +63,17 @@ describe("buildBoard", () => {
     expect(back).toEqual(b);
   });
 });
+
+describe("buildBoard with paused players", () => {
+  it("keeps their G$ in the totals but leaves them out of both rankings", () => {
+    const cheat = "0x00000000000000000000000000000000000000c1";
+    const drops = [
+      drop({ claimer: cheat, amount: 900n, status: DROP_STATUS.Claimed, claimedAt: 200 }),
+      drop({ claimer: B, amount: 100n, status: DROP_STATUS.Claimed, claimedAt: 200 }),
+    ];
+    const b = buildBoard(drops, new Map(), new Set([cheat]));
+    expect(b.hunters.map((h) => h.address)).toEqual([B]);
+    expect(b.claimedWei).toBe(1000n);
+    expect(b.totalClaims).toBe(2);
+  });
+});

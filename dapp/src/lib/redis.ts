@@ -46,6 +46,8 @@ export const keys = {
   badgeMintLock:    (root: string, badgeId: string) => `gd:badge:mintlock:${root.toLowerCase()}:${badgeId}`,
   // Anti-spoof shadow log — flagged (not necessarily blocked) claim attempts
   spoofFlags:       ()                => `gd:spoof:flags`,
+  // Identity roots paused from claiming (proven location cheating). See lib/bans.
+  banned:           ()                => `gd:banned`,
   // Gas top-up faucet — layered anti-drain limits
   gasCooldown:      (root: string)    => `gd:gas:cd:${root.toLowerCase()}`,      // min gap between top-ups
   gasMonthly:       (root: string)    => `gd:gas:month:${root.toLowerCase()}`,   // rolling 30d counter

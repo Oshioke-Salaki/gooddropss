@@ -7,6 +7,7 @@ export type ClaimErrorKind =
   | "claimed"    // someone else already claimed it (terminal)
   | "expired"    // the drop expired (terminal)
   | "self"       // can't claim your own drop (terminal)
+  | "paused"     // this player is paused from claiming (terminal)
   | "gas"        // not enough CELO for the network fee / faucet couldn't top up
   | "network"    // RPC/timeout/rate-limit — transient
   | "verify"     // GoodDollar verification needed
@@ -65,6 +66,8 @@ export function friendlyClaimError(raw: unknown): FriendlyError {
     return { message: "Do the task first, then ask the shop to scan your code to unlock this drop.", terminal: false, kind: "task" };
   if (/private drop token/.test(m))
     return { message: "This is a private drop. Open it from the link you were sent to claim it.", terminal: true, kind: "expired" };
+  if (/paused from claiming/.test(m))
+    return { message: "This account has been paused from claiming drops. If you think this is a mistake, message the GoodDrops team.", terminal: true, kind: "paused" };
   if (/impossible travel/.test(m))
     return { message: "Your location jumped too far, too fast. Wait a moment where you are, then try again.", terminal: false, kind: "location" };
   if (/spoof/.test(m))
