@@ -158,7 +158,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     const t = setTimeout(() => {
       setValoraBusy(false);
       reset();
-      setErr("Valora didn't open. Check your internet connection and try again.");
+      setErr("Valora didn't open. This network may not reach Valora's connection service. Try Wi-Fi, or sign in with email below.");
       track("valora_connect_failed", { reason: "timeout" });
     }, VALORA_OPEN_TIMEOUT_MS);
     return () => clearTimeout(t);
@@ -195,7 +195,9 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     if (!ready) {
       setValoraBusy(false);
       setValoraNeedsReload(true);
-      setErr("We couldn't reach Valora. Check your internet connection, then tap Reload and try again.");
+      // Usually the network, not the person: some mobile carriers can't look up
+      // WalletConnect's relay server (seen Dec 2026), while Wi-Fi works.
+      setErr("Valora's connection service can't be reached on this network. Try Wi-Fi and tap Reload, or sign in with email below.");
       track("valora_connect_failed", { reason: "walletconnect_start" });
       return;
     }
