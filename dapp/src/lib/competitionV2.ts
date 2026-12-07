@@ -188,7 +188,11 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   }
   // Paused players (proven GPS faking) count as unverified: they score nothing,
   // and drops or claims with them add nothing to anyone else.
-  for (const r of await bannedRoots(redis)) verified.delete(r);
+  // The people they invited may be honest, so those referrals still count in the
+  // public "referred" total (pausedVerified), just never as points.
+  const paused = await bannedRoots(redis);
+  const pausedVerified = candidates.filter((c) => verified.has(c) && paused.has(c));
+  for (const r of paused) verified.delete(r);
   const verifiedCandidates = candidates.filter((c) => verified.has(c));
 
   // ── In-window referral counts — one pipelined round-trip ──
@@ -196,19 +200,23 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   // timestamps — same single round trip a ZCOUNT would cost, but it also feeds the
   // recency tiebreak below.
   const refsOf = new Map<string, number>();
-  if (verifiedCandidates.length) {
+  let pausedRefs = 0;
+  const refRoots = [...verifiedCandidates, ...pausedVerified];
+  if (refRoots.length) {
     const pipe = redis.pipeline();
-    for (const r of verifiedCandidates) {
+    for (const r of refRoots) {
       pipe.zrange(keys.referralCredited(r), cfg.startsAt, cfg.endsAt, { byScore: true, withScores: true });
     }
     const rows = await pipe.exec<(string | number)[][]>();
-    verifiedCandidates.forEach((r, i) => {
+    refRoots.forEach((r, i) => {
       const flat = rows[i] ?? [];
-      refsOf.set(r, Math.floor(flat.length / 2));
+      const n = Math.floor(flat.length / 2);
+      if (i >= verifiedCandidates.length) { pausedRefs += n; return; }
+      refsOf.set(r, n);
       for (let j = 1; j < flat.length; j += 2) touch(r, Number(flat[j]));
     });
   }
-  stats.referredUsers = [...refsOf.values()].reduce((s, n) => s + n, 0);
+  stats.referredUsers = [...refsOf.values()].reduce((s, n) => s + n, 0) + pausedRefs;
 
   // ── Base score per verified candidate ──
   // Closed-circle rule: everyone each person dropped for or claimed from.
