@@ -186,10 +186,11 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   if (toPersist.length) {
     try { await redis.sadd(seenKey, toPersist[0], ...toPersist.slice(1)); await redis.expire(seenKey, 60 * 60 * 24 * 120); } catch { /* best-effort */ }
   }
-  // Paused players (proven GPS faking) count as unverified: they score nothing,
-  // and drops or claims with them add nothing to anyone else.
-  // The people they invited may be honest, so those referrals still count in the
-  // public "referred" total (pausedVerified), just never as points.
+  // Paused players (proven GPS faking) score nothing, and their faked claims give
+  // nobody points. What real people did with them still counts: claiming a drop
+  // a paused player hid, and the activity of honest people they invited (passed
+  // up to the person above them). Their referrals stay in the public "referred"
+  // total (pausedVerified), just never as points.
   const paused = await bannedRoots(redis);
   const pausedVerified = candidates.filter((c) => verified.has(c) && paused.has(c));
   for (const r of paused) verified.delete(r);
@@ -238,7 +239,8 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     const reach = claimers.length;
     const reachPts = round2(dropPoints(claimers, w));
     const bigReach = claimers.filter((c) => c.big).length;
-    const myDroppers = claimerDroppers.get(root) ? [...claimerDroppers.get(root)!].filter((dr) => verified.has(dr)) : [];
+    // A real claim of a paused player's drop still counts for the claimer.
+    const myDroppers = claimerDroppers.get(root) ? [...claimerDroppers.get(root)!].filter((dr) => verified.has(dr) || paused.has(dr)) : [];
     const claims = myDroppers.length;
     const claimPts = round2(myDroppers.reduce((t, dr) => t + circle(root, dr), 0));
     const refs = refsOf.get(root) ?? 0;
@@ -264,7 +266,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   }
   const net = networkBonus({
     base: new Map([...baseOf].map(([r, b]) => [r, b.base])),
-    parentOf, grandOf, verified,
+    parentOf, grandOf, verified, paused,
     joinedInWindow: (node) => { const t = joinedAt.get(node); return t !== undefined && inWin(t); },
   }, w);
   const depthOf = net.depth, downlineOf = net.downline;

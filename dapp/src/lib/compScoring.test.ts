@@ -76,6 +76,17 @@ describe("network bonus", () => {
     expect(r.depth.get(ME)).toBeCloseTo(1 + 1 + 0.4);
   });
 
+  it("a paused player earns nothing, but an honest person they invited still counts for the one above", () => {
+    // NEW is paused: NEW's own activity is gone (no base), NEW earns no network
+    // points, and KID's activity still reaches ME at the usual level-2 weight.
+    const base = new Map([[OLD, 10], [KID, 10], [ME, 0]]);
+    const verified = new Set([ME, OLD, KID]);
+    const r = networkBonus(input({ base, verified, paused: new Set([NEW]) }), w);
+    expect(r.depth.get(NEW)).toBeUndefined();
+    expect(r.depth.get(ME)).toBeCloseTo(1 + 1.6); // OLD at level 1, KID at level 2
+    expect([...r.downline.get(ME)!].sort()).toEqual([KID, OLD].sort());
+  });
+
   it("the unverified neither earn nor pass on network points, and nothing cycles", () => {
     expect(networkBonus(input({ verified: new Set([NEW, OLD, KID]) }), w).depth.get(ME)).toBeUndefined();
     const cyc = networkBonus({ ...input(), parentOf: new Map([[ME, ME]]), base: new Map([[ME, 10]]) }, w);

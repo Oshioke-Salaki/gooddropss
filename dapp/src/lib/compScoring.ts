@@ -117,6 +117,12 @@ export interface NetworkInput {
   joinedInWindow(node: string): boolean;
   /** Only verified people earn or pass on network points. */
   verified: Set<string>;
+  /**
+   * Paused players (proven GPS faking). They earn nothing, but an honest person
+   * they invited still counts for the person who invited THEM, as if the link
+   * were an ordinary one.
+   */
+  paused?: Set<string>;
 }
 
 export interface NetworkResult {
@@ -144,9 +150,11 @@ export function networkBonus(n: NetworkInput, w: ScoringWeights): NetworkResult 
   for (const [node, b] of n.base) {
     if (!(b > 0)) continue;
     const p1 = n.parentOf.get(node) ?? null;
-    if (!p1 || p1 === node || !n.verified.has(p1)) continue;
+    if (!p1 || p1 === node) continue;
+    const p1Paused = !!n.paused?.has(p1);
+    if (!n.verified.has(p1) && !p1Paused) continue;
     const isNew = n.joinedInWindow(node);
-    add(p1, node, (isNew ? w.l1New : w.l1Old) * b, isNew);
+    if (!p1Paused) add(p1, node, (isNew ? w.l1New : w.l1Old) * b, isNew);
     const p2 = n.grandOf.get(p1) ?? null;
     if (!p2 || p2 === node || p2 === p1 || !n.verified.has(p2)) continue;
     add(p2, node, (isNew ? w.l2New : w.l2Old) * b, isNew);
