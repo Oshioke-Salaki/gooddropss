@@ -31,3 +31,11 @@ export function isAdminAddress(address?: string | null): boolean {
   if (!address) return false;
   return ADMIN_SET.has(address.toLowerCase());
 }
+
+// The owner: the only wallet that sees money-out pages (Withdrawals). The other
+// admins run the game; payouts and who cashed out stay with the owner alone.
+export const OWNER_ADDRESS = "0xb2914810724fe2fb871960eb200dea427854b1c7";
+
+export function isOwnerAddress(address?: string | null): boolean {
+  return !!address && address.toLowerCase() === OWNER_ADDRESS;
+}

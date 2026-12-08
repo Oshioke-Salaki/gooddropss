@@ -22,3 +22,13 @@ describe("isAdminAddress", () => {
     expect(isAdminAddress("")).toBe(false);
   });
 });
+
+describe("isOwnerAddress", () => {
+  it("is true only for the owner wallet, in any letter case", async () => {
+    const { isOwnerAddress } = await import("@/lib/admins");
+    expect(isOwnerAddress("0xB2914810724FE2Fb871960eB200Dea427854b1C7")).toBe(true);
+    expect(isOwnerAddress("0xad0e3ffae25c836935a99289aaf2362ac7ad6584")).toBe(false); // the other admin
+    expect(isOwnerAddress(undefined)).toBe(false);
+    expect(isOwnerAddress("")).toBe(false);
+  });
+});

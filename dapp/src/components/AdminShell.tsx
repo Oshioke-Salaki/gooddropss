@@ -7,6 +7,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import clsx from "clsx";
+import { useAccount } from "wagmi";
+import { isOwnerAddress } from "@/lib/admins";
 import type { RewardFunds, RewardGas } from "@/lib/rewardGas";
 import type { Landmark, Spot } from "@/types";
 import { spotStatus } from "@/lib/spotStatus";
@@ -18,9 +20,9 @@ import { CountBadge } from "@/components/admin/ui";
 // wraps every /admin/* page after the password gate, so the whole console shares
 // one navigation surface and one background.
 type BadgeKey = "suggestions" | "reports" | "businesses" | "events";
-const NAV: { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey }[] = [
+const NAV: { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey; ownerOnly?: boolean }[] = [
   { href: "/admin/analytics",   label: "Analytics",   Icon: ChartColumn },
-  { href: "/admin/cashouts",    label: "Withdrawals", Icon: Banknote },
+  { href: "/admin/cashouts",    label: "Withdrawals", Icon: Banknote, ownerOnly: true },
   { href: "/admin/suggestions", label: "Suggestions", Icon: Lightbulb,   badge: "suggestions" },
   { href: "/admin/reports",     label: "Reports",     Icon: Flag,        badge: "reports" },
   { href: "/admin/places",      label: "Places",      Icon: Tag },
@@ -38,6 +40,8 @@ const LINK_ACTIVE = "bg-nav-active-bg text-nav-active";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { address } = useAccount();
+  const isOwner = isOwnerAddress(address);
   const [pending, setPending] = useState(0);
   const [gas, setGas] = useState<(RewardGas & RewardFunds & { wallet: string }) | null>(null);
   const [reports, setReports] = useState(0);
@@ -122,7 +126,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     badge === "suggestions" ? pending : badge === "reports" ? reports : badge === "businesses" ? pendingBiz
       : badge === "events" ? eventReview : 0;
 
-  const links = NAV.map(({ href, label, Icon, badge }) => {
+  const links = NAV.filter((n) => !n.ownerOnly || isOwner).map(({ href, label, Icon, badge }) => {
     const active = pathname.startsWith(href);
     return (
       <Link
