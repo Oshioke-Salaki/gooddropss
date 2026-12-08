@@ -90,20 +90,38 @@ export interface SpoofFlag {
 }
 
 // ── Travel between claims ────────────────────────────────────────────────────
-// Faked GPS shows up as hops between cities faster than any road allows. Short
-// hops are left to the loose overall cap, since GPS jitter over a few hundred
-// metres can look fast; long hops get a realistic ceiling. Measured on every
-// player's claim history in Dec 2026: no honest player ever made a 20 km+ hop
-// faster than 150 km/h, while the GPS fakers sat just under the old 500 cap.
-export const MAX_SPEED_KMH      = 500; // any distance
-export const LONG_HOP_KM        = 20;
-export const MAX_LONG_HOP_KMH   = 250; // door to door, even allowing a flight
+// Faked GPS shows up as hops between places faster than any road allows. Hops
+// under 2 km are left to the loose overall cap, since GPS jitter over a few
+// hundred metres can look fast. Measured on all 555 players' claim histories
+// (Dec 2026): no honest player ever moved 2 km+ faster than 27 km/h between
+// claims, while every GPS faker made 2 km+ hops at 190 to 400 km/h. Trips of
+// 300 km+ get a flight's allowance, so a real flight isn't refused.
+export const MAX_SPEED_KMH  = 500; // any distance
+export const HOP_KM         = 2;
+export const MAX_HOP_KMH    = 120; // fastest road speed
+export const FLIGHT_KM      = 300;
+export const MAX_FLIGHT_KMH = 250; // door to door, allowing a flight
 
 /** Is travelling `km` in `seconds` since the last claim believable? */
 export function travelIsPlausible(km: number, seconds: number): boolean {
   const hours = seconds / 3600;
   const speed = hours > 0 ? km / hours : km > 0 ? Infinity : 0;
   if (speed > MAX_SPEED_KMH) return false;
-  if (km >= LONG_HOP_KM && speed > MAX_LONG_HOP_KMH) return false;
+  if (km >= FLIGHT_KM) return speed <= MAX_FLIGHT_KMH;
+  if (km >= HOP_KM) return speed <= MAX_HOP_KMH;
   return true;
+}
+
+// ── A connection in another part of the world ────────────────────────────────
+// Always refused, whatever ANTISPOOF_MODE says. Proxy browsers such as Opera
+// Mini route Nigerian players through Europe, about 4,800 km away, so the
+// line sits well past that. In the last 500 flags only GPS fakers (claiming
+// Nigerian drops from Indonesia, 11,000 km away) were 6,000 km or more out.
+export const IP_ALWAYS_BLOCK_KM = 6000;
+export const FAR_CONNECTION_MESSAGE =
+  "Your internet connection is coming from another country. Turn off any VPN and try again.";
+
+/** Is the connection so far from the GPS position that it can't be the same place? */
+export function connectionIsFarAway(ipDistanceKm: number | null): boolean {
+  return ipDistanceKm !== null && ipDistanceKm >= IP_ALWAYS_BLOCK_KM;
 }

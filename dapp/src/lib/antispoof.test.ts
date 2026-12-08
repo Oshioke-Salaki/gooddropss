@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { evaluateSpoofSignals, IP_HARD_KM, IP_SOFT_KM, travelIsPlausible } from "@/lib/antispoof";
+import { connectionIsFarAway, evaluateSpoofSignals, IP_HARD_KM, IP_SOFT_KM, travelIsPlausible } from "@/lib/antispoof";
 
 const clean = { ipDistanceKm: 20, proxyOrHosting: false, accuracyM: 15, fixAgeMs: 3_000 };
 
@@ -61,8 +61,27 @@ describe("travelIsPlausible", () => {
     expect(travelIsPlausible(151, 24 * min)).toBe(false);
     expect(travelIsPlausible(395, 48 * min)).toBe(false);    // 499 km/h, just under the old cap
   });
-  it("keeps the overall cap for short hops", () => {
+  it("refuses the quick town-to-town hops a GPS faker makes", () => {
+    expect(travelIsPlausible(151, 42 * min)).toBe(false);    // 216 km/h: under the old 250 limit
+    expect(travelIsPlausible(14.3, 188)).toBe(false);        // 274 km/h over 14 km
+    expect(travelIsPlausible(5.1, 87)).toBe(false);          // 209 km/h over 5 km
+    expect(travelIsPlausible(2.5, 60)).toBe(false);          // 150 km/h over 2.5 km
+  });
+  it("allows a highway drive and short hops with GPS jitter", () => {
+    expect(travelIsPlausible(12, 7 * min)).toBe(true);       // 103 km/h
+    expect(travelIsPlausible(1.5, 30)).toBe(true);           // under 2 km: only the overall cap
     expect(travelIsPlausible(5, 30)).toBe(false);            // 600 km/h
-    expect(travelIsPlausible(15, 3 * min)).toBe(true);       // 300 km/h but under 20 km: left to the overall cap
+  });
+});
+
+describe("connectionIsFarAway", () => {
+  it("refuses a connection on another continent", () => {
+    expect(connectionIsFarAway(11017)).toBe(true);           // Indonesia to Abuja
+    expect(connectionIsFarAway(6000)).toBe(true);
+  });
+  it("lets proxy browsers, carrier IPs and unknowns through", () => {
+    expect(connectionIsFarAway(4840)).toBe(false);           // Opera Mini via Europe
+    expect(connectionIsFarAway(535)).toBe(false);            // carrier IP in another city
+    expect(connectionIsFarAway(null)).toBe(false);           // geo lookup failed
   });
 });

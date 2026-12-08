@@ -11,7 +11,7 @@ import { parseDropHint, isWelcomeHint } from "@/lib/utils";
 import type { WelcomeDropRecord } from "@/lib/welcome";
 import { normalizePk } from "@/lib/pk";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
-import { antispoofMode, evaluateSpoofSignals, travelIsPlausible, type SpoofFlag } from "@/lib/antispoof";
+import { antispoofMode, connectionIsFarAway, evaluateSpoofSignals, FAR_CONNECTION_MESSAGE, travelIsPlausible, type SpoofFlag } from "@/lib/antispoof";
 import { isBanned, BANNED_MESSAGE } from "@/lib/bans";
 import {
   hashAnswer, hashesEqual,
@@ -233,11 +233,12 @@ export async function POST(req: NextRequest) {
         fixAgeMs:  typeof fixAgeMs === "number" && Number.isFinite(fixAgeMs) ? fixAgeMs : null,
       });
 
+      const farAway = connectionIsFarAway(ipDistanceKm);
       if (verdict.suspicious && redis) {
         const flag: SpoofFlag = {
           ts: Math.floor(Date.now() / 1000),
           dropId, claimer: claimer.toLowerCase(), root, ip,
-          mode, blocked: mode === "enforce" && verdict.block,
+          mode, blocked: (mode === "enforce" && verdict.block) || farAway,
           reasons: verdict.reasons,
         };
         // Fire-and-forget audit trail, capped at the last 500 flags.
@@ -246,6 +247,9 @@ export async function POST(req: NextRequest) {
           .catch(() => {});
       }
 
+      if (farAway) {
+        return NextResponse.json({ error: FAR_CONNECTION_MESSAGE, code: "far_connection" }, { status: 403 });
+      }
       if (mode === "enforce" && verdict.block) {
         return NextResponse.json(
           { error: verdict.userMessage ?? "This claim looks spoofed — move closer and try again." },

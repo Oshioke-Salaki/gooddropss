@@ -141,3 +141,12 @@ describe("friendlyClaimError: paused players", () => {
     expect(fe.message).toMatch(/paused from claiming/);
   });
 });
+
+describe("friendlyClaimError: connection in another country", () => {
+  it("tells the player to turn off their VPN, and lets them retry", () => {
+    const fe = friendlyClaimError(new Error("Your internet connection is coming from another country. Turn off any VPN and try again."));
+    expect(fe.kind).toBe("location");
+    expect(fe.terminal).toBe(false);
+    expect(fe.message).toMatch(/Turn off any VPN/);
+  });
+});

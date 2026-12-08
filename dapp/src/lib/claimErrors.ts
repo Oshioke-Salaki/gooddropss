@@ -70,6 +70,8 @@ export function friendlyClaimError(raw: unknown): FriendlyError {
     return { message: "This account has been paused from claiming drops. If you think this is a mistake, message the GoodDrops team.", terminal: true, kind: "paused" };
   if (/impossible travel/.test(m))
     return { message: "Your location jumped too far, too fast. Wait a moment where you are, then try again.", terminal: false, kind: "location" };
+  if (/another country/.test(m))
+    return { message: "Your internet connection is coming from another country. Turn off any VPN and try again.", terminal: false, kind: "location" };
   if (/spoof/.test(m))
     return { message: "We couldn't confirm your location. Move a little closer and try again.", terminal: false, kind: "location" };
   if (/temporarily unavailable|not configured|storage unavailable|internal error|couldn't check this drop's event/.test(m))
