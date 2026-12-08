@@ -5,7 +5,7 @@ import { ArrowRight, Landmark } from "lucide-react";
 import { formatNaira } from "@/lib/goodcash";
 import { Button, Card, EmptyState, Hint, SectionTitle, Stat, Tag } from "./ui";
 
-interface PaidRow { id: string; wallet: string; amountG: string; naira: number; nairaPerDollar: number; txHash: string | null; paidAt: string }
+interface PaidRow { id: string; wallet: string; root?: string; username?: string | null; amountG: string; naira: number; nairaPerDollar: number; txHash: string | null; paidAt: string }
 interface Health { mode: "live" | "test"; partnerName: string | null; partnerFeePercent: number | null; webhookUrl: string | null; webhookReady: boolean }
 interface Data { configured: boolean; paused?: boolean; mode?: "live" | "test"; count?: number; g?: number; naira?: number; people?: number; recent?: PaidRow[]; health?: Health; error?: string }
 
@@ -127,7 +127,7 @@ export function CashOutsCard() {
                 <thead>
                   <tr className="text-left text-nav-muted">
                     <th className="font-normal py-2 px-1">When</th>
-                    <th className="font-normal py-2 px-1">Wallet</th>
+                    <th className="font-normal py-2 px-1">Player</th>
                     <th className="font-normal py-2 px-1 text-right">G$</th>
                     <th className="font-normal py-2 px-1 text-right">Naira</th>
                     <th className="font-normal py-2 px-1 text-right">Rate ($1)</th>
@@ -138,9 +138,12 @@ export function CashOutsCard() {
                     <tr key={r.id} className="text-heading">
                       <td className="py-2.5 px-1 whitespace-nowrap">{new Date(r.paidAt).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
                       <td className="py-2.5 px-1">
+                        {r.username
+                          ? <a className="block font-medium text-heading hover:underline" href={`/hunter/${r.root || r.wallet}`}>@{r.username}</a>
+                          : <span className="block text-nav-muted">No username</span>}
                         {r.txHash
-                          ? <a className="text-brand hover:underline" href={`https://celoscan.io/tx/${r.txHash}`} target="_blank" rel="noopener noreferrer">{r.wallet.slice(0, 6)}…{r.wallet.slice(-4)}</a>
-                          : `${r.wallet.slice(0, 6)}…${r.wallet.slice(-4)}`}
+                          ? <a className="text-xs/[140%] text-brand hover:underline" href={`https://celoscan.io/tx/${r.txHash}`} target="_blank" rel="noopener noreferrer">{r.wallet.slice(0, 6)}…{r.wallet.slice(-4)}</a>
+                          : <span className="text-xs/[140%] text-nav-muted">{r.wallet.slice(0, 6)}…{r.wallet.slice(-4)}</span>}
                       </td>
                       <td className="py-2.5 px-1 text-right">{g(Number(r.amountG))}</td>
                       <td className="py-2.5 px-1 text-right">{formatNaira(r.naira)}</td>

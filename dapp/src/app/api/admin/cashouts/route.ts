@@ -1,20 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthed } from "@/lib/adminAuth";
+import { getRedis } from "@/lib/redis";
 import { cashOutHealth, cashOutPaused, connectWebhook, gcConfig, setCashOutPaused, store, totals } from "@/lib/goodcashServer";
 
 export const runtime = "nodejs";
 
 const WEBHOOK_URL = "https://www.gooddrops.xyz/api/goodcash/webhook";
 
-// GET /api/admin/cashouts → the central cash-out figure (everything our users have
+// GET /api/admin/cashouts[?all=1] → the central cash-out figure (everything our users have
 // cashed out, in G$ and in naira at the time of each cash out) plus a health check.
-export async function GET() {
+export async function GET(req: NextRequest) {
   if (!(await isAdminAuthed())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const cfg = gcConfig();
   const s = store();
   if (!cfg || !s) return NextResponse.json({ configured: false });
-  const [t, health, paused] = await Promise.all([totals(s, 50), cashOutHealth(), cashOutPaused()]);
-  return NextResponse.json({ configured: true, mode: cfg.mode, paused, ...t, health }, { headers: { "Cache-Control": "private, no-store" } });
+  const [t, health, paused] = await Promise.all([totals(s, new URL(req.url).searchParams.get("all") === "1" ? 5000 : 50), cashOutHealth(), cashOutPaused()]);
+  const recent = await withUsernames(t.recent);
+  return NextResponse.json({ configured: true, mode: cfg.mode, paused, ...t, recent, health }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 // POST /api/admin/cashouts { action: "connect-webhook" } → register our webhook
@@ -31,4 +33,21 @@ export async function POST(req: NextRequest) {
   if (body.action !== "connect-webhook") return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   const r = await connectWebhook(WEBHOOK_URL);
   return NextResponse.json(r, { status: r.ok ? 200 : 502 });
+}
+
+/** Add each player's GoodDrops username and avatar (by identity root, then by wallet). Best-effort. */
+async function withUsernames<R extends { wallet: string; root: string }>(rows: R[]): Promise<(R & { username: string | null; avatar?: string | null })[]> {
+  const redis = getRedis();
+  if (!redis || !rows.length) return rows.map((r) => ({ ...r, username: null }));
+  try {
+    const ids = [...new Set(rows.flatMap((r) => [r.root, r.wallet].filter(Boolean).map((a) => a.toLowerCase())))];
+    const profiles = await redis.mget<({ username?: string; avatar?: string } | null)[]>(...ids.map((a) => `gd:profile:${a}`));
+    const profileOf = new Map(ids.map((a, i) => [a, profiles[i]?.username ? profiles[i] : null]));
+    return rows.map((r) => {
+      const p = profileOf.get(r.root?.toLowerCase()) ?? profileOf.get(r.wallet.toLowerCase()) ?? null;
+      return { ...r, username: p?.username ?? null, avatar: p?.avatar ?? null };
+    });
+  } catch {
+    return rows.map((r) => ({ ...r, username: null }));
+  }
 }
