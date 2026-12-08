@@ -225,8 +225,6 @@ function PlayerSheet({ p, rank, of, allG, onClose }: { p: Player; rank: number; 
   };
   const avgG = p.g / p.rows.length;
   const share = allG > 0 ? (100 * p.g) / allG : 0;
-  // Biggest single withdrawal, to scale each row's bar.
-  const maxG = Math.max(...p.rows.map((r) => Number(r.amountG) || 0), 1);
   return (
     <Sheet title="Withdrawal history" onClose={onClose} width={560}>
       <div className="flex items-center gap-3 mt-2 mb-5">
@@ -286,9 +284,6 @@ function PlayerSheet({ p, rank, of, allG, onClose }: { p: Player; rank: number; 
                   <a href={`https://celoscan.io/tx/${r.txHash}`} target="_blank" rel="noopener noreferrer"
                     className="shrink-0 inline-flex items-center gap-1 text-sm/none text-brand hover:underline">Receipt <ArrowUpRight className="w-3.5 h-3.5" /></a>
                 ) : <span className="shrink-0 text-sm/none text-nav-muted">No receipt</span>}
-              </div>
-              <div className="mt-2 h-1.5 rounded-full bg-surface overflow-hidden" aria-hidden="true">
-                <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, (100 * amt) / maxG)}%` }} />
               </div>
             </li>
           );
