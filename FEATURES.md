@@ -109,6 +109,26 @@ advantage: better map → better hunts → more users → more suggestions.
   new place or re-edit their own pending one.
 - **Quota frees on decision.** Approving or rejecting a suggestion releases the
   suggester's queue slot automatically.
+- **Only places you're at.** A suggestion must be within 2 km of where the
+  player is when they send it, so nobody names places they half remember from
+  elsewhere. The map's opening spot (20, 0 in the Sahara) is refused for
+  everyone: it is where a pin lands before the map has found you, and it put
+  places like "FUTMINNA" in the desert.
+- **Names other players can use.** Names that could be anywhere ("Main gate",
+  "School"), someone's home ("Home") or say nothing ("Zaaaa", "Self", plus
+  codes) are caught as they type, with a plain hint, and refused by the server
+  (`lib/landmarkNames.ts`).
+
+**Asking for a clearer name.** Some names can't be caught by rule, like a
+person's name. An admin flags the place in Admin > Places ("Ask the person who
+added it for a clearer name"). The player who added it then sees a quiet card at
+the foot of the map, at most every few days, never during a hunt or with another
+card up. It opens a step-by-step sheet: one place per step, a small map of the
+spot, nearby place names to tap, and Skip / Later / "It's not a real place" on
+every step. If the name they pick is a place already on the map right there,
+their copy is removed instead of making a duplicate. Saving rides the 30-day
+wallet session, so it's at most one wallet confirmation for all of them
+(`components/places/`, `POST /api/landmarks/[id]/fix`).
 
 ---
 

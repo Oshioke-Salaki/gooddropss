@@ -6,6 +6,7 @@ import { useLandmarks } from "@/hooks/useLandmarks";
 import { UserHandle } from "@/components/UserHandle";
 import { updateLandmark, deleteLandmark } from "@/lib/landmarkClient";
 import { landmarkMeta } from "@/lib/landmarks";
+import { nameProblemHint } from "@/lib/landmarkNames";
 import type { Landmark } from "@/types";
 import { AdminPage, Button, Card, CountBadge, EmptyState, Hint, RowsSkeleton, landmarkIcon, timeAgo } from "./ui";
 import { LandmarkEditSheet, landmarkErr } from "./LandmarkEditSheet";
@@ -83,6 +84,9 @@ export function SuggestionsBody() {
 
                 {l.note && (
                   <p className="text-sm/[140%] text-nav-muted bg-surface rounded-2xl px-4 py-3 mt-4">&ldquo;{l.note}&rdquo;</p>
+                )}
+                {nameProblemHint(l.name) && (
+                  <p className="text-sm/[140%] text-streak bg-streak-bg rounded-2xl px-4 py-3 mt-4">{nameProblemHint(l.name)}</p>
                 )}
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 text-sm/none text-nav-muted">

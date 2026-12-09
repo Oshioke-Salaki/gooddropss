@@ -5,9 +5,11 @@ import { isAdminAddress } from "@/lib/admins";
 import { isAdminAuthed } from "@/lib/adminAuth";
 import { isVerifiedHuman } from "@/lib/identityRoot";
 import {
-  cleanLandmarkName, isLandmarkCategory, landmarkCreateMessage,
-  LANDMARK_ID_RE, LANDMARK_NAME_MIN, LANDMARK_NAME_MAX, LANDMARK_NOTE_MAX,
+  cleanLandmarkName, isLandmarkCategory, isPlaceholderPoint, landmarkCreateMessage,
+  LANDMARK_ID_RE, LANDMARK_NAME_MIN, LANDMARK_NAME_MAX, LANDMARK_NOTE_MAX, SUGGEST_NEAR_M,
 } from "@/lib/landmarks";
+import { nameProblemHint } from "@/lib/landmarkNames";
+import { haversineDistance } from "@/lib/utils";
 import type { Landmark } from "@/types";
 
 export const runtime = "nodejs";
@@ -61,11 +63,13 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/landmarks — create/overwrite a landmark (admin wallet signature)
-// Body: { id, name, category, lat, lng, note?, signature, timestamp }
+// Body: { id, name, category, lat, lng, note?, signature, timestamp, from? }
+// `from` is where a suggesting player is right now; suggestions must be near it.
 export async function POST(req: NextRequest) {
   let body: {
     id?: string; name?: string; category?: string; lat?: number; lng?: number;
     note?: string; signature?: string; timestamp?: number;
+    from?: { lat?: number; lng?: number };
   };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "Invalid body" }, { status: 400 }); }
@@ -91,6 +95,8 @@ export async function POST(req: NextRequest) {
       Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
       (lat === 0 && lng === 0))
     return NextResponse.json({ error: "Invalid coordinates" }, { status: 400 });
+  if (isPlaceholderPoint(lat, lng))
+    return NextResponse.json({ error: "The map hadn't found the spot yet. Move the pin onto the place, then try again." }, { status: 400 });
 
   const note = typeof body.note === "string"
     ? cleanLandmarkName(body.note).slice(0, LANDMARK_NOTE_MAX)
@@ -135,6 +141,16 @@ export async function POST(req: NextRequest) {
         { error: "You have too many suggestions awaiting review. Please wait for some to be reviewed." },
         { status: 429 },
       );
+    // A suggestion is the place you're at: its name must help other players,
+    // and the pin must be near where you are now.
+    const problem = nameProblemHint(name);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    const from = body.from;
+    if (!from || typeof from.lat !== "number" || typeof from.lng !== "number" ||
+        !Number.isFinite(from.lat) || !Number.isFinite(from.lng) || isPlaceholderPoint(from.lat, from.lng))
+      return NextResponse.json({ error: "Turn on your location to suggest a place." }, { status: 400 });
+    if (haversineDistance(from.lat, from.lng, lat, lng) > SUGGEST_NEAR_M)
+      return NextResponse.json({ error: "You can only suggest places near where you are." }, { status: 400 });
     status = "pending";
   }
 

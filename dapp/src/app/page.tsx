@@ -25,6 +25,9 @@ import { ShopSheet } from "@/components/ShopSheet";
 import { useDropNotifications } from "@/hooks/useDropNotifications";
 import { useLiveDrops } from "@/hooks/useLiveDrops";
 import { useHiddenDrops } from "@/hooks/useHiddenDrops";
+import { usePlacesToFix } from "@/hooks/usePlacesToFix";
+import { FixPlacesCard } from "@/components/places/FixPlacesCard";
+import { FixPlacesSheet } from "@/components/places/FixPlacesSheet";
 import { parseDropHint } from "@/lib/utils";
 import type { Drop, LatLng, Spot, Landmark } from "@/types";
 import type { MapEventPin } from "@/components/MapView";
@@ -112,6 +115,10 @@ export default function HomePage() {
   const [placingLandmark, setPlacingLandmark] = useState(false);
   const [pickedCoord, setPickedCoord] = useState<{ lat: number; lng: number } | null>(null);
   const [managingLandmark, setManagingLandmark] = useState<Landmark | null>(null);
+  // Places this player added that were asked for a clearer name. The card waits
+  // for a quiet moment (nothing else open) and "Later" puts it off for days.
+  const placesFix = usePlacesToFix(address, landmarks);
+  const [fixing, setFixing] = useState<Landmark[] | null>(null);
   // Deep-link preview: /?focus=lat,lng centers the map on a place (from the admin
   // Places/Suggestions lists). Read once, then strip the param so a later manual
   // pan isn't yanked back on re-render.
@@ -231,6 +238,9 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drops, minuteTick]);
 
+  const fixCardUp = !welcomeUp && !placesFix.snoozed && placesFix.places.length > 0 && !fixing &&
+    !placingLandmark && !pickedCoord && !selectedDrop && !huntingDrop && !chestHunt && !showCreate && !showChain && !selectedSpot;
+
   return (
     <div className="relative w-screen h-screen overflow-hidden">
       <Nav />
@@ -308,8 +318,27 @@ export default function HomePage() {
         onVisibleChange={setWelcomeUp}
       />
 
-      {/* The welcome card takes this slot while it's up; the two never stack. */}
-      {!welcomeUp && <ColdStartCard
+      {/* Places to rename: same slot, only when the welcome card isn't up. */}
+      {fixCardUp && (
+        <FixPlacesCard
+          count={placesFix.places.length}
+          onOpen={() => setFixing(placesFix.places)}
+          onLater={placesFix.snooze}
+        />
+      )}
+      {fixing && address && (
+        <FixPlacesSheet
+          address={address}
+          places={fixing}
+          landmarks={landmarks}
+          onFixed={(id) => { placesFix.markDone(id); window.dispatchEvent(new CustomEvent("gd:landmarks-updated")); }}
+          onLater={() => { placesFix.snooze(); setFixing(null); }}
+          onFinished={(skippedAny) => { if (skippedAny) placesFix.snooze(); setFixing(null); }}
+        />
+      )}
+
+      {/* The welcome card takes this slot while it's up; the cards never stack. */}
+      {!welcomeUp && !fixCardUp && <ColdStartCard
         drops={drops}
         userLoc={userLoc}
         loading={loading}
@@ -381,6 +410,7 @@ export default function HomePage() {
           picked={pickedCoord}
           landmarks={landmarks}
           mode={landmarkMode}
+          userLoc={userLoc}
           onCancel={() => { setPlacingLandmark(false); setPickedCoord(null); }}
           onRepick={() => { setPickedCoord(null); setPlacingLandmark(true); }}
           onCreated={() => { setPickedCoord(null); setPlacingLandmark(false); refreshLandmarks(); }}

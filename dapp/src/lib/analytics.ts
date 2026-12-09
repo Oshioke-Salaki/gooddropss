@@ -46,6 +46,9 @@ type Events = {
   cashout_sent: { amountG: number };
   cashout_paid: { amountG: number };
   cashout_failed: { reason: string };
+  placesfix_shown: { count: number };
+  placesfix_opened: { count: number };
+  placesfix_done: { renamed: number; removed: number; skipped: number };
 };
 
 export type ClaimFailReason =

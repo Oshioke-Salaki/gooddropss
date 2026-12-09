@@ -34,6 +34,19 @@ export const LANDMARK_NAME_MAX = 48;
 export const LANDMARK_NOTE_MAX = 120;
 // Two landmarks closer than this with a similar name are almost certainly dupes.
 export const LANDMARK_DEDUPE_M = 120;
+// A player suggests the place they're at, not one they remember from elsewhere:
+// the pin must be within this distance of where they are when they send it.
+export const SUGGEST_NEAR_M = 2000;
+
+/**
+ * True for a point the map gives before it knows where you are: its opening
+ * centre (20, 0, in the Sahara) or the 0, 0 "no location" point. Saving one of
+ * these put places like "FUTMINNA" in the desert.
+ */
+export function isPlaceholderPoint(lat: number, lng: number): boolean {
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  return (near(lat, 20) && near(lng, 0)) || (near(lat, 0) && near(lng, 0));
+}
 
 // Drop control chars, collapse whitespace, cap length - so names stay clean.
 export function cleanLandmarkName(raw: string): string {

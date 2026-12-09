@@ -1,9 +1,10 @@
 "use client";
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useRef } from "react";
 import { X, Bell, MapPin, Check, Loader2, Navigation, Radar, CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useAccount } from "wagmi";
 import { useAuth } from "@/hooks/useAuth";
+import { useMapCardInset } from "@/hooks/useMapCardInset";
 import { haversineDistance, formatG$, gpsToDeg } from "@/lib/utils";
 import { pushNeedsHomeScreen, usePushSubscription } from "@/hooks/usePushSubscription";
 import { DROP_STATUS, type Drop, type LatLng } from "@/types";
@@ -66,30 +67,9 @@ export function ColdStartCard({ drops, userLoc, loading, onDrop, onShowNearest, 
     (activeDrops.length === 0 || (userLoc !== null && nearestM > NEAR_THRESHOLD_M));
   const visible = !dismissed && isUnseeded;
 
-  // Publish our height so the map's floating controls (zoom, locate, the Drop
-  // buttons) lift above the sheet instead of sitting on top of it. Measured
-  // rather than hardcoded because the copy — and therefore the height — changes
-  // between the "no drops at all" and "drops exist but far away" states.
-  //
-  // Only below lg: there the card spans the width and really does cover the
-  // controls. At lg and up it's a 440px panel in the middle with the controls
-  // clear on either side, so lifting them would just leave them floating.
+  // Lift the map's floating buttons (zoom, locate, Drop) above the card on phones.
   const cardRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const root = document.documentElement;
-    const clear = () => root.style.setProperty("--gd-cold-inset", "0px");
-    const el = cardRef.current;
-    if (!visible || !el) { clear(); return clear; }
-
-    const wide = window.matchMedia("(min-width: 1024px)");
-    const publish = () =>
-      root.style.setProperty("--gd-cold-inset", wide.matches ? "0px" : `${el.offsetHeight + 12}px`);
-    publish();
-    const ro = new ResizeObserver(publish);
-    ro.observe(el);
-    wide.addEventListener("change", publish);
-    return () => { ro.disconnect(); wide.removeEventListener("change", publish); clear(); };
-  }, [visible]);
+  useMapCardInset(cardRef, visible);
 
   if (!visible) return null;
 

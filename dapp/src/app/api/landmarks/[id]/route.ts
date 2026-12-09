@@ -6,6 +6,7 @@ import {
   cleanLandmarkName, isLandmarkCategory, landmarkActionMessage,
   LANDMARK_ID_RE, LANDMARK_NAME_MIN, LANDMARK_NAME_MAX, LANDMARK_NOTE_MAX,
 } from "@/lib/landmarks";
+import { isRenameReason } from "@/lib/landmarkNames";
 import type { Landmark } from "@/types";
 
 export const runtime = "nodejs";
@@ -46,10 +47,15 @@ async function requireAdmin(
   return null;
 }
 
-// PATCH /api/landmarks/[id] — edit name/category/note/status (admin)
+// PATCH /api/landmarks/[id] — edit name/category/note/status (admin).
+// `renameAsk`: a reason asks the person who added it for a better name; null
+// withdraws the ask. Renaming it yourself also withdraws it.
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  let body: { name?: string; category?: string; note?: string; status?: string; signature?: string; timestamp?: number };
+  let body: {
+    name?: string; category?: string; note?: string; status?: string;
+    renameAsk?: string | null; signature?: string; timestamp?: number;
+  };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "Invalid body" }, { status: 400 }); }
 
@@ -69,6 +75,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       const name = cleanLandmarkName(body.name);
       if (name.length < LANDMARK_NAME_MIN || name.length > LANDMARK_NAME_MAX)
         return NextResponse.json({ error: `Name must be ${LANDMARK_NAME_MIN}–${LANDMARK_NAME_MAX} characters` }, { status: 400 });
+      if (name !== existing.name) delete next.renameAsk;
       next.name = name;
     }
     if (body.category !== undefined) {
@@ -84,6 +91,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       if (body.status !== "active" && body.status !== "hidden")
         return NextResponse.json({ error: "Invalid status" }, { status: 400 });
       next.status = body.status;
+    }
+    if (body.renameAsk !== undefined) {
+      if (body.renameAsk === null) delete next.renameAsk;
+      else if (isRenameReason(body.renameAsk)) next.renameAsk = { reason: body.renameAsk, at: Math.floor(Date.now() / 1000) };
+      else return NextResponse.json({ error: "Invalid rename reason" }, { status: 400 });
     }
     next.updatedAt = Math.floor(Date.now() / 1000);
 

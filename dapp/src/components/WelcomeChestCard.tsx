@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Gift, Loader2, Navigation, ShieldCheck, X } from "lucide-react";
 import { useAccount } from "wagmi";
 import { useAuth } from "@/hooks/useAuth";
+import { useMapCardInset } from "@/hooks/useMapCardInset";
 import { haversineDistance } from "@/lib/utils";
 import { spotLabel, type WelcomeView } from "@/lib/welcome";
 import type { LatLng } from "@/types";
@@ -57,21 +58,9 @@ export function WelcomeChestCard({ view, userLoc, hiding, error, onHide, onHunt,
 
   useEffect(() => { onVisibleChange?.(shown); }, [shown, onVisibleChange]);
 
-  // Lift the map's floating buttons above the card on phones (same as the cold-start card).
+  // Lift the map's floating buttons above the card on phones.
   const cardRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const root = document.documentElement;
-    const clear = () => root.style.setProperty("--gd-cold-inset", "0px");
-    const el = cardRef.current;
-    if (!shown || !el) return;
-    const wide = window.matchMedia("(min-width: 1024px)");
-    const publish = () => root.style.setProperty("--gd-cold-inset", wide.matches ? "0px" : `${el.offsetHeight + 12}px`);
-    publish();
-    const ro = new ResizeObserver(publish);
-    ro.observe(el);
-    wide.addEventListener("change", publish);
-    return () => { ro.disconnect(); wide.removeEventListener("change", publish); clear(); };
-  }, [shown]);
+  useMapCardInset(cardRef, shown);
 
   if (!shown) return null;
 

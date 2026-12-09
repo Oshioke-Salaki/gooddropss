@@ -99,7 +99,13 @@ export interface Landmark {
   // hidden  = admin took it off the map without deleting
   status:    "active" | "hidden" | "pending";
   note?:     string;
+  /** Set when the name doesn't help other players find the spot. The person who
+   *  added it is asked, gently, for a better name; cleared once they fix it. */
+  renameAsk?: { reason: LandmarkRenameReason; at: number };
 }
+
+/** Why a place's name needs another look. */
+export type LandmarkRenameReason = "person" | "home" | "vague" | "unclear";
 
 export interface SpotPayment {
   payer:  string;

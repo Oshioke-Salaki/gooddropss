@@ -8,8 +8,10 @@ import {
 } from "lucide-react";
 import {
   LANDMARK_CATEGORIES, LANDMARK_NAME_MIN, LANDMARK_NAME_MAX, LANDMARK_NOTE_MAX,
-  LANDMARK_DEDUPE_M, cleanLandmarkName,
+  LANDMARK_DEDUPE_M, SUGGEST_NEAR_M, cleanLandmarkName, isPlaceholderPoint,
 } from "@/lib/landmarks";
+import { nameProblemHint } from "@/lib/landmarkNames";
+import { shortDistance } from "@/lib/placeFix";
 import { createLandmark } from "@/lib/landmarkClient";
 import { haversineDistance } from "@/lib/utils";
 import { Sheet } from "@/components/ui/Sheet";
@@ -78,12 +80,13 @@ interface Props {
   picked: { lat: number; lng: number } | null; // a point was tapped
   landmarks: Landmark[];                  // for the nearby-duplicate hint
   mode?: "admin" | "suggest";             // admin adds live; suggest → review queue
+  userLoc?: { lat: number; lng: number } | null; // a suggestion must be near this
   onCancel: () => void;                   // exit placing / discard the pick
   onRepick: () => void;                   // go back to tapping the map
   onCreated: () => void;                  // saved — refresh + close
 }
 
-export function LandmarkCreator({ placing, picked, landmarks, mode = "admin", onCancel, onRepick, onCreated }: Props) {
+export function LandmarkCreator({ placing, picked, landmarks, mode = "admin", userLoc = null, onCancel, onRepick, onCreated }: Props) {
   const isSuggest = mode === "suggest";
   const { signMessageAsync } = useSignMessage();
   const [name, setName]         = useState("");
@@ -109,6 +112,18 @@ export function LandmarkCreator({ placing, picked, landmarks, mode = "admin", on
   const cleanName = cleanLandmarkName(name);
   const nameOk = cleanName.length >= LANDMARK_NAME_MIN && cleanName.length <= LANDMARK_NAME_MAX;
 
+  // Where the pin is wrong before the name even matters: the map's opening spot
+  // (it hadn't found you yet), or, for a suggestion, far from where you are.
+  const spotProblem = useMemo(() => {
+    if (!picked) return "";
+    if (isPlaceholderPoint(picked.lat, picked.lng)) return "The map hadn't found the spot yet. Tap “change” above and move the pin onto the place.";
+    if (!isSuggest) return "";
+    if (!userLoc) return "Turn on your location to suggest a place. You can suggest places near where you are.";
+    const d = haversineDistance(userLoc.lat, userLoc.lng, picked.lat, picked.lng);
+    return d > SUGGEST_NEAR_M ? `That's ${shortDistance(d)} from you. You can suggest places near where you are.` : "";
+  }, [picked, isSuggest, userLoc]);
+  const nameProblem = isSuggest && nameOk ? nameProblemHint(cleanName) : "";
+
   const nearbyDupe = useMemo(() => {
     if (!picked) return null;
     return landmarks.find(
@@ -118,13 +133,16 @@ export function LandmarkCreator({ placing, picked, landmarks, mode = "admin", on
   }, [picked, landmarks]);
 
   async function save() {
-    if (!picked || !nameOk || saving) return;
+    if (!picked || !nameOk || spotProblem || nameProblem || saving) return;
     setSaving(true);
     setError("");
     try {
       await createLandmark(
         (message) => signMessageAsync({ message }),
-        { name: cleanName, category, lat: picked.lat, lng: picked.lng, note: note.trim() || undefined },
+        {
+          name: cleanName, category, lat: picked.lat, lng: picked.lng, note: note.trim() || undefined,
+          ...(isSuggest && userLoc ? { from: { lat: userLoc.lat, lng: userLoc.lng } } : {}),
+        },
       );
       setDone(true);
       window.dispatchEvent(new CustomEvent("gd:landmarks-updated"));
@@ -140,6 +158,10 @@ export function LandmarkCreator({ placing, picked, landmarks, mode = "admin", on
 
   const hint = error
     ? { text: error, tone: "bad" as const }
+    : spotProblem
+      ? { text: spotProblem, tone: "bad" as const }
+    : nameProblem
+      ? { text: nameProblem, tone: "warn" as const }
     : nearbyDupe
       ? { text: `“${nearbyDupe.name}” is already tagged right here — sure this is different?`, tone: "warn" as const }
       : null;
@@ -213,7 +235,7 @@ export function LandmarkCreator({ placing, picked, landmarks, mode = "admin", on
                 <input
                   value={name}
                   onChange={(e) => { setName(e.target.value); setError(""); }}
-                  placeholder="e.g. Colab Campus"
+                  placeholder={isSuggest ? "A name people nearby know" : "e.g. Colab Campus"}
                   maxLength={LANDMARK_NAME_MAX + 8}
                   ref={nameRef}
                   disabled={saving}
@@ -250,7 +272,7 @@ export function LandmarkCreator({ placing, picked, landmarks, mode = "admin", on
 
               <button
                 type="submit"
-                disabled={!nameOk || saving}
+                disabled={!nameOk || !!spotProblem || !!nameProblem || saving}
                 className="mt-3 w-full h-12 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2
                   cursor-pointer motion-safe:transition-colors hover:bg-brand/90
                   disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]"
@@ -261,7 +283,7 @@ export function LandmarkCreator({ placing, picked, landmarks, mode = "admin", on
               </button>
               <p className="mt-4 text-xs/[140%] text-nav-muted text-center">
                 {isSuggest
-                  ? "You'll confirm it's you in your wallet. It's free. An admin reviews it before it appears."
+                  ? "Suggest places near where you are. You'll confirm it's you in your wallet; it's free. An admin reviews it before it appears."
                   : "You'll confirm it's you in your wallet. It's free."}
               </p>
             </form>
