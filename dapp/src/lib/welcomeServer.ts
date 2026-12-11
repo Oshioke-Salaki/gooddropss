@@ -22,12 +22,11 @@ import { normalizePk } from "@/lib/pk";
 import { G_TOKEN_ADDRESS, GOOD_DROPS_ADDRESS, GOOD_DROPS_ABI } from "@/lib/contracts";
 import { isVerifiedHuman, resolveIdentityRootStrict } from "@/lib/identityRoot";
 import { getBoardSnapshot, type BoardSnapshot } from "@/lib/boardSnapshot";
-import { memo } from "@/lib/serverCache";
 import { REWARD_WALLET } from "@/lib/refPayout";
-import { buildWelcomeHint, parseDropHint } from "@/lib/utils";
+import { buildWelcomeHint } from "@/lib/utils";
 import {
-  welcomeConfig, decideWelcome, pickSpot, pickTier, nearBox, watDay, SPOT_MAX_M,
-  type WelcomeConfig, type WelcomeRecord, type WelcomeDropRecord, type WelcomeView, type SpotCandidate,
+  welcomeConfig, decideWelcome, pickTier, watDay,
+  type WelcomeConfig, type WelcomeRecord, type WelcomeDropRecord, type WelcomeView,
 } from "@/lib/welcome";
 
 const WEI = 10n ** 18n;
@@ -67,38 +66,6 @@ function activeSet(snap: BoardSnapshot): Set<string> {
 async function isActive(wallet: string, root: string): Promise<boolean> {
   const set = activeSet(await getBoardSnapshot());
   return set.has(wallet) || set.has(root);
-}
-
-interface LandmarkLite { lat: number; lng: number; name?: string; status?: string }
-
-/** Approved landmarks, cached: they change a few times a week. */
-function activeLandmarks(redis: Redis): Promise<LandmarkLite[]> {
-  return memo("wc:landmarks", 10 * 60_000, async () => {
-    const ids = ((await redis.smembers(keys.landmarksIndex())) ?? []).map(String);
-    if (!ids.length) return [];
-    const out: LandmarkLite[] = [];
-    for (let i = 0; i < ids.length; i += 200) {
-      const rows = await redis.mget<(LandmarkLite | null)[]>(...ids.slice(i, i + 200).map((id) => keys.landmark(id)));
-      for (const r of rows) if (r && r.status === "active" && Number.isFinite(r.lat) && Number.isFinite(r.lng)) out.push(r);
-    }
-    return out;
-  });
-}
-
-/** Known public places near the player: landmarks, then spots where a public drop was really claimed. */
-async function spotCandidates(redis: Redis, lat: number, lng: number): Promise<SpotCandidate[]> {
-  const box = nearBox(lat, lng, SPOT_MAX_M + 50);
-  const inBox = (a: number, b: number) => a >= box.minLat && a <= box.maxLat && b >= box.minLng && b <= box.maxLng;
-  const [lms, snap] = await Promise.all([activeLandmarks(redis).catch(() => []), getBoardSnapshot()]);
-  const out: SpotCandidate[] = [];
-  for (const l of lms) if (inBox(l.lat, l.lng)) out.push({ lat: l.lat, lng: l.lng, kind: "landmark", name: l.name });
-  for (const d of snap.drops) {
-    if (d.status !== 1) continue;
-    const la = d.lat / 1e6, ln = d.lng / 1e6;
-    if (!inBox(la, ln) || parseDropHint(d.hint).isPrivate) continue;
-    out.push({ lat: la, lng: ln, kind: "claim" });
-  }
-  return out;
 }
 
 async function counts(redis: Redis, now: number): Promise<{ today: number; issuedG: number }> {
@@ -206,7 +173,8 @@ export async function hideChest(redis: Redis, wallet: string, lat: number, lng: 
 
     const attempt = view.attempt;
     const amountG = pickTier(cfg, root, attempt);
-    const spot = pickSpot({ lat, lng }, await spotCandidates(redis, lat, lng), `${root}:${attempt}`);
+    // Hidden right where the player stands, so they can open it straight away.
+    const spot = { lat, lng, kind: "here" as const, name: undefined as string | undefined };
     const expiry = now + cfg.expiryHours * 3600;
 
     const creating: WelcomeRecord = {

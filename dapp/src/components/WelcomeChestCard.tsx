@@ -38,8 +38,8 @@ function timeLeft(expiry: number, now: number): string {
 
 /**
  * The new player's first win. Signed-out visitors see it as a reason to sign up,
- * unverified players as a reason to verify, and verified ones get it hidden a
- * short walk away and hunt it with the radar.
+ * unverified players as a reason to verify, and verified ones get it hidden
+ * right where they stand, to open straight away.
  */
 export function WelcomeChestCard({ view, userLoc, hiding, error, onHide, onHunt, onVisibleChange }: Props) {
   const { address } = useAccount();
@@ -76,18 +76,18 @@ export function WelcomeChestCard({ view, userLoc, hiding, error, onHide, onHunt,
   switch (state) {
     case "signed-out":
       title = "Your welcome chest is waiting";
-      body = "Sign in and we'll hide real G$ a short walk from you. Find it and it's yours.";
+      body = "Sign in and we'll hide real G$ right where you are. Open it and it's yours.";
       action = <button type="button" className={primary} onClick={() => { track("welcome_tapped", { action: "signup" }); login(); }}>Sign in to get it</button>;
       break;
     case "verify":
       Icon = ShieldCheck;
       title = "Unlock your welcome chest";
-      body = "Do the quick face check with GoodDollar to prove you're a real person. Then we'll hide G$ near you to find.";
+      body = "Do the quick face check with GoodDollar to prove you're a real person. Then we'll hide G$ right where you are.";
       action = <button type="button" className={primary} onClick={() => { track("welcome_tapped", { action: "verify" }); window.dispatchEvent(new CustomEvent("gd:openVerify")); }}>Get verified</button>;
       break;
     case "ready":
       title = "Your welcome chest is ready";
-      body = "We'll hide some G$ a short walk from you. Find it and it's yours. Some chests hold a lot more than others.";
+      body = "We'll hide some G$ right where you are. Open it and it's yours. Some chests hold a lot more than others.";
       action = (
         <button type="button" className={primary} disabled={hiding} onClick={() => { track("welcome_tapped", { action: "hide" }); onHide(); }}>
           {hiding ? <><Loader2 className="w-4 h-4 animate-spin" /> Hiding your chest…</> : <><Gift className="w-4 h-4" strokeWidth={2} /> Hide my chest</>}
@@ -104,7 +104,9 @@ export function WelcomeChestCard({ view, userLoc, hiding, error, onHide, onHunt,
       body = <>It&apos;s {spotLabel(live!.kind, live!.name)}. {timeLeft(live!.expiry, now)}.</>;
       action = (
         <button type="button" className={primary} onClick={() => { track("welcome_tapped", { action: "hunt" }); onHunt(live!); }}>
-          <Navigation className="w-4 h-4" strokeWidth={2} /> Start hunting
+          {live!.kind === "here"
+            ? <><Gift className="w-4 h-4" strokeWidth={2} /> Open it</>
+            : <><Navigation className="w-4 h-4" strokeWidth={2} /> Start hunting</>}
         </button>
       );
       break;

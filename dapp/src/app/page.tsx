@@ -95,7 +95,7 @@ export default function HomePage() {
   const { address } = useAccount();
   const isAdmin = isAdminAddress(address);
   const { isVerified } = useIdentityStatus();
-  // Welcome chest: a new player's first win, hidden a short walk away.
+  // Welcome chest: a new player's first win, hidden right where they stand.
   const welcome = useWelcomeChest(address);
   const [welcomeUp, setWelcomeUp] = useState(false);
   const [chestHunt, setChestHunt] = useState<Extract<WelcomeView, { state: "live" }> | null>(null);
