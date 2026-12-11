@@ -16,10 +16,11 @@ import { getRedis, keys } from "@/lib/redis";
 // 3,700,000 to 27 Oct 2026 (includes the September referral competition)
 // + 85,000 (late September prize, paid 20 Nov)
 // + 650,000 (November points competition, top 10, paid 29 Nov)
-// + 100,000 (referral season 5 podium, top 3, paid 4 Dec).
+// + 100,000 (referral season 5 podium, top 3, paid 4 Dec)
+// + 650,000 (December points competition, top 10, paid 12 Dec).
 // Referral competitions' per-referral payouts from November on are counted
 // live, not here; their podiums are paid by hand and belong here.
-export const REWARDS_BASE_G = 4_535_000;
+export const REWARDS_BASE_G = 5_185_000;
 export const REWARDS_BASE_WEI = BigInt(REWARDS_BASE_G) * 10n ** 18n;
 
 /** Referral competitions already inside REWARDS_BASE_G: never count them twice. */
