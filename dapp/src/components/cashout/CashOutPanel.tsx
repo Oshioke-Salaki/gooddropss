@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import {
-  X, Loader2, Check, Plus, Globe, Send, ChevronLeft, ChevronDown, ChevronRight, Search, Landmark, AlertCircle, Clock, ShieldCheck,
+  X, Loader2, Check, Plus, Globe, Send, ChevronLeft, ChevronDown, ChevronRight, Search, Landmark, AlertCircle, Clock, ShieldCheck, ArrowDownUp,
 } from "lucide-react";
 import { useSheetDrag } from "@/hooks/useSheetDrag";
 import { BigAmountInput } from "@/components/ui/BigAmountInput";
@@ -10,6 +10,7 @@ import { useEscapeLayer, useFocusReturn } from "@/components/ui/layers";
 import { formatG$ } from "@/lib/utils";
 import { track } from "@/lib/analytics";
 import { formatNaira, splitAmount, GOODDROPS_FEE_PERCENT, withdrawCapG, type Bank, type CashOutView, type Quote } from "@/lib/goodcash";
+import { dollarsFromG, formatDollars, gFromDollars, gPriceLine, rateFromQuote, type CashOutRate } from "@/lib/cashoutRate";
 import { forgetAccount, loadSavedAccounts, rememberAccount, useCashOut, type SavedAccount, type Setup } from "@/hooks/useCashOut";
 
 interface Props {
@@ -36,6 +37,13 @@ const fmtG = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2
 const groupDigits = (v: string) => { const [w, f] = v.split("."); return (w ?? "").replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (f !== undefined ? `.${f}` : ""); };
 const cleanAmount = (v: string) => v.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1").replace(/^(\d*\.\d{0,2}).*$/, "$1");
 
+/** What the amount is typed in. Remembered on this device. */
+type Unit = "g" | "usd";
+const UNIT_KEY = "gd:cashout:unit";
+const loadUnit = (): Unit => { try { return localStorage.getItem(UNIT_KEY) === "usd" ? "usd" : "g"; } catch { return "g"; } };
+/** G$ priced for the rate shown before anything is typed. Big enough to sit above GoodCash's minimum. */
+const RATE_PROBE_G = 10_000;
+
 /**
  * Cash out: G$ from the wallet to the person's own Nigerian bank account.
  * Amount → bank → review → live progress. Every fee is shown before they
@@ -55,7 +63,26 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
 
   const [setup, setSetup] = useState<Setup | null>(null);
   const [step, setStep] = useState<Step>("amount");
-  const [amount, setAmount] = useState("");
+  // What they typed, in `unit`. `pinnedG` holds an exact G$ amount set by 25%,
+  // 50% or Max, so a dollar view of it never rounds away a few G$.
+  const [unit, setUnitState] = useState<Unit>("g");
+  const [input, setInput] = useState("");
+  const [pinnedG, setPinnedG] = useState<string | null>(null);
+  const [rate, setRate] = useState<CashOutRate | null>(null);
+  useEffect(() => { setUnitState(loadUnit()); }, []);
+  // The total G$ leaving their wallet, whichever way they typed it.
+  const amount = pinnedG ?? (unit === "g" ? input : gFromDollars(input, rate));
+  const pickAmount = (g: string) => { setPinnedG(g); setInput(unit === "g" ? g : dollarsFromG(g, rate)); };
+  const switchUnit = () => {
+    const next: Unit = unit === "g" ? "usd" : "g";
+    if (next === "usd" && !rate) return;
+    setUnitState(next);
+    try { localStorage.setItem(UNIT_KEY, next); } catch { /* private mode */ }
+    // Same money, shown the other way. An exact amount stays exact.
+    setPinnedG(amount || null);
+    setInput(amount ? (next === "g" ? amount : dollarsFromG(amount, rate)) : "");
+    track("cashout_unit", { unit: next });
+  };
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteErr, setQuoteErr] = useState("");
   const [quoting, setQuoting] = useState(false);
@@ -94,6 +121,19 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
     return () => { cancelled = true; clearTimeout(t); };
   }, [amount, amountNum, cashG, setup?.enabled, quoteTick]);
 
+  // Today's rate, shown before anything is typed and used to turn dollars into
+  // G$. Refreshed with the quote; a typed dollar amount follows it.
+  const rateProbeG = Math.max(RATE_PROBE_G, Math.ceil((setup?.minimumG ?? 0) * 1.2));
+  useEffect(() => {
+    if (!setup?.enabled || setup.paused || setup.error || step !== "amount") return;
+    let cancelled = false;
+    fetch(`/api/cashout/quote?amountG=${rateProbeG}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: Quote | null) => { if (!cancelled && d) { const r = rateFromQuote(d); if (r) setRate(r); } })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [setup?.enabled, setup?.paused, setup?.error, step, rateProbeG, quoteTick]);
+
   // ── Bank account ────────────────────────────────────────────────────────────
   // Saved accounts (on this device). `picked` is the saved one in use; null
   // while they add a new account.
@@ -130,10 +170,10 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
   const maxG = setup?.maximumG ?? withdrawCapG(address);
   const amountProblem = (() => {
     if (!amount || !(amountNum > 0)) return "";
-    if (amountNum > balanceG) return "That's more G$ than you have.";
-    if (setup?.maximumG && amountNum > setup.maximumG) return `The most you can withdraw at once is ${fmtG(setup.maximumG)} G$.`;
+    if (amountNum > balanceG) return unit === "usd" && rate ? `That's more than you have. Your balance is about ${formatDollars(balanceG * rate.dollarsPerG)}.` : "That's more G$ than you have.";
+    if (setup?.maximumG && amountNum > setup.maximumG) return `The most you can withdraw at once is ${fmtG(setup.maximumG)} G$${aboutDollars(setup.maximumG, rate, " ")}.`;
     const min = quote?.minimumG ?? setup?.minimumG;
-    if (min && Number(cashG) < min) return `The smallest withdrawal is ${fmtG(Math.ceil(min))} G$.`;
+    if (min && Number(cashG) < min) return `The smallest withdrawal is ${fmtG(Math.ceil(min))} G$${aboutDollars(Math.ceil(min), rate, " ")}.`;
     return "";
   })();
   const amountReady = !!quote && !quoting && !amountProblem && !quoteErr && quote.enough !== false && quote.amountG === cashG;
@@ -198,7 +238,7 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
           accountName={phase.kind === "tracking" ? (phase.cashOut.accountName ?? account?.accountName) : account?.accountName}
           bankLine={phase.kind === "tracking" && phase.cashOut.bankName ? `${phase.cashOut.bankName} ••${phase.cashOut.accountLast4}` : account ? `${account.bankName} ••${account.accountNumber.slice(-4)}` : ""}
           onDone={onClose}
-          onAgain={() => { flow.reset(); setAmount(""); setQuote(null); setStep("amount"); }}
+          onAgain={() => { flow.reset(); setPinnedG(null); setInput(""); setQuote(null); setStep("amount"); }}
         />
       ) : !available ? (
         <div className="flex flex-col items-center text-center gap-3 pt-2">
@@ -231,19 +271,23 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
         <>
           <div className="flex flex-col items-center gap-3 pt-2">
             <label htmlFor="cashout-amount" className="text-sm/none text-nav-muted">You withdraw</label>
-            <BigAmountInput id="cashout-amount" value={amount} display={groupDigits(amount)}
-              onChange={(v) => setAmount(cleanAmount(v.replace(/,/g, "")))} />
-            <div className="flex flex-col items-center gap-2.5">
-              <span className="text-[13px]/none text-nav-muted">Balance {formatG$(balance)} G$</span>
+            <BigAmountInput id="cashout-amount" value={input} display={groupDigits(input)}
+              {...(unit === "usd" ? { prefix: "$", unit: "", label: "You withdraw, in dollars" } : {})}
+              onChange={(v) => { const raw = cleanAmount(v.replace(/,/g, "")); setPinnedG(null); setInput(raw); }} />
+            <ConvertedLine unit={unit} amountG={amount} rate={rate} onSwitch={switchUnit} />
+            <div className="flex flex-col items-center gap-2.5 mt-1">
+              <span className="text-[13px]/none text-nav-muted">
+                Balance {formatG$(balance)} G${rate && balanceG > 0 ? ` · about ${formatDollars(balanceG * rate.dollarsPerG)}` : ""}
+              </span>
               <div className="flex items-center gap-2">
-                <button type="button" className={CHIP} onClick={() => setAmount(String(Math.floor(Math.min(balanceG * 0.25, maxG))))}>25%</button>
-                <button type="button" className={CHIP} onClick={() => setAmount(String(Math.floor(Math.min(balanceG * 0.5, maxG))))}>50%</button>
-                <button type="button" className={`${CHIP} !bg-brand-soft !text-brand`} onClick={() => setAmount(balanceG > maxG ? String(maxG) : wholeG(balance))}>Max</button>
+                <button type="button" className={CHIP} onClick={() => pickAmount(String(Math.floor(Math.min(balanceG * 0.25, maxG))))}>25%</button>
+                <button type="button" className={CHIP} onClick={() => pickAmount(String(Math.floor(Math.min(balanceG * 0.5, maxG))))}>50%</button>
+                <button type="button" className={`${CHIP} !bg-brand-soft !text-brand`} onClick={() => pickAmount(balanceG > maxG ? String(maxG) : wholeG(balance))}>Max</button>
               </div>
             </div>
           </div>
 
-          <QuoteCard quote={shown} loading={quoting && !!amount} error={amountProblem || quoteErr} empty={!amount} />
+          <QuoteCard quote={shown} loading={quoting && !!amount} error={amountProblem || quoteErr} empty={!amount} rate={rate} />
 
           <button className={BTN} disabled={!amountReady} onClick={() => setStep("bank")}>Continue</button>
           <p className="text-center text-xs/[145%] text-nav-muted -mt-2">
@@ -322,6 +366,7 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
       ) : (
         <Review
           amount={amount}
+          rate={rate}
           quote={shown}
           quoting={quoting}
           account={account}
@@ -344,12 +389,8 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
  * the quote's own G$ rate) as the first fee line, then GoodCash's lines.
  */
 function withOurFee(q: Quote, feeG: string): Quote {
-  // The quote's G$ → naira rate before fees: what the bank gets plus the naira
-  // fees, over the G$ left once the G$-priced lines come off.
-  const nairaFees = q.fees.reduce((t, f) => t + (typeof f.naira === "number" ? f.naira : 0), 0);
-  const gOff = q.fees.reduce((t, f) => t + (typeof f.naira !== "number" && f.amountG ? Number(f.amountG) : 0), 0);
-  const base = Number(q.amountG) - gOff;
-  const nairaPerG = base > 0 ? (q.receive.naira + nairaFees) / base : 0;
+  // The quote's G$ → naira rate before fees, so G$-priced lines show in naira too.
+  const nairaPerG = rateFromQuote(q)?.nairaPerG ?? 0;
   const priced = q.fees.map((f) => (typeof f.naira === "number" || !f.amountG || !nairaPerG ? f : { ...f, naira: Number(f.amountG) * nairaPerG }));
   const fee = Number(feeG);
   return {
@@ -358,6 +399,33 @@ function withOurFee(q: Quote, feeG: string): Quote {
       ? [{ type: "gooddrops_fee", label: `GoodDrops fee (${GOODDROPS_FEE_PERCENT}%)`, amountG: feeG, ...(nairaPerG ? { naira: fee * nairaPerG } : {}) }, ...priced]
       : priced,
   };
+}
+
+/** " (about $20)" after a G$ figure, or "" when there's no rate yet. */
+function aboutDollars(g: number, rate: CashOutRate | null, lead = ""): string {
+  return rate && g > 0 ? `${lead}(about ${formatDollars(g * rate.dollarsPerG)})` : "";
+}
+
+/**
+ * The line under the big amount: the same money in the other unit, and the
+ * switch between typing G$ and typing dollars.
+ */
+function ConvertedLine({ unit, amountG, rate, onSwitch }: { unit: Unit; amountG: string; rate: CashOutRate | null; onSwitch: () => void }) {
+  const g = Number(amountG);
+  const text = unit === "usd"
+    ? (g > 0 ? `${fmtG(g)} G$` : "0 G$")
+    : !rate ? "" : g > 0 ? `about ${formatDollars(g * rate.dollarsPerG)}` : "$0";
+  if (!rate && unit === "g") return <span className="h-8" aria-hidden />;
+  return (
+    <button type="button" onClick={onSwitch}
+      aria-label={unit === "g" ? "Type the amount in dollars instead" : "Type the amount in G$ instead"}
+      className="h-8 pl-2.5 pr-3.5 rounded-full flex items-center gap-2 text-sm/none text-heading cursor-pointer hover:bg-surface transition-[transform,background-color] duration-150 active:scale-[0.96]">
+      <span className="w-5 h-5 rounded-full bg-brand-soft text-brand flex items-center justify-center shrink-0">
+        <ArrowDownUp className="w-3 h-3" strokeWidth={2.25} />
+      </span>
+      <span className="tabular-nums">{text}</span>
+    </button>
+  );
 }
 
 /** Bumps every 25 s while `on`, so a quote never goes stale on screen. */
@@ -381,7 +449,7 @@ export function Notice({ title, body }: { title: string; body: string }) {
   );
 }
 
-export function QuoteCard({ quote, loading, error, empty }: { quote: Quote | null; loading: boolean; error: string; empty: boolean }) {
+export function QuoteCard({ quote, loading, error, empty, rate }: { quote: Quote | null; loading: boolean; error: string; empty: boolean; rate?: CashOutRate | null }) {
   const [open, setOpen] = useState(false);
   if (error) {
     return (
@@ -401,6 +469,7 @@ export function QuoteCard({ quote, loading, error, empty }: { quote: Quote | nul
           <span className="text-xl/none text-heading">{quote ? formatNaira(quote.receive.naira) : "₦0"}</span>
         )}
       </div>
+      {rate && <RateRow rate={rate} />}
       {quote && !loading && (
         <>
           <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
@@ -411,6 +480,16 @@ export function QuoteCard({ quote, loading, error, empty }: { quote: Quote | nul
           {open && <FeeLines quote={quote} />}
         </>
       )}
+    </div>
+  );
+}
+
+/** Today's rates, always in view: dollar to naira, and what G$ is worth. */
+function RateRow({ rate }: { rate: CashOutRate }) {
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm/none">
+      <span className="text-nav-muted">Today&apos;s rate</span>
+      <span className="text-heading text-right tabular-nums">$1 = {formatNaira(rate.nairaPerDollar)}<span className="text-nav-muted"> · {gPriceLine(rate)}</span></span>
     </div>
   );
 }
@@ -495,8 +574,8 @@ export function BankList({ banks, onPick }: { banks: Bank[]; onPick: (b: Bank) =
   );
 }
 
-export function Review({ amount, quote, quoting, account, phase, onConfirm, onChangeAccount, onEditAmount }: {
-  amount: string; quote: Quote | null; quoting: boolean; account: SavedAccount | null;
+export function Review({ amount, rate, quote, quoting, account, phase, onConfirm, onChangeAccount, onEditAmount }: {
+  amount: string; rate?: CashOutRate | null; quote: Quote | null; quoting: boolean; account: SavedAccount | null;
   phase: ReturnType<typeof useCashOut>["phase"];
   onConfirm: () => void; onChangeAccount: () => void; onEditAmount: () => void;
 }) {
@@ -519,7 +598,9 @@ export function Review({ amount, quote, quoting, account, phase, onConfirm, onCh
           <p className="text-[15px]/[130%] text-heading break-words">{account.accountName}</p>
           <p className="text-sm/[130%] text-nav-muted">{account.bankName} ••{account.accountNumber.slice(-4)}</p>
         </div>
-        <Row label="You send" value={`${fmtG(Number(amount))} G$`} action={!working ? { label: "Edit", onClick: onEditAmount } : undefined} />
+        <Row label="You send"
+          value={<span className="flex flex-col items-end gap-1"><span>{fmtG(Number(amount))} G$</span>{rate && <span className="text-xs/none text-nav-muted">about {formatDollars(Number(amount) * rate.dollarsPerG)}</span>}</span>}
+          action={!working ? { label: "Edit", onClick: onEditAmount } : undefined} />
         <div className="px-4 py-3.5"><FeeLines quote={quote} bare /></div>
       </div>
 

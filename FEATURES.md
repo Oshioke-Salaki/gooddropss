@@ -690,6 +690,13 @@ account is shown before anything is signed, and accounts can be saved for next
 time), review, and sign **one** transaction. Progress is shown in plain steps
 until the money lands; recent withdrawals are listed in a collapsible section.
 
+- **Dollars and today's rate.** The amount can be typed in G$ or in dollars (the
+  switch under the amount; the choice is remembered on the device). The other
+  unit is shown live underneath, the balance shows its dollar value, and the
+  quote card always shows today's rate ($1 in naira, and what G$ is worth). The
+  rate comes from a GoodCash quote, so it's the price the withdrawal gets; a
+  dollar amount is turned into whole G$, rounded down (`lib/cashoutRate.ts`).
+  The review step shows the G$ sent with its dollar value.
 - **One signature, fee included.** GoodDrops' 1% is taken in G$ in the same
   transaction (a batched call), straight to the GoodDrops wallet; GoodCash's
   partner fee is 0%. Email and Google players pay no gas (sponsored).
