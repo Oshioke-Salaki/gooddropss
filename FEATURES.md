@@ -975,3 +975,32 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
 - **G$ circulated now counts itself.** Referral competition payouts and
   first-drop bonuses are read live (`lib/circulation.ts`), so the public figure
   rises with every payment. Prizes paid by hand still go in `REWARDS_BASE_G`.
+
+
+## 30. Season forms and the competition lineup
+
+- **Every competition in one place.** `/competition` opens with "All competitions
+  this season": points races, the referral race, the content competition, the
+  feedback challenge and the hunt streak, each with its prize, a live status
+  ("Live, until 19 Dec", "Race 2 starts Sat 26 Dec", "Ended") and where to go.
+  Points and referrals open their board below; the forms open their page. The
+  dates live in `lib/seasonLineup.ts`.
+- **Feedback challenge (`/feedback`).** Six questions for verified players with a
+  username; anyone not verified yet gets the verify step first. One answer per
+  person (keyed to the GoodDollar identity with HSETNX). Prizes: 5 most useful
+  answers at 8,000 G$ and 30 drawn at 2,000 G$.
+- **Content competition (`/content`).** X only. Pick video, thread or cash-out
+  story, paste the X post link and the X username. Posts must tag @gooddropss,
+  @usegoodcash, @gooddollarorg and @Celo, and entrants must follow @gooddropss
+  and @usegoodcash; the form and the API both require the player to confirm
+  both, and the page spells out what quality means. Verified players only, up to
+  3 entries per category, and each post can be entered once (deduped on the post
+  id, so x.com, twitter.com and any name in the path count as the same post;
+  TikTok, Instagram and profile links are refused). Each step is a single atomic Redis command, undone if
+  a later step fails.
+- **Safe to fill in on a cheap phone.** Answers are kept on the phone until sent,
+  an expired sign-in asks once and resends, identity reads fail closed, and both
+  forms only accept entries inside their window (12 Dec 10 am to 19 Dec and
+  30 Dec, 11:59 pm WAT).
+- **Admin > Season forms** lists every answer and entry with Copy CSV for judging
+  and the draws.

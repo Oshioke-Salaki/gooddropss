@@ -22,19 +22,16 @@ export async function GET() {
   const [verified, root, username] = await Promise.all([
     isVerifiedHuman(address), resolveIdentityRoot(address), getUsername(address),
   ]);
-  const [player, stuck] = await Promise.all([
-    redis.hexists(keys.seasonFeedback("player"), root),
-    redis.hexists(keys.seasonFeedback("stuck"), root),
-  ]).catch(() => [0, 0]);
+  const player = await redis.hexists(keys.seasonFeedback("player"), root).catch(() => 0);
   return NextResponse.json({
     address, verified, username, window,
-    sent: { player: !!player, stuck: !!stuck },
+    sent: { player: !!player },
   }, { headers: NO_STORE });
 }
 
-// POST /api/season/feedback  Body: { kind: "player" | "stuck", answers }
-// One answer per person per form. "player" is for verified players (they're the
-// ones who can win); "stuck" is for people who signed up but never verified.
+// POST /api/season/feedback  Body: { kind: "player", answers }
+// One answer per person, from verified players with a username (they're the
+// ones who can win).
 export async function POST(req: NextRequest) {
   let body: { kind?: unknown; answers?: unknown };
   try { body = await req.json(); }
@@ -60,9 +57,9 @@ export async function POST(req: NextRequest) {
   try { root = await resolveIdentityRootStrict(address); }
   catch { return NextResponse.json({ error: "Couldn't check your account just now. Try again in a minute." }, { status: 503 }); }
   const [verified, username] = await Promise.all([isVerifiedHuman(address), getUsername(address)]);
-  if (kind === "player" && !verified)
-    return NextResponse.json({ error: "Verify your account to enter. If verifying is where you got stuck, use the other form." }, { status: 403 });
-  if (kind === "player" && !username)
+  if (!verified)
+    return NextResponse.json({ error: "Verify your account to enter." }, { status: 403 });
+  if (!username)
     return NextResponse.json({ error: "Set a username in your profile first, so we can name you if you win." }, { status: 403 });
 
   const entry: FeedbackEntry = {

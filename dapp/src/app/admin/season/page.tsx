@@ -3,16 +3,15 @@ import { useEffect, useState } from "react";
 import { ClipboardList, Copy, Check, ExternalLink } from "lucide-react";
 import { AdminPage, Button, Card, ChoiceChip, EmptyState, RowsSkeleton, Stat, timeAgo } from "@/components/admin/ui";
 import {
-  PLAYER_QUESTIONS, STUCK_QUESTIONS, CONTENT_CATEGORIES,
+  PLAYER_QUESTIONS, CONTENT_CATEGORIES,
   type ContentEntry, type FeedbackEntry, type Question,
 } from "@/lib/seasonForms";
 
-type Tab = "player" | "stuck" | "content";
-interface Data { player: FeedbackEntry[]; stuck: FeedbackEntry[]; content: ContentEntry[] }
+type Tab = "player" | "content";
+interface Data { player: FeedbackEntry[]; content: ContentEntry[] }
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "player", label: "Player feedback" },
-  { id: "stuck", label: "Stuck verifying" },
   { id: "content", label: "Content entries" },
 ];
 
@@ -31,9 +30,9 @@ function toCsv(tab: Tab, d: Data): string {
     const rows = d.content.map((e) => [new Date(e.ts * 1000).toISOString(), e.username, e.wallet, catLabel(e.category), e.handle, e.url]);
     return [head, ...rows].map((r) => r.map(cell).join(",")).join("\n");
   }
-  const qs = tab === "player" ? PLAYER_QUESTIONS : STUCK_QUESTIONS;
+  const qs = PLAYER_QUESTIONS;
   const head = ["time", "username", "wallet", "verified", ...qs.map((q) => q.id)];
-  const rows = d[tab].map((e) => [new Date(e.ts * 1000).toISOString(), e.username, e.wallet, e.verified ? "yes" : "no", ...qs.map((q) => answerText(q, e.answers[q.id]))]);
+  const rows = d.player.map((e) => [new Date(e.ts * 1000).toISOString(), e.username, e.wallet, e.verified ? "yes" : "no", ...qs.map((q) => answerText(q, e.answers[q.id]))]);
   return [head, ...rows].map((r) => r.map(cell).join(",")).join("\n");
 }
 
@@ -59,7 +58,7 @@ export default function AdminSeasonPage() {
     navigator.clipboard?.writeText(toCsv(tab, data)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => {});
   }
 
-  const count = data ? (tab === "content" ? data.content.length : data[tab].length) : 0;
+  const count = data ? data[tab].length : 0;
 
   return (
     <AdminPage
@@ -70,9 +69,8 @@ export default function AdminSeasonPage() {
       ) : undefined}
       width="max-w-[1040px]"
     >
-      <div className="grid grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-2 gap-3 mb-6">
         <Stat label="Player feedback" value={data?.player.length ?? 0} loading={data === undefined} />
-        <Stat label="Stuck verifying" value={data?.stuck.length ?? 0} loading={data === undefined} />
         <Stat label="Content entries" value={data?.content.length ?? 0} loading={data === undefined} />
       </div>
 
@@ -84,7 +82,7 @@ export default function AdminSeasonPage() {
         : data === null ? <Card><EmptyState icon={ClipboardList} title="Couldn't load entries" body="Refresh to try again." /></Card>
         : count === 0 ? <Card><EmptyState icon={ClipboardList} title="Nothing yet" body="Answers show up here as players send them." /></Card>
         : tab === "content" ? <ContentList entries={data.content} />
-        : <FeedbackList entries={data[tab]} questions={tab === "player" ? PLAYER_QUESTIONS : STUCK_QUESTIONS} />}
+        : <FeedbackList entries={data.player} questions={PLAYER_QUESTIONS} />}
     </AdminPage>
   );
 }

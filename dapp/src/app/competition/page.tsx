@@ -11,7 +11,7 @@ import { InviteBonusBoard } from "./InviteBonusBoard";
 import { PhasePill, type Phase } from "./shared";
 import { OffSeasonCard, OffSeasonSkeleton, useSeasonStatus } from "./OffSeason";
 import { SeasonRunUp } from "./SeasonRunUp";
-import { MoreWays } from "./MoreWays";
+import { AllCompetitions } from "./AllCompetitions";
 import { compPhase, inRefCompWindow } from "@/lib/competition";
 import { inInviteBonusWindow, inviteBonusG } from "@/lib/inviteBonus";
 
@@ -129,6 +129,14 @@ export default function CompetitionPage() {
             }} />
           )}
 
+          {season && (
+            <AllCompetitions now={now} onPick={(t) => {
+              if (!boardsVisible) setShowPast(true);
+              pick(t);
+              document.getElementById("comp-boards")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }} />
+          )}
+
           <div id="comp-boards" className="scroll-mt-28">
           {season === null ? (
             <OffSeasonSkeleton />
@@ -153,8 +161,6 @@ export default function CompetitionPage() {
                 </>
               )}
           </div>
-
-          <MoreWays now={now} />
         </div>
       </div>
     </div>

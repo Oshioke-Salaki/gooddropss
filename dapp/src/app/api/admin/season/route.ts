@@ -12,9 +12,8 @@ export async function GET() {
   if (!redis) return NextResponse.json({ error: "Storage unavailable" }, { status: 503 });
 
   try {
-    const [player, stuck, people] = await Promise.all([
+    const [player, people] = await Promise.all([
       redis.hgetall<Record<string, unknown>>(keys.seasonFeedback("player")),
-      redis.hgetall<Record<string, unknown>>(keys.seasonFeedback("stuck")),
       redis.smembers(keys.seasonContentPeople()),
     ]);
 
@@ -31,7 +30,6 @@ export async function GET() {
     const byTime = (a: { ts: number }, b: { ts: number }) => b.ts - a.ts;
     return NextResponse.json({
       player: answers(player).sort(byTime),
-      stuck: answers(stuck).sort(byTime),
       content: content.sort(byTime),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {

@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/content" },
   openGraph: {
     title: "GoodDrops content competition with GoodCash: 300,000 G$",
-    description: "Post about GoodDrops on X, TikTok or Instagram and enter here.",
+    description: "Post about GoodDrops on X and enter here.",
     url: "/content",
   },
 };

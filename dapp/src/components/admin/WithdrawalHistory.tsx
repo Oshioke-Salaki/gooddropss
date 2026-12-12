@@ -62,7 +62,7 @@ const matches = (q: string, username: string | null | undefined, ...addrs: (stri
 export function WithdrawalHistory() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState("");
-  const [view, setView] = useState<View>("people");
+  const [view, setView] = useState<View>("all");
   const [period, setPeriod] = useState<Period>("all");
   const [sort, setSort] = useState<Sort>("amount");
   const [q, setQ] = useState("");
@@ -107,8 +107,8 @@ export function WithdrawalHistory() {
       <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
         <SectionTitle>Withdrawal history</SectionTitle>
         <div className="flex gap-2" role="tablist" aria-label="View">
-          <ChoiceChip on={view === "people"} onClick={() => setView("people")} role="tab" aria-selected={view === "people"}><Users className="w-4 h-4" />People</ChoiceChip>
           <ChoiceChip on={view === "all"} onClick={() => setView("all")} role="tab" aria-selected={view === "all"}><Receipt className="w-4 h-4" />All withdrawals</ChoiceChip>
+          <ChoiceChip on={view === "people"} onClick={() => setView("people")} role="tab" aria-selected={view === "people"}><Users className="w-4 h-4" />People</ChoiceChip>
         </div>
       </div>
 

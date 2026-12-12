@@ -1,30 +1,14 @@
 "use client";
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import clsx from "clsx";
-import type { FeedbackKind } from "@/lib/seasonForms";
 import {
-  CARD, Done, Notice, PrizeRow, SeasonGate, SeasonPage, useSeasonStatus, type SeasonStatus,
+  CARD, Done, PrizeRow, SeasonGate, SeasonPage, useSeasonStatus, type SeasonStatus,
 } from "@/components/season/SeasonForm";
 import { FeedbackForm } from "@/components/season/FeedbackForm";
 
-interface Status extends SeasonStatus { sent?: { player: boolean; stuck: boolean } }
-
-const FORMS: { id: FeedbackKind; label: string }[] = [
-  { id: "player", label: "I play GoodDrops" },
-  { id: "stuck", label: "I got stuck verifying" },
-];
+interface Status extends SeasonStatus { sent?: { player: boolean } }
 
 export default function FeedbackPage() {
   const { data: status, reload } = useSeasonStatus<Status>("/api/season/feedback");
-  const [kind, setKind] = useState<FeedbackKind | null>(null);
-
-  // Start on the form that fits: players who can't verify yet see the stuck form.
-  useEffect(() => {
-    if (kind || !status?.address) return;
-    setKind(status.verified ? "player" : "stuck");
-  }, [status, kind]);
-  const current: FeedbackKind = kind ?? "player";
 
   return (
     <SeasonPage
@@ -35,44 +19,22 @@ export default function FeedbackPage() {
     >
       <SeasonGate
         status={status}
+        needVerified
         opens="The feedback challenge opens at 10 am on Saturday 12 December."
         closed="The feedback challenge closed on 19 December. Winners are paid on Monday 21 December."
       >
-        <div className="bg-white rounded-full p-1 flex w-full sm:w-fit" role="tablist" aria-label="Which form">
-          {FORMS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              role="tab"
-              aria-selected={current === f.id}
-              onClick={() => setKind(f.id)}
-              className={clsx(
-                "h-10 flex-1 sm:flex-none px-5 rounded-full text-sm/none cursor-pointer motion-safe:transition-colors whitespace-nowrap",
-                current === f.id ? "bg-brand text-white" : "text-nav-muted hover:text-heading",
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        {status && (status.sent?.[current]
+        {status && (status.sent?.player
           ? <Done
               title="Thanks, we've got your answers"
-              body={current === "player"
-                ? "Winners are picked after the challenge closes on 19 December and paid on Monday 21 December."
-                : "Thank you for telling us. We'll use this to make verifying easier, and the 10 prizes for this form are drawn after 19 December."}
+              body="Winners are picked after the challenge closes on 19 December and paid on Monday 21 December."
             >
               <Link href="/competition" className="mt-6 h-11 px-6 rounded-full border border-line text-sm/none text-heading flex items-center hover:bg-surface">
                 See the competitions
               </Link>
             </Done>
-          : current === "player" && !status.verified
-            ? <Notice title="This form is for verified players"
-                body="Prizes go to verified players. If verifying is where you got stuck, switch to the other form: it has its own 10 prizes." />
-            : current === "player" && !status.username
-              ? <NeedsUsername />
-              : <FeedbackForm key={current} kind={current} address={status.address!} onSent={reload} />)}
+          : !status.username
+            ? <NeedsUsername />
+            : <FeedbackForm kind="player" address={status.address!} onSent={reload} />)}
       </SeasonGate>
     </SeasonPage>
   );
@@ -96,9 +58,8 @@ function Prizes() {
       <div className={CARD}>
         <p className="text-xl/none text-heading">Prizes</p>
         <div className="mt-4">
-          <PrizeRow label="5 most useful answers" amount="6,000 G$ each" />
-          <PrizeRow label="25 lucky draw winners" note="From everyone who answers" amount="2,000 G$ each" />
-          <PrizeRow label="10 from the stuck form" note="Drawn from people who couldn't verify" amount="2,000 G$ each" />
+          <PrizeRow label="5 most useful answers" amount="8,000 G$ each" />
+          <PrizeRow label="30 lucky draw winners" note="From everyone who answers" amount="2,000 G$ each" />
         </div>
       </div>
       <div className={CARD}>

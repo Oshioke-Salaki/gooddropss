@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  checkAnswers, cleanHandle, cleanText, formWindow, normalizePostUrl, parseContentEntries, parseFeedbackEntry,
+  checkAnswers, cleanHandle, cleanText, formWindow, normalizePostUrl, postId, parseContentEntries, parseFeedbackEntry,
   CONTENT_CLOSES, FEEDBACK_CLOSES, SEASON_FORMS_OPEN,
 } from "./seasonForms";
 
@@ -45,11 +45,18 @@ describe("checkAnswers", () => {
     expect(checkAnswers("player", { ...good, add: "ok" }).ok).toBe(false);
   });
   it("lets optional questions be skipped", () => {
-    const r = checkAnswers("stuck", { where: "face_failed", what: "It kept failing" });
-    expect(r.ok).toBe(true);
+    expect(good).not.toHaveProperty("confusing");
+    expect(checkAnswers("player", good).ok).toBe(true);
   });
   it("handles a body that isn't an object", () => {
-    expect(checkAnswers("stuck", null).ok).toBe(false);
+    expect(checkAnswers("player", null).ok).toBe(false);
+  });
+});
+
+describe("postId", () => {
+  it("is the same for one post under any name", () => {
+    expect(postId(normalizePostUrl("https://x.com/a/status/123")!)).toBe("123");
+    expect(postId(normalizePostUrl("https://twitter.com/b/status/123?s=20")!)).toBe("123");
   });
 });
 
@@ -59,10 +66,12 @@ describe("normalizePostUrl", () => {
     expect(normalizePostUrl("x.com/a/status/123/")).toBe("https://x.com/a/status/123");
     expect(normalizePostUrl("https://mobile.twitter.com/a/status/123#x")).toBe("https://x.com/a/status/123");
   });
-  it("accepts TikTok and Instagram posts", () => {
-    expect(normalizePostUrl("https://www.tiktok.com/@me/video/7451")).toBe("https://tiktok.com/@me/video/7451");
-    expect(normalizePostUrl("https://vm.tiktok.com/ZMabc/")).toBe("https://vm.tiktok.com/ZMabc");
-    expect(normalizePostUrl("https://www.instagram.com/reel/Cxyz/?igsh=1")).toBe("https://instagram.com/reel/Cxyz");
+  it("takes X posts only, not TikTok or Instagram", () => {
+    expect(normalizePostUrl("https://www.tiktok.com/@me/video/7451")).toBeNull();
+    expect(normalizePostUrl("https://vm.tiktok.com/ZMabc/")).toBeNull();
+    expect(normalizePostUrl("https://www.instagram.com/reel/Cxyz/?igsh=1")).toBeNull();
+    expect(normalizePostUrl("https://x.com/i/status/123")).toBe("https://x.com/i/status/123");
+    expect(normalizePostUrl("https://x.com/a/status/123/photo/1")).toBe("https://x.com/a/status/123");
   });
   it("rejects profiles, other sites and junk", () => {
     expect(normalizePostUrl("https://x.com/gooddropss")).toBeNull();

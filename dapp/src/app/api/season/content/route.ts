@@ -5,7 +5,7 @@ import { sessionAddress } from "@/lib/walletSession";
 import { isVerifiedHuman, resolveIdentityRoot, resolveIdentityRootStrict } from "@/lib/identityRoot";
 import { getUsername } from "@/lib/serverProfile";
 import {
-  cleanHandle, formWindow, isContentCategory, normalizePostUrl, parseContentEntries,
+  cleanHandle, formWindow, isContentCategory, normalizePostUrl, postId, parseContentEntries,
   CONTENT_CLOSES, ENTRIES_PER_CATEGORY, type ContentEntry,
 } from "@/lib/seasonForms";
 
@@ -28,7 +28,7 @@ export async function GET() {
   return NextResponse.json({ address, verified, username, window, entries: parseContentEntries(raw) }, { headers: NO_STORE });
 }
 
-// POST /api/season/content  Body: { category, url, handle }
+// POST /api/season/content  Body: { category, url, handle, tagged, follows }. X posts only.
 // Verified players only, up to 3 entries per category, and each post only once.
 //
 // Every step is a single atomic Redis command, so two taps at once can't slip
@@ -37,7 +37,7 @@ export async function GET() {
 //   2. HINCRBY the category tally → over the limit means undo 1 and 2
 //   3. RPUSH the entry           → a failure here undoes 1 and 2
 export async function POST(req: NextRequest) {
-  let body: { category?: unknown; url?: unknown; handle?: unknown };
+  let body: { category?: unknown; url?: unknown; handle?: unknown; tagged?: unknown; follows?: unknown };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "Something went wrong. Try again." }, { status: 400 }); }
 
@@ -48,9 +48,14 @@ export async function POST(req: NextRequest) {
   if (!isContentCategory(body.category)) return NextResponse.json({ error: "Pick a category." }, { status: 400 });
   const category = body.category;
   const url = normalizePostUrl(body.url);
-  if (!url) return NextResponse.json({ error: "Paste the link to your post on X, TikTok or Instagram." }, { status: 400 });
+  if (!url) return NextResponse.json({ error: "Paste the link to your post on X. The competition is on X only." }, { status: 400 });
   const handle = cleanHandle(body.handle);
   if (!handle) return NextResponse.json({ error: "Enter your X username, like @gooddropss." }, { status: 400 });
+
+  // Posts that don't tag all four accounts, or entrants who don't follow both,
+  // aren't considered. We check by hand before judging; this makes them say so.
+  if (body.tagged !== true) return NextResponse.json({ error: "Your post must tag @gooddropss, @usegoodcash, @gooddollarorg and @Celo." }, { status: 400 });
+  if (body.follows !== true) return NextResponse.json({ error: "Follow @gooddropss and @usegoodcash on X to enter." }, { status: 400 });
 
   const redis = getRedis();
   if (!redis) return NextResponse.json({ error: "Couldn't save. Try again." }, { status: 503 });
@@ -70,7 +75,7 @@ export async function POST(req: NextRequest) {
   let claimedUrl = false;
   let counted = false;
   try {
-    claimedUrl = (await redis.sadd(keys.seasonContentUrls(), url)) === 1;
+    claimedUrl = (await redis.sadd(keys.seasonContentUrls(), postId(url)!)) === 1;
     if (!claimedUrl) return NextResponse.json({ error: "This post has already been entered." }, { status: 409 });
 
     const n = await redis.hincrby(keys.seasonContentCounts(), tally, 1);
@@ -99,7 +104,7 @@ export async function POST(req: NextRequest) {
 
   async function undo() {
     await Promise.all([
-      claimedUrl ? redis!.srem(keys.seasonContentUrls(), url!) : null,
+      claimedUrl ? redis!.srem(keys.seasonContentUrls(), postId(url!)!) : null,
       counted ? redis!.hincrby(keys.seasonContentCounts(), tally, -1) : null,
     ]).catch((err) => console.error("[season/content] undo", err));
     claimedUrl = false;

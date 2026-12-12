@@ -25,7 +25,7 @@ export function cleanText(v: unknown, max = ANSWER_MAX): string {
 
 // ── Feedback ────────────────────────────────────────────────────────────────
 
-export type FeedbackKind = "player" | "stuck";
+export type FeedbackKind = "player";
 
 export interface Question {
   id: string;
@@ -61,28 +61,13 @@ export const PLAYER_QUESTIONS: Question[] = [
   },
 ];
 
-export const STUCK_QUESTIONS: Question[] = [
-  {
-    id: "where", label: "Where did you get stuck?", required: true,
-    choices: [
-      { id: "face_failed", label: "The face check didn't work" },
-      { id: "why_verify", label: "I didn't understand why I had to verify" },
-      { id: "page_broken", label: "The verify page didn't load or froze" },
-      { id: "privacy", label: "I was worried about my data" },
-      { id: "didnt_know", label: "I didn't know I had to verify" },
-      { id: "other", label: "Something else" },
-    ],
-  },
-  { id: "what", label: "What happened?", hint: "Tell us in your own words.", required: true },
-  { id: "help", label: "What would have helped you finish?", required: false },
-];
-
 export function questionsFor(kind: FeedbackKind): Question[] {
-  return kind === "player" ? PLAYER_QUESTIONS : STUCK_QUESTIONS;
+  void kind; // one form now; the kind stays so stored entries and keys keep their shape
+  return PLAYER_QUESTIONS;
 }
 
 export function isFeedbackKind(v: unknown): v is FeedbackKind {
-  return v === "player" || v === "stuck";
+  return v === "player";
 }
 
 /**
@@ -131,15 +116,18 @@ export function isContentCategory(v: unknown): v is ContentCategory {
   return v === "video" || v === "thread" || v === "cashout";
 }
 
+/** X accounts every content post must tag, or it isn't considered. */
+export const CONTENT_TAGS = ["gooddropss", "usegoodcash", "gooddollarorg", "Celo"] as const;
+/** X accounts every entrant must follow, or their entries aren't considered. */
+export const CONTENT_FOLLOWS = ["gooddropss", "usegoodcash"] as const;
+
 /** Entries one person can send in each category. */
 export const ENTRIES_PER_CATEGORY = 3;
 
-const POST_HOSTS = ["x.com", "twitter.com", "tiktok.com", "instagram.com"];
-
 /**
- * A link to a post on X, TikTok or Instagram, made canonical so the same post
- * can't be entered twice (no query string, no fragment, lowercase host, no
- * trailing slash). Null when it isn't one.
+ * A link to a post on X (the competition is X only), made canonical so the same
+ * post can't be entered twice: twitter.com becomes x.com, no query string, no
+ * fragment, lowercase host, no trailing slash. Null when it isn't an X post.
  */
 export function normalizePostUrl(input: unknown): string | null {
   if (typeof input !== "string") return null;
@@ -148,17 +136,18 @@ export function normalizePostUrl(input: unknown): string | null {
   if (!/^https?:\/\//i.test(s)) s = `https://${s}`;
   let u: URL;
   try { u = new URL(s); } catch { return null; }
-  let host = u.hostname.toLowerCase().replace(/^(www\.|m\.|mobile\.|vm\.|vt\.)/, "");
-  if (host === "twitter.com") host = "x.com";
-  if (!POST_HOSTS.includes(host)) return null;
+  const host = u.hostname.toLowerCase().replace(/^(www\.|m\.|mobile\.)/, "");
+  if (host !== "x.com" && host !== "twitter.com") return null;
   const path = u.pathname.replace(/\/+$/, "");
-  // A profile page is not a post: X posts have /status/, and short TikTok links
-  // (vm.tiktok.com/abc) or Instagram /p/ and /reel/ links have a path.
-  if (host === "x.com" && !/\/status\/\d+/.test(path)) return null;
-  if (host === "instagram.com" && !/^\/(p|reel|reels|tv)\//.test(path)) return null;
-  if (host === "tiktok.com" && path.split("/").filter(Boolean).length < 1) return null;
-  const shortTikTok = /^(vm|vt)\./i.test(u.hostname);
-  return `https://${shortTikTok ? u.hostname.toLowerCase() : host}${path}`;
+  // A profile page is not a post: posts have /status/<id>. Anything after the id
+  // (/photo/1, /video/1, /analytics) points at the same post, so it's dropped.
+  const m = /^(\/(?:[A-Za-z0-9_]{1,15}|i(?:\/web)?)\/status\/\d+)(?:\/(?:photo|video|analytics|quotes|retweets|likes)(?:\/\d+)?)?$/.exec(path);
+  return m ? `https://x.com${m[1]}` : null;
+}
+
+/** The post's id from a link normalizePostUrl returned: the same post under any name in the path. */
+export function postId(url: string): string | null {
+  return /\/status\/(\d+)$/.exec(url)?.[1] ?? null;
 }
 
 /** An X handle without the @, or null. */

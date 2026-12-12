@@ -3,7 +3,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Send } from "lucide-react";
 import {
-  CONTENT_CATEGORIES, ENTRIES_PER_CATEGORY, cleanHandle, normalizePostUrl, type ContentEntry,
+  CONTENT_CATEGORIES, CONTENT_FOLLOWS, CONTENT_TAGS, ENTRIES_PER_CATEGORY, cleanHandle, normalizePostUrl, postId, type ContentEntry,
 } from "@/lib/seasonForms";
 import { track } from "@/lib/analytics";
 import {
@@ -11,12 +11,12 @@ import {
 } from "@/components/season/SeasonForm";
 
 /** One content competition entry: category, post link, X username. */
-interface Draft { category: string; url: string; handle: string; agreed: boolean }
+interface Draft { category: string; url: string; handle: string; tagged: boolean; follows: boolean }
 
 export function EntryForm({ address, entries, onSaved }: { address: string; entries: ContentEntry[]; onSaved: (e: ContentEntry[]) => void }) {
   // The X handle is kept after sending, since it's the same for every entry.
   const lastHandle = entries.length ? entries[entries.length - 1].handle : "";
-  const [d, setD, clearDraft] = useDraft<Draft>(`gd:season:content:${address}`, { category: "", url: "", handle: lastHandle, agreed: false });
+  const [d, setD, clearDraft] = useDraft<Draft>(`gd:season:content:${address}`, { category: "", url: "", handle: lastHandle, tagged: false, follows: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
@@ -28,10 +28,10 @@ export function EntryForm({ address, entries, onSaved }: { address: string; entr
 
   const url = normalizePostUrl(d.url);
   const handle = cleanHandle(d.handle);
-  const dup = !!url && entries.some((e) => e.url === url);
-  const urlHint = d.url.trim() && !url ? "Paste the link to the post itself, from X, TikTok or Instagram." : dup ? "You've already entered this post." : "";
+  const dup = !!url && entries.some((e) => postId(e.url) === postId(url));
+  const urlHint = d.url.trim() && !url ? "Paste the link to your post on X. It has /status/ in it." : dup ? "You've already entered this post." : "";
   const handleHint = d.handle.trim() && !handle ? "That doesn't look like an X username." : "";
-  const canSend = !!d.category && !full(d.category) && !!url && !dup && !!handle && d.agreed && !busy;
+  const canSend = !!d.category && !full(d.category) && !!url && !dup && !!handle && d.tagged && d.follows && !busy;
 
   const set = (patch: Partial<Draft>) => { setD((x) => ({ ...x, ...patch })); setError(""); setSent(false); };
 
@@ -39,13 +39,13 @@ export function EntryForm({ address, entries, onSaved }: { address: string; entr
     if (!canSend) return;
     setBusy(true); setError("");
     try {
-      const res = await post("/api/season/content", { category: d.category, url: d.url, handle: d.handle });
+      const res = await post("/api/season/content", { category: d.category, url: d.url, handle: d.handle, tagged: d.tagged, follows: d.follows });
       if (!res) return;
       if (!res.ok) { setError(await errorFrom(res, "Couldn't send. Try again.")); return; }
       const body = (await res.json().catch(() => ({}))) as { entries?: ContentEntry[] };
       track("season_content_sent", { category: d.category });
       clearDraft();
-      setD({ category: "", url: "", handle: d.handle, agreed: false });
+      setD({ category: "", url: "", handle: d.handle, tagged: false, follows: d.follows });
       setSent(true);
       if (Array.isArray(body.entries)) onSaved(body.entries);
     } catch {
@@ -93,13 +93,15 @@ export function EntryForm({ address, entries, onSaved }: { address: string; entr
         {handleHint && <p className="-mt-1 px-5 text-sm/[140%] text-danger">{handleHint}</p>}
       </Field>
 
-      <label className="flex items-start gap-3 cursor-pointer select-none">
-        <input type="checkbox" checked={d.agreed} onChange={(e) => set({ agreed: e.target.checked })} disabled={busy}
-          className="mt-0.5 w-5 h-5 shrink-0 accent-brand cursor-pointer" />
-        <span className="text-sm/[150%] text-heading">
-          I follow GoodDrops and GoodCash on X, I tagged both in my post, and the post is my own.
-        </span>
-      </label>
+      <div className="rounded-3xl bg-surface p-5 flex flex-col gap-4">
+        <p className="text-sm/[140%] text-heading">Entries are only considered if both are true:</p>
+        <Check checked={d.tagged} onChange={(v) => set({ tagged: v })} disabled={busy}>
+          My post tags <Handles list={CONTENT_TAGS} />, and it&rsquo;s my own work.
+        </Check>
+        <Check checked={d.follows} onChange={(v) => set({ follows: v })} disabled={busy}>
+          I follow <Handles list={CONTENT_FOLLOWS} /> on X.
+        </Check>
+      </div>
 
       <div className="flex flex-col gap-3">
         <p role="status" aria-live="polite" className={clsx("text-sm/[140%] text-danger", !error && "sr-only")}>{error}</p>
@@ -111,5 +113,31 @@ export function EntryForm({ address, entries, onSaved }: { address: string; entr
         <p className="text-sm/[140%] text-nav-muted">Up to {ENTRIES_PER_CATEGORY} entries in each category. Each post can be entered once.</p>
       </div>
     </form>
+  );
+}
+
+function Check({ checked, onChange, disabled, children }: {
+  checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <label className="flex items-start gap-3 cursor-pointer select-none">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} disabled={disabled}
+        className="mt-0.5 w-5 h-5 shrink-0 accent-brand cursor-pointer" />
+      <span className="text-sm/[150%] text-heading">{children}</span>
+    </label>
+  );
+}
+
+/** "@a, @b and @c", each bold. */
+export function Handles({ list }: { list: readonly string[] }) {
+  return (
+    <>
+      {list.map((h, i) => (
+        <span key={h}>
+          {i > 0 && (i === list.length - 1 ? " and " : ", ")}
+          <b className="font-medium text-brand">@{h}</b>
+        </span>
+      ))}
+    </>
   );
 }
