@@ -74,15 +74,19 @@ function despeck(m, min) {
  * The layer: pixels of `item` that differ from `ref`, limited to `box`
  * ([x0,y0,x1,y1] as fractions), cleaned and feathered.
  */
-async function cut(item, ref, { box = [0, 0, 1, 1], threshold = 22, shrink = 1, dark = 0, hole = null, noWhite = false, cover = false, clearLens = false } = {}) {
+async function cut(item, ref, { box = [0, 0, 1, 1], threshold = 22, shrink = 1, dark = 0, hole = null, features = null, noWhite = false, cover = false, clearLens = false } = {}) {
   const a = await raw(item), b = await raw(ref);
   let m = Buffer.alloc(N * N);
   const diff = Buffer.alloc(N * N);
   const [x0, y0, x1, y1] = box.map((f) => Math.round(f * N));
   const [hx0, hy0, hx1, hy1] = (hole ?? [0, 0, 0, 0]).map((f) => Math.round(f * N));
+  const [fx0, fy0, fx1, fy1] = (features ?? [0, 0, 0, 0]).map((f) => Math.round(f * N));
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     if (x >= hx0 && x < hx1 && y >= hy0 && y < hy1) continue;
     const p = y * N + x, i = p * 4;
+    // Keep off the face's own features (dark on the body: brows, eyes, mouth),
+    // so they show through; strands over plain skin stay.
+    if (features && x >= fx0 && x < fx1 && y >= fy0 && y < fy1 && Math.max(b[i], b[i + 1], b[i + 2]) < 100) continue;
     const d = (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]) * 1.5) / 3;
     if (a[i + 3] <= 8 || d <= threshold) continue;
     // Clear lenses: the skin seen through them belongs to the body, not the glasses.
@@ -229,6 +233,21 @@ function patternSvg(kind) {
       for (let x = -20; x < S + 40; x += 40) d += ` q 20 -14 40 0`;
       body += `<path d="${d}" fill="none" stroke="${ink}" stroke-width="3"/>`;
     }
+  } else if (kind === "coins") {
+    // G$ coins: rings with the mark, scattered like a find.
+    const spots = [[80, 90, 30], [300, 60, 22], [450, 170, 34], [170, 260, 24], [380, 330, 28], [70, 430, 26], [260, 460, 32], [470, 470, 20]];
+    body = spots.map(([x, y, r]) =>
+      `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${ink}" stroke-width="4"/>` +
+      `<g transform="translate(${x} ${y}) scale(${(r * 1.1) / 512}) translate(-256 -256)"><path d="${MARK_G_TOP}" fill="${ink}"/><path d="${MARK_G_BOTTOM}" fill="${ink}"/></g>`).join("");
+  } else if (kind === "rays") {
+    // Sun rays from behind the head.
+    for (let k = 0; k < 18; k++) {
+      const a0 = (k / 18) * Math.PI * 2, a1 = a0 + Math.PI / 36;
+      const p = (a) => `${(256 + Math.cos(a) * 520).toFixed(1)},${(200 + Math.sin(a) * 520).toFixed(1)}`;
+      body += `<polygon points="256,200 ${p(a0)} ${p(a1)}" fill="${ink}"/>`;
+    }
+  } else if (kind === "stripes") {
+    for (let x = -S; x < S * 2; x += 48) body += `<line x1="${x}" y1="0" x2="${x + S}" y2="${S}" stroke="${ink}" stroke-width="12"/>`;
   } else if (kind === "dots") {
     for (let y = 16; y < S; y += 32) for (let x = 16 + ((y / 32) % 2) * 16; x < S; x += 32) body += `<circle cx="${x}" cy="${y}" r="3.2" fill="${ink}"/>`;
   }
@@ -254,8 +273,8 @@ const HEAD = [0.15, 0, 0.85, 0.66];
 const CHIN = [0.3, 0.3, 0.7, 0.62];
 const BODYBOX = [0, 0.5, 1, 1];
 const HAIR_BOX = [0, 0, 1, 1];
-// Hair keeps its strands only, and never the middle of the face.
-const HAIR = { box: HAIR_BOX, dark: 105, shrink: 0, hole: [0.39, 0.31, 0.61, 0.62] };
+// Hair keeps its strands only, and never covers the face's features.
+const HAIR = { box: HAIR_BOX, dark: 105, shrink: 0, features: [0.398, 0.305, 0.602, 0.62] };   // brows to mouth only, never the hairline
 const HAT_LINE = 0.29;         // under a hat, hair shows only below the brim
 
 const LAYERS = {
@@ -315,6 +334,12 @@ const HAIR_COLORS = {
   blonde: [[128, 92, 44], [246, 214, 146]],
   auburn: [[78, 24, 12], [190, 88, 46]],
   silver: [[92, 92, 98], [228, 228, 234]],
+  // Dyed (Dec 2026 additions; ids are appended in lib/avatarKit, never reordered).
+  platinum: [[150, 140, 120], [250, 244, 228]],
+  pink: [[120, 30, 70], [250, 150, 200]],
+  blue: [[20, 40, 110], [110, 170, 250]],
+  purple: [[50, 20, 90], [180, 130, 240]],
+  green: [[16, 70, 50], [110, 210, 150]],
 };
 function recolor(buf, [lo, hi]) {
   const out = Buffer.from(buf);
@@ -442,7 +467,7 @@ async function toneFit(target) {
   }
   return sums.map((q) => { const k = (q.n * q.sxy - q.sx * q.sy) / (q.n * q.sxx - q.sx ** 2); return [k, (q.sy - k * q.sx) / q.n]; });
 }
-const EXPR_BOX = [0.365, 0.265, 0.635, 0.56];
+const EXPR_BOX = [0.355, 0.27, 0.645, 0.58];   // where to look for changes; the oval below shapes the patch
 for (const e of ["wink", "wow"]) {
   if (!want(`face/${e}`) || !has(`face-${e}`)) continue;
   // Generous cut: every changed feature, grown a little, so none of the
@@ -457,7 +482,21 @@ for (const e of ["wink", "wow"]) {
   }
   m = despeck(m, 40);
   m = dilate(m, 6);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (x < x0 || x >= x1 || y < y0 || y >= y1) m[y * N + x] = 0;
+  // Keep the patch to an oval around the eyes and mouth, feathered at its
+  // edge: a hard box reached the hairline and showed as a block over hair.
+  // It rises less above the eyes than it drops below them (brows sit close
+  // under the hairline). Dark in both drawings (hair, pupils) is left to the
+  // body, which already shows it.
+  const [cx, cy, rx, up, down, feather] = [0.5, 0.405, 0.135, 0.105, 0.15, 0.03];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const p = y * N + x, i = p * 4;
+    if (!m[p]) continue;
+    const fx = (x / N - cx) / rx, fy = (y / N - cy) / (y / N < cy ? up : down);
+    const r = Math.sqrt(fx * fx + fy * fy);
+    const inside = r <= 1 ? 1 : Math.max(0, 1 - (r - 1) / (feather / rx));
+    const bothDark = Math.max(a[i], a[i + 1], a[i + 2]) < 70 && Math.max(b[i], b[i + 1], b[i + 2]) < 70;
+    m[p] = bothDark ? 0 : Math.round(255 * inside);
+  }
   const soft = await sharp(m, { raw: { width: N, height: N, channels: 1 } }).blur(2.2).extractChannel(0).raw().toBuffer();
   for (const tone of ["t0", "t1", "t2", "t3", "t4"]) {
     const fit = tone === "t3" ? null : await toneFit(BASES[`a-${tone}`]);
@@ -472,6 +511,28 @@ for (const e of ["wink", "wow"]) {
     await write(`face/${e}-a-${tone}.webp`, out);
   }
 }
+// ── face details: freckles and blush, painted on the cheeks ───────────────
+// Cheek centres measured on the bodies (both share the head's geometry).
+const CHEEKS = [[0.405, 0.435], [0.595, 0.435]];
+function detailsSvg(kind) {
+  const S = 1024;
+  let body = "";
+  if (kind === "blush" || kind === "both") {
+    body += `<defs><radialGradient id="b"><stop offset="0" stop-color="#F06A7A" stop-opacity="0.42"/><stop offset="1" stop-color="#F06A7A" stop-opacity="0"/></radialGradient></defs>`;
+    for (const [cx, cy] of CHEEKS) body += `<ellipse cx="${cx * S}" cy="${cy * S + 6}" rx="44" ry="26" fill="url(#b)"/>`;
+  }
+  if (kind === "freckles" || kind === "both") {
+    // A fixed scatter (same for everyone), a little denser near the nose.
+    const dots = [[-28, -10, 3.4], [-10, -16, 3], [8, -6, 3.6], [-20, 6, 3], [2, 10, 2.8], [20, 2, 3.2], [-36, 8, 2.6], [30, -14, 2.6], [14, 18, 2.4]];
+    for (const [cx, cy] of CHEEKS) {
+      const towardNose = cx < 0.5 ? 1 : -1;
+      for (const [dx, dy, r] of dots) body += `<circle cx="${cx * S + dx * towardNose + towardNose * 6}" cy="${cy * S + dy - 4}" r="${r}" fill="#7A3F22" fill-opacity="0.62"/>`;
+    }
+  }
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">${body}</svg>`);
+}
+if (want("details")) for (const d of ["freckles", "blush", "both"]) await write(`details/${d}.webp`, detailsSvg(d));
+
 // ── colourways: one drawing, many colours ──────────────────────────────────
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -518,9 +579,24 @@ function hueTurn(buf, deg) {
   }
   return out;
 }
+const LENS = { blue: "#3A7BE0", green: "#2FA36B", rose: "#E0607E" };
+/** Colour the dark parts of a layer (lenses), keeping their light and shade. */
+function tintDark(buf, rgb, maxLum = 120) {
+  const out = Buffer.from(buf);
+  for (let p = 0; p < N * N; p++) {
+    const i = p * 4;
+    if (!out[i + 3]) continue;
+    const lum = out[i] * 0.3 + out[i + 1] * 0.59 + out[i + 2] * 0.11;
+    if (lum >= maxLum) continue;
+    const k = 0.35 + 0.65 * (lum / maxLum);
+    for (let c = 0; c < 3; c++) out[i + c] = Math.round(rgb[c] * k);
+  }
+  return out;
+}
 const CLOTH = {
   black: "#2A2C36", orange: "#FF9825", blue: "#2727E2", red: "#E0453A", green: "#2F8F5B", olive: "#6B7A3A",
   mint: "#6FD9B8", lilac: "#B38BEA", sand: "#D9C29A", navy: "#1F2A5A", maroon: "#7A2335", pink: "#F28BB0", yellow: "#F2C230",
+  light: "#9DBEE2", silver: "#C8C9CF",
 };
 // [layer, colour, how]: "ramp" repaints a one-colour item; a number sets the hue of its colour (keeps white details).
 const COLOURWAYS = [
@@ -528,7 +604,9 @@ const COLOURWAYS = [
   ["top/bomber", ["black", "olive", "red", "maroon"], "ramp"],
   ["top/vest", ["olive", "black", "sand", "navy"], "ramp"],
   ["top/puffer", ["orange", "blue", "red", "sand"], "ramp"],
-  ["top/denim", ["black"], "ramp"],
+  ["top/denim", ["black", "light"], "ramp"],
+  ["hat/safari", ["olive", "black"], "ramp"],
+  ["eyes/round", ["silver", "black"], "ramp"],
   ["top/kaftan", [["green", 150], ["maroon", 345], ["orange", 28]], "hue"],
   ["hat/bucket", ["black", "olive", "orange", "navy"], "ramp"],
   ["hat/cap", ["black", "orange", "red", "green"], "ramp"],
@@ -547,6 +625,15 @@ if (want("colourways")) {
     }
   }
   if (built["hat/wrap"]) await write("hat/wrap-jade.webp", hueTurn(built["hat/wrap"], 150));
+  if (built["hat/wrap"]) await write("hat/wrap-violet.webp", hueTurn(built["hat/wrap"], 230));
+  if (built["hat/wrap"]) await write("hat/wrap-sunset.webp", hueTurn(built["hat/wrap"], 330));
+  if (built["top/windbreaker"]) await write("top/windbreaker-teal.webp", hueTurn(built["top/windbreaker"], 150));
+  if (built["top/windbreaker"]) await write("top/windbreaker-berry.webp", hueTurn(built["top/windbreaker"], 300));
+  // Tinted lenses: only the dark glass takes the colour; frames stay.
+  for (const [k, tints] of [["eyes/aviator", ["blue", "green", "rose"]], ["eyes/shades", ["blue", "rose"]]]) {
+    if (!built[k]) continue;
+    for (const t of tints) await write(`${k}-${t}.webp`, tintDark(built[k], hex(LENS[t])));
+  }
   // Tees: the body's own tee, recoloured.
   for (const c of ["red", "green", "mint", "lilac", "yellow", "pink", "navy"]) await write(`top/tee-${c}.webp`, await tee(BODY, hex(CLOTH[c])));
 }
@@ -681,7 +768,7 @@ if (want("thumbs")) {
   // Styles and hats were cut against the body, which wears a short crop, so
   // where they overlap it they have holes the crop fills in the app. Their
   // tiles get the crop underneath too, in the same colour.
-  const HAIR_TINTS = ["brown", "blonde", "auburn", "silver"];
+  const HAIR_TINTS = Object.keys(HAIR_COLORS);
   const tintOf = (n) => HAIR_TINTS.find((c) => n.endsWith(`-${c}`)) ?? "";
   const cropUnder = new Map();
   const headWithCrop = async (tint) => {
@@ -737,6 +824,14 @@ if (want("thumbs")) {
       await fitSquare(withFace, `thumbs/expression/${e}-${k}.webp`, TS, HEAD);
     }
   }
+  // Face details: each one on each face, in each tone.
+  for (const k of Object.keys(BASES)) {
+    const base = await rawAt(path.join(OUT, `base/${k}.webp`));
+    for (const d of ["freckles", "blush", "both"]) {
+      const withDetail = over(base, await rawAt(path.join(OUT, `details/${d}.webp`)));
+      await fitSquare(withDetail, `thumbs/details/${d}-${k}.webp`, TS, HEAD);
+    }
+  }
   // Tab icons: one representative thumbnail per category, plus the backdrop tile.
   const ICONS = { skin: "tone/a-t3", face: "expression/wink-a-t3", hair: "hair/afro", beard: "beard/full",
     top: "top/hoodie", hat: "hat/bucket", eyes: "eyes/shades", gear: "gear/binoculars" };
@@ -749,5 +844,5 @@ if (want("thumbs")) {
       <path d="M26 96c17-8 32-6 45 2s27 7 33 2"/></g></svg>`);
   await sharp(tile).webp({ quality: 90 }).toFile(path.join(OUT, "icons", "backdrop.webp"));
 }
-for (const p of ["map", "drops", "dots", "grid", "waves"]) if (want(`bg/${p}`)) await write(`bg/${p}.webp`, patternSvg(p));
+for (const p of ["map", "drops", "dots", "grid", "waves", "coins", "rays", "stripes"]) if (want(`bg/${p}`)) await write(`bg/${p}.webp`, patternSvg(p));
 console.log("kit built in", OUT);

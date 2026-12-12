@@ -1093,6 +1093,15 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
 
 ## 31. Build your hunter: the avatar studio
 
+**More options (later on 12 Dec).** Dyed hair and beards (platinum, pink,
+blue, purple, green), face details (freckles, blush or both), tinted aviators
+and mirrored shades, round glasses in silver and black, more windbreaker,
+denim, safari hat and head wrap colours, and G$ coins, sun rays and stripes
+backdrops. A look's id keeps every slot at a fixed position and adds new ones
+at the end. An id saved before a slot existed is shorter and still reads, with
+the newer slots at their first option; a test checks every option from the
+first release decodes unchanged.
+
 **What it is.** Players build their own avatar from parts instead of picking one
 of 12 explorers. There are two bodies (Male and Female) and five skin tones, from
 Fair to Deep. On top of those: expressions (smile, wink, "found it"), ten

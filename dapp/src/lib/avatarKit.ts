@@ -15,7 +15,7 @@
 // a 1024px one under lg/ for share images.
 
 export type KitSlot =
-  | "face" | "tone" | "expression" | "hair" | "hairColor" | "beardColor" | "beard" | "top" | "hat" | "eyes" | "gear" | "color" | "pattern";
+  | "face" | "tone" | "expression" | "details" | "hair" | "hairColor" | "beardColor" | "beard" | "top" | "hat" | "eyes" | "gear" | "color" | "pattern";
 
 export interface KitOption {
   id: string;
@@ -37,7 +37,15 @@ const CLOTH: Record<string, [string, string]> = {
   lilac: ["Lilac", "#B38BEA"], sand: ["Sand", "#D9C29A"], navy: ["Navy", "#1F2A5A"], maroon: ["Maroon", "#7A2335"],
   pink: ["Pink", "#F28BB0"], yellow: ["Yellow", "#F2C230"], indigo: ["Indigo", "#26346B"], denim: ["Denim", "#4F72A6"],
   tan: ["Tan", "#C9A878"], jade: ["Jade", "#3C9C8A"], print: ["Print", "#E07A2C"],
+  gold: ["Gold", "#C9A24A"], silver: ["Silver", "#C8C9CF"], light: ["Light wash", "#9DBEE2"],
+  teal: ["Teal", "#1FA39A"], berry: ["Berry", "#D6417A"], violet: ["Violet", "#7B5BD6"], sunset: ["Sunset", "#E8505B"],
+  brown: ["Brown", "#6A4A2E"], rose: ["Rose", "#E0607E"],
 };
+
+/** More colours of an item that's already in the list (appended later: ids are positions). */
+function more(style: string, name: string, colours: string[], extra: Partial<KitOption> = {}): KitOption[] {
+  return colours.map((c) => ({ id: `${style}-${c}`, name: `${name}, ${CLOTH[c][0].toLowerCase()}`, swatch: CLOTH[c][1], style, ...extra }));
+}
 
 /**
  * An item and its colourways. The first colour is the drawing's own (id = the
@@ -88,6 +96,11 @@ export const KIT: Record<KitSlot, KitOption[]> = {
     { id: "blonde", name: "Blonde", swatch: "#E2BC72" },
     { id: "auburn", name: "Auburn", swatch: "#A5442A" },
     { id: "silver", name: "Silver", swatch: "#C9C9CF" },
+    { id: "platinum", name: "Platinum", swatch: "#EFE6CF" },
+    { id: "pink", name: "Pink", swatch: "#F08DC0" },
+    { id: "blue", name: "Blue", swatch: "#5B92EE" },
+    { id: "purple", name: "Purple", swatch: "#A27BE3" },
+    { id: "green", name: "Green", swatch: "#4FBF8A" },
   ],
   hairColor: [
     { id: "black", name: "Black", swatch: "#1B1714" },
@@ -95,6 +108,11 @@ export const KIT: Record<KitSlot, KitOption[]> = {
     { id: "blonde", name: "Blonde", swatch: "#E2BC72" },
     { id: "auburn", name: "Auburn", swatch: "#A5442A" },
     { id: "silver", name: "Silver", swatch: "#C9C9CF" },
+    { id: "platinum", name: "Platinum", swatch: "#EFE6CF" },
+    { id: "pink", name: "Pink", swatch: "#F08DC0" },
+    { id: "blue", name: "Blue", swatch: "#5B92EE" },
+    { id: "purple", name: "Purple", swatch: "#A27BE3" },
+    { id: "green", name: "Green", swatch: "#4FBF8A" },
   ],
   beard: [
     { id: "none", name: "Clean shaven" },
@@ -115,6 +133,8 @@ export const KIT: Record<KitSlot, KitOption[]> = {
     ...item("denim", "Denim jacket", ["denim", "black"]),
     ...item("windbreaker", "Windbreaker", ["orange"]),
     ...item("puffer", "Puffer", ["black", "orange", "blue", "red", "sand"]),
+    ...more("windbreaker", "Windbreaker", ["teal", "berry"]),
+    ...more("denim", "Denim jacket", ["light"]),
   ],
   hat: [
     { id: "none", name: "No hat" },
@@ -124,13 +144,18 @@ export const KIT: Record<KitSlot, KitOption[]> = {
     ...item("beanie", "Beanie", ["orange", "blue", "black", "red", "mint", "yellow"]),
     ...item("wrap", "Head wrap", ["print", "jade"]),
     { id: "goldsafari", name: "Gold explorer hat", finds: 25 },
+    ...more("safari", "Safari hat", ["olive", "black"]),
+    ...more("wrap", "Head wrap", ["violet", "sunset"]),
   ],
   eyes: [
     { id: "none", name: "None" },
-    { id: "round", name: "Round glasses" },
-    { id: "shades", name: "Shades" },
-    { id: "aviator", name: "Aviators" },
+    { id: "round", name: "Round glasses", style: "round", swatch: CLOTH.gold[1] },
+    { id: "shades", name: "Shades", style: "shades", swatch: CLOTH.black[1] },
+    { id: "aviator", name: "Aviators", style: "aviator", swatch: CLOTH.brown[1] },
     ...item("goggles", "Goggles", ["yellow", "orange", "blue"]),
+    ...more("round", "Round glasses", ["silver", "black"]),
+    ...more("aviator", "Aviators", ["blue", "green", "rose"]),
+    ...more("shades", "Shades", ["blue", "rose"]),
   ],
   gear: [
     { id: "none", name: "None" },
@@ -163,11 +188,20 @@ export const KIT: Record<KitSlot, KitOption[]> = {
     { id: "dots", name: "Dots" },
     { id: "grid", name: "Grid" },
     { id: "waves", name: "Waves" },
+    { id: "coins", name: "G$ coins" },
+    { id: "rays", name: "Sun rays" },
+    { id: "stripes", name: "Stripes" },
+  ],
+  details: [
+    { id: "none", name: "None" },
+    { id: "freckles", name: "Freckles" },
+    { id: "blush", name: "Blush" },
+    { id: "both", name: "Freckles and blush" },
   ],
 };
 
 /** The order of characters in an id. Append new slots (and options) at the end only. */
-export const SLOT_ORDER: KitSlot[] = ["face", "tone", "hair", "beard", "top", "hat", "eyes", "gear", "color", "pattern", "hairColor", "expression", "beardColor"];
+export const SLOT_ORDER: KitSlot[] = ["face", "tone", "hair", "beard", "top", "hat", "eyes", "gear", "color", "pattern", "hairColor", "expression", "beardColor", "details"];
 
 /**
  * Draw order, bottom to top. Hair sits over clothes and gear (braids fall over
@@ -178,7 +212,9 @@ export const LAYER_ORDER: KitSlot[] = ["beard", "top", "gear", "hair", "eyes", "
 export type KitLook = Record<KitSlot, string>;
 
 export const KIT_PREFIX = "k1-";
-const RE = new RegExp(`^${KIT_PREFIX}[0-9a-z]{${SLOT_ORDER.length * 2}}$`);
+// Looks saved before a slot was added are shorter: the missing slots read as
+// their first option. So an id is any whole number of slots, up to today's.
+const RE = /^k1-(?:[0-9a-z]{2})+$/;
 
 export function kitId(look: KitLook): string {
   return KIT_PREFIX + SLOT_ORDER.map((s) => {
@@ -189,8 +225,8 @@ export function kitId(look: KitLook): string {
 
 /** The look an id stands for, or null if it isn't a valid kit id. */
 export function parseKitId(id?: string | null): KitLook | null {
-  if (!id || !RE.test(id)) return null;
-  const chars = id.slice(KIT_PREFIX.length);
+  if (!id || !RE.test(id) || id.length > KIT_PREFIX.length + SLOT_ORDER.length * 2) return null;
+  const chars = id.slice(KIT_PREFIX.length).padEnd(SLOT_ORDER.length * 2, "0");
   const look = {} as KitLook;
   for (let i = 0; i < SLOT_ORDER.length; i++) {
     const s = SLOT_ORDER[i];
@@ -203,7 +239,7 @@ export function parseKitId(id?: string | null): KitLook | null {
 
 export const DEFAULT_LOOK: KitLook = {
   face: "a", tone: "t3", hair: "none", beard: "none", top: "tee-gd",
-  hat: "none", eyes: "none", gear: "binoculars", color: "orange", pattern: "map", hairColor: "black", expression: "smile", beardColor: "black",
+  hat: "none", eyes: "none", gear: "binoculars", color: "orange", pattern: "map", hairColor: "black", expression: "smile", beardColor: "black", details: "none",
 };
 
 /** Faces drawn with every expression so far. Others keep their smile. */
@@ -224,6 +260,7 @@ export function kitLayers(look: KitLook, px = 512): string[] {
   if (look.expression !== "smile" && EXPRESSIVE_FACES.has(look.face)) {
     out.push(`${d}/face/${look.expression}-${look.face}-${look.tone}.webp`);
   }
+  if (look.details !== "none") out.push(`${d}/details/${look.details}.webp`);
   const tint = look.hairColor === "black" ? "" : `-${look.hairColor}`;
   for (const s of LAYER_ORDER) {
     const v = look[s];
@@ -327,6 +364,8 @@ export function kitThumb(slot: KitSlot, id: string, look: KitLook): string | nul
     case "tone": return `${t}/tone/${look.face}-${id}.webp`;
     case "expression":
       return id === "smile" ? `${t}/tone/${body}.webp` : `${t}/expression/${id}-${body}.webp`;
+    case "details":
+      return id === "none" ? `${t}/tone/${body}.webp` : `${t}/details/${id}-${body}.webp`;
     case "hair": {
       const tint = look.hairColor === "black" ? "" : `-${look.hairColor}`;
       return `${t}/hair/${id === "none" ? "crop" : id}${tint}.webp`;

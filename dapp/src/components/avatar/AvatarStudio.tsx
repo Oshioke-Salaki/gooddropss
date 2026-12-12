@@ -16,7 +16,10 @@ type Section = { slot: KitSlot; kind: "tiles" | "swatches"; label: string; colou
 type Tab = { id: string; label: string; sections: Section[] };
 
 const TABS: Tab[] = [
-  { id: "skin", label: "Skin tone", sections: [{ slot: "tone", kind: "tiles", label: "Skin tone" }] },
+  { id: "skin", label: "Skin tone", sections: [
+    { slot: "tone", kind: "tiles", label: "Skin tone" },
+    { slot: "details", kind: "tiles", label: "Face details" },
+  ] },
   { id: "hair", label: "Hair", sections: [{ slot: "hair", kind: "tiles", label: "Hair", colourSlot: "hairColor" }] },
   { id: "face", label: "Expression", sections: [{ slot: "expression", kind: "tiles", label: "Expression" }] },
   { id: "beard", label: "Beard", sections: [{ slot: "beard", kind: "tiles", label: "Beard", colourSlot: "beardColor" }] },

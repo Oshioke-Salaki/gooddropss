@@ -16,9 +16,11 @@ const subscribeNoop = () => () => {};
  * next); they sit over the avatar's side of the layout.
  */
 export function StudioShell({
-  label, onClose, dismissible = true, left, right, children, zIndex = 1500,
+  label, onClose, dismissible = true, left, right, children, zIndex = 1500, compact = false,
 }: {
   label: string;
+  /** Content without the options panel (the share step): a small card on wide screens. */
+  compact?: boolean;
   onClose: () => void;
   dismissible?: boolean;
   left: React.ReactNode;
@@ -52,13 +54,16 @@ export function StudioShell({
         initial={{ y: 24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: "spring", stiffness: 380, damping: 34 }}
-        className="relative h-full w-full flex flex-col outline-none overflow-hidden bg-[#F2F2F4]
-          lg:h-[min(700px,calc(100dvh-48px))] lg:w-[min(1040px,calc(100vw-48px))] lg:rounded-3xl lg:flex-row
-          lg:shadow-[0_24px_80px_-24px_rgba(18,22,7,0.35)]"
+        layout
+        className={`relative h-full w-full flex flex-col outline-none overflow-hidden bg-[#F2F2F4]
+          lg:rounded-3xl lg:shadow-[0_24px_80px_-24px_rgba(18,22,7,0.35)]
+          ${compact
+            ? "lg:h-auto lg:max-h-[calc(100dvh-48px)] lg:w-[min(560px,calc(100vw-48px))]"
+            : "lg:h-[min(700px,calc(100dvh-48px))] lg:w-[min(1040px,calc(100vw-48px))] lg:flex-row"}`}
       >
         {/* Top bar, over the avatar's side. */}
         <div
-          className="absolute z-20 top-0 left-0 right-0 lg:right-[460px] flex items-center justify-between gap-3 px-4 lg:px-6"
+          className={`absolute z-20 top-0 left-0 right-0 ${compact ? "" : "lg:right-[460px]"} flex items-center justify-between gap-3 px-4 lg:px-6`}
           style={{ paddingTop: "calc(12px + env(safe-area-inset-top, 0px))" }}
         >
           {left}

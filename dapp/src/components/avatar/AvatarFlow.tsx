@@ -104,6 +104,7 @@ export function AvatarFlow({
   return (
     // Onboarding stacks above the other setup sheets, as its sheet did.
     <StudioShell label="Your avatar" onClose={done && onSaved ? onSaved : onClose} dismissible={!saving} left={left} right={right}
+      compact={done}
       zIndex={mode === "onboarding" ? 1600 : 1500}>
       <AnimatePresence initial={false}>
         {err && (
@@ -164,14 +165,14 @@ function ShareStep({ look, username, address }: { look: KitLook; username?: stri
   };
 
   return (
-    <div className="flex-1 overflow-y-auto flex flex-col items-center justify-center px-5 text-center"
+    <div className="flex-1 lg:flex-none overflow-y-auto flex flex-col items-center justify-center px-5 lg:px-10 lg:pb-10 text-center"
       style={{ paddingTop: "calc(64px + env(safe-area-inset-top, 0px))", paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))" }}>
       {/* The card they're about to post, exactly as it'll look. */}
       <m.div
         initial={{ scale: 0.9, opacity: 0, y: 12 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 300, damping: 24 }}
-        className="w-full max-w-[520px] aspect-[1200/630] rounded-2xl overflow-hidden bg-brand/10 shadow-[0_18px_40px_-18px_rgba(18,22,7,0.45)]"
+        className="w-full max-w-[520px] lg:max-w-[460px] aspect-[1200/630] rounded-2xl overflow-hidden bg-brand/10 shadow-[0_18px_40px_-18px_rgba(18,22,7,0.45)]"
       >
         {cardUrl
           ? <m.img src={cardUrl} alt="Your hunter card" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full h-full object-cover" />

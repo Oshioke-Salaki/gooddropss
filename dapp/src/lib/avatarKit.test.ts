@@ -25,6 +25,22 @@ describe("kit ids", () => {
     }
   });
 
+  it("still reads looks saved before newer slots existed", () => {
+    // Saved on 12 Dec 2026, before "details": 13 slots (26 characters).
+    const old = kitId(look({ hair: "braids", top: "kaftan-green", beard: "goatee" })).slice(0, 3 + 13 * 2);
+    const read = parseKitId(old);
+    expect(read).not.toBeNull();
+    expect(read).toMatchObject({ hair: "braids", top: "kaftan-green", beard: "goatee", details: "none" });
+    expect(isValidAvatarId(old)).toBe(true);
+  });
+
+  it("decodes the exact ids the first release saved", () => {
+    // Encoded by the deployed catalogue (5d89dcf): face b, tone t1, braids, no beard,
+    // GoodDrops tee, no hat, shades, binoculars, orange, map, black hair, smile, black beard.
+    const l = parseKitId("k1-01010100" + "0a0002010101000000");   // 13 slots, 26 characters
+    expect(l).toMatchObject({ face: "b", tone: "t1", hair: "braids", beard: "none", top: "tee-gd", hat: "none", eyes: "shades", gear: "binoculars", color: "orange", pattern: "map", hairColor: "black", expression: "smile", beardColor: "black", details: "none" });
+  });
+
   it("is stored by the existing avatar endpoint", () => {
     expect(isValidAvatarId(kitId(DEFAULT_LOOK))).toBe(true);
     expect(isValidAvatarId("ex-c01-t1-b1")).toBe(true);
@@ -32,7 +48,7 @@ describe("kit ids", () => {
 
   it("rejects junk, wrong lengths and out-of-range options", () => {
     const good = kitId(DEFAULT_LOOK);
-    for (const bad of ["", "k1-", good + "0", good.slice(0, -1), good.toUpperCase(), "k2-" + good.slice(3), good.slice(0, 3) + "zz" + good.slice(5)]) {
+    for (const bad of ["", "k1-", good + "0", good + "00", good.slice(0, -1), good.toUpperCase(), "k2-" + good.slice(3), good.slice(0, 3) + "zz" + good.slice(5)]) {
       expect(isKitId(bad)).toBe(false);
     }
     expect(parseKitId(null)).toBeNull();
@@ -72,7 +88,7 @@ describe("art on disk", () => {
   it("has a tile image for every option the studio shows as a tile", () => {
     const missing: string[] = [];
     for (const face of KIT.face.map((f) => f.id)) for (const tone of KIT.tone.map((t) => t.id)) {
-      for (const s of ["tone", "expression", "beard", "top", "hat", "eyes", "gear"] as KitSlot[]) {
+      for (const s of ["tone", "expression", "details", "beard", "top", "hat", "eyes", "gear"] as KitSlot[]) {
         if (s === "expression" && !EXPRESSIVE_FACES.has(face)) continue;
         for (const o of KIT[s]) {
           const url = kitThumb(s, o.id, look({ face, tone }));
