@@ -1004,3 +1004,19 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   30 Dec, 11:59 pm WAT).
 - **Admin > Season forms** lists every answer and entry with Copy CSV for judging
   and the draws.
+- **Every state says what to do next.** The competition page:
+  - retries its settings once, then shows "We couldn't load the competitions" with Try again, rather than guessing that nothing is running;
+  - names the race on the points board ("Race 1 · 12 Dec to 20 Dec");
+  - during the 21 to 25 Dec break, says race 1 is over, counts down to race 2, gives the payday and says everyone starts from zero, then loads race 2 when it opens;
+  - flags a board that couldn't refresh;
+  - asks signed-in players who aren't verified to verify before they can score;
+  - after the season, says it has finished and when the last prizes are paid.
+
+  The lineup's statuses are read in the browser, not baked in when the page is built.
+  The forms:
+  - keep loaded answers when a reload fails and offer Try again;
+  - show the thanks at once, and keep showing it after the challenge closes;
+  - say when the "confirm it's you" step was skipped;
+  - swap in the closed notice if the window ends while the page is open;
+  - check whether an entry went in before calling a lost reply a failure;
+  - show busy buttons as "Sending".

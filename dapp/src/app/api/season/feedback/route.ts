@@ -40,8 +40,8 @@ export async function POST(req: NextRequest) {
   if (!isFeedbackKind(body.kind)) return NextResponse.json({ error: "Pick a form." }, { status: 400 });
   const kind = body.kind;
   const window = formWindow(FEEDBACK_CLOSES);
-  if (window === "soon") return NextResponse.json({ error: "The feedback challenge opens at 10 am on Saturday 12 December." }, { status: 400 });
-  if (window === "closed") return NextResponse.json({ error: "The feedback challenge has closed." }, { status: 400 });
+  if (window === "soon") return NextResponse.json({ error: "The feedback challenge opens at 10 am on Saturday 12 December.", code: "window" }, { status: 400 });
+  if (window === "closed") return NextResponse.json({ error: "The feedback challenge closed on 19 December. Winners are paid on Monday 21 December.", code: "window" }, { status: 400 });
 
   const checked = checkAnswers(kind, body.answers);
   if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });

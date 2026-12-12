@@ -21,7 +21,8 @@ export function AdminPage({
 }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode; width?: string }) {
   return (
     <div className={`px-4 lg:px-10 pt-6 lg:pt-10 pb-20 ${width} font-sans`}>
-      <div className="flex items-start justify-between gap-4 mb-6">
+      {/* On phones the actions go under the title, so the subtitle keeps the full width. */}
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
         <div className="min-w-0">
           <h1 className="text-[32px]/none lg:text-4xl/none text-heading flex items-center gap-3 flex-wrap">{title}</h1>
           {subtitle && <p className="text-sm/[140%] text-nav-muted mt-3 max-w-[560px]">{subtitle}</p>}

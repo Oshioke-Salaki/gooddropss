@@ -2,8 +2,10 @@
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, Check, ChevronDown, ChevronUp, Copy, Lock, RefreshCw, Search, Timer, Users, X,
+  ArrowRight, Check, ChevronDown, ChevronUp, Copy, Lock, RefreshCw, Search, ShieldCheck, Timer, Users, X,
 } from "lucide-react";
+import { useVerification } from "@/hooks/useVerification";
+import { VerificationModal } from "@/components/VerificationModal";
 import clsx from "clsx";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { Skeleton } from "@/app/leaderboard/components/Skeleton";
@@ -31,10 +33,10 @@ export function useNow() {
 
 // ── Page chrome ───────────────────────────────────────────────────────────────
 
-/** Live / starts soon / ended — sits beside the page title. */
-export function PhasePill({ phase, loading }: { phase: Phase; loading: boolean }) {
+/** Live / starts soon / ended — sits beside the page title. `label` overrides the words (e.g. the break between races). */
+export function PhasePill({ phase, loading, label }: { phase: Phase; loading: boolean; label?: string | null }) {
   if (loading) return <Skeleton className="h-9 w-24" />;
-  const copy = phase === "live" ? "Live now" : phase === "upcoming" ? "Starting soon" : "Ended";
+  const copy = label || (phase === "live" ? "Live now" : phase === "upcoming" ? "Starting soon" : "Ended");
   return (
     <span
       className={clsx(
@@ -103,14 +105,20 @@ function CountBox({ value, unit }: { value: number; unit: string }) {
 }
 
 // Countdown to start (before it opens) or to the finish line (while live).
-export function Countdown({ phase, target, now }: { phase: Phase; target: number; now: number }) {
+export function Countdown({ phase, target, now, label, endedTitle }: {
+  phase: Phase; target: number; now: number;
+  /** Replaces "Starts in" / "Ends in" / "Competition ended". */
+  label?: string;
+  /** Replaces "Final standings are in" once it has ended. */
+  endedTitle?: string;
+}) {
   const remaining = Math.max(0, target - now);
   const days = Math.floor(remaining / 86400), hours = Math.floor((remaining % 86400) / 3600);
   const mins = Math.floor((remaining % 3600) / 60), secs = remaining % 60;
   return (
     <div>
       <p className="text-sm/none text-nav-muted mb-3">
-        {phase === "upcoming" ? "Starts in" : phase === "live" ? "Ends in" : "Competition ended"}
+        {label ?? (phase === "upcoming" ? "Starts in" : phase === "live" ? "Ends in" : "Competition ended")}
       </p>
       {phase !== "ended" ? (
         <div className="flex gap-2 lg:gap-3">
@@ -118,7 +126,7 @@ export function Countdown({ phase, target, now }: { phase: Phase; target: number
           <CountBox value={mins} unit="min" /><CountBox value={secs} unit="sec" />
         </div>
       ) : (
-        <p className="text-lg/none text-heading">Final standings are in</p>
+        <p className="text-lg/none text-heading">{endedTitle ?? "Final standings are in"}</p>
       )}
     </div>
   );
@@ -275,9 +283,14 @@ export function usePoll(load: () => void, active: boolean) {
 
 /** Board card header: title + stat chips + refresh. */
 export function BoardHeader({
-  title, count, countLabel, refreshing, onRefresh, loading,
-}: { title: string; count: number; countLabel: string; refreshing: boolean; onRefresh: () => void; loading: boolean }) {
+  title, count, countLabel, refreshing, onRefresh, loading, stale,
+}: {
+  title: string; count: number; countLabel: string; refreshing: boolean; onRefresh: () => void; loading: boolean;
+  /** The last refresh failed: the board shown is the last one that loaded. */
+  stale?: boolean;
+}) {
   return (
+    <>
     <div className="p-6 flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <h2 className="text-xl/none text-heading">{title}</h2>
@@ -302,6 +315,41 @@ export function BoardHeader({
         <RefreshCw className={clsx("w-[18px] h-[18px]", refreshing && "animate-spin")} strokeWidth={2} />
       </button>
     </div>
+    {stale && !refreshing && (
+      <p role="status" className="-mt-3 mb-3 mx-6 px-4 py-3 rounded-2xl bg-surface text-sm/[140%] text-nav-muted">
+        Couldn&apos;t update just now, so this is the last board we loaded.{" "}
+        <button type="button" onClick={onRefresh} className="text-brand cursor-pointer">Try again</button>
+      </p>
+    )}
+    </>
+  );
+}
+
+/**
+ * For a signed-in player who isn't verified yet: nothing they do scores until
+ * they are, so say that plainly and let them verify right here. Shown only when
+ * we know they aren't (not while checking, not when the check itself failed).
+ */
+export function VerifyToScore({ body }: { body: string }) {
+  const v = useVerification();
+  if (v.status !== "not_verified") return null;
+  return (
+    <section className="bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] p-6 flex flex-col gap-y-4">
+      <div className="flex items-start gap-3">
+        <span className="w-10 h-10 rounded-full bg-brand-soft text-brand flex items-center justify-center shrink-0">
+          <ShieldCheck className="w-5 h-5" strokeWidth={2} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-lg/[130%] text-heading">Verify to start scoring</h2>
+          <p className="mt-1.5 text-sm/[150%] text-nav-muted">{body}</p>
+        </div>
+      </div>
+      <button type="button" onClick={() => v.setIsVerifying(true)}
+        className="h-12 w-full sm:w-fit px-6 rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer motion-safe:transition-colors hover:bg-brand/90">
+        <ShieldCheck className="w-5 h-5" strokeWidth={2} /> Verify now
+      </button>
+      <VerificationModal isOpen={v.isVerifying} onClose={() => v.setIsVerifying(false)} fvLink={v.fvLink} status={v.status} onRefresh={v.refresh} linkedRoot={v.linkedRoot} />
+    </section>
   );
 }
 

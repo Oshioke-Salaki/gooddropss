@@ -57,7 +57,7 @@ export function useWalletSession(address: string | undefined) {
       try {
         signature = await signMessageAsync({ message: walletSessionMessage(address, timestamp) });
       } catch {
-        setError("You didn't confirm in your wallet. Tap to try again.");
+        setError("You didn't confirm it's you. Tap to try again.");
         return false;
       }
       const res = await fetch("/api/session", {
@@ -66,11 +66,11 @@ export function useWalletSession(address: string | undefined) {
         body: JSON.stringify({ address, signature, timestamp }),
       });
       await res.json().catch(() => ({}));
-      if (!res.ok) { setError(res.status === 429 ? "Too many tries. Wait a minute, then try again." : "Couldn't confirm your wallet. Try again."); return false; }
+      if (!res.ok) { setError(res.status === 429 ? "Too many tries. Wait a minute, then try again." : "Couldn't confirm it's you. Try again."); return false; }
       announceSessionChanged();
       return true;
     } catch {
-      setError("Network error. Try again.");
+      setError("You seem to be offline. Check your connection and try again.");
       return false;
     } finally {
       setVerifying(false);

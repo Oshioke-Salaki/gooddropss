@@ -8,7 +8,27 @@ import { FeedbackForm } from "@/components/season/FeedbackForm";
 interface Status extends SeasonStatus { sent?: { player: boolean } }
 
 export default function FeedbackPage() {
-  const { data: status, reload } = useSeasonStatus<Status>("/api/season/feedback");
+  const { data: status, setData, reload } = useSeasonStatus<Status>("/api/season/feedback");
+
+  // Show the thanks straight away, then re-read in the background: on slow data
+  // the player shouldn't wait on a second request to see that it worked.
+  function sent() {
+    setData((s) => (s ? { ...s, sent: { player: true } } : s));
+    reload();
+  }
+
+  const thanks = (
+    <Done
+      title="Thanks, we've got your answers"
+      body={status?.window === "closed"
+        ? "The challenge has closed. Winners are paid on Monday 21 December, straight to their GoodDrops wallet."
+        : "Winners are picked after the challenge closes on 19 December and paid on Monday 21 December."}
+    >
+      <Link href="/competition" className="mt-6 h-11 px-6 rounded-full border border-line text-sm/none text-heading flex items-center hover:bg-surface">
+        See the competitions
+      </Link>
+    </Done>
+  );
 
   return (
     <SeasonPage
@@ -17,25 +37,22 @@ export default function FeedbackPage() {
       intro="Five minutes of honest answers helps us make GoodDrops better, and could win you G$. Tell us what you love, what gets in the way and what you'd add."
       aside={<Prizes />}
     >
-      <SeasonGate
-        status={status}
-        needVerified
-        opens="The feedback challenge opens at 10 am on Saturday 12 December."
-        closed="The feedback challenge closed on 19 December. Winners are paid on Monday 21 December."
-      >
-        {status && (status.sent?.player
-          ? <Done
-              title="Thanks, we've got your answers"
-              body="Winners are picked after the challenge closes on 19 December and paid on Monday 21 December."
-            >
-              <Link href="/competition" className="mt-6 h-11 px-6 rounded-full border border-line text-sm/none text-heading flex items-center hover:bg-surface">
-                See the competitions
-              </Link>
-            </Done>
-          : !status.username
-            ? <NeedsUsername />
-            : <FeedbackForm kind="player" address={status.address!} onSent={reload} />)}
-      </SeasonGate>
+      {/* Someone who answered still sees their thanks after the challenge closes. */}
+      {status?.window === "closed" && status.sent?.player ? thanks : (
+        <SeasonGate
+          status={status}
+          needVerified
+          onRetry={reload}
+          opens="The feedback challenge opens at 10 am on Saturday 12 December."
+          closed="The feedback challenge closed on 19 December. Winners are paid on Monday 21 December."
+        >
+          {status && (status.sent?.player
+            ? thanks
+            : !status.username
+              ? <NeedsUsername />
+              : <FeedbackForm kind="player" address={status.address!} onSent={sent} onWindowChanged={reload} />)}
+        </SeasonGate>
+      )}
     </SeasonPage>
   );
 }

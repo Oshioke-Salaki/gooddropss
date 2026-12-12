@@ -10,8 +10,10 @@ import {
   fmtG, fmtScore, useNow, usePoll,
   Countdown, HowStep, HowToPlay, StatCard, Chip, InviteLink, SignInCard, CrossLink, useOtherStanding,
   BoardHeader, BoardEmpty, BoardList, BoardListSkeleton, StickyAside, PersonPill,
+  VerifyToScore,
   type Phase, type BoardEntry,
 } from "./shared";
+import { pointsRaceFor } from "@/lib/seasonLineup";
 
 interface ClaimerRef { root: string; username: string | null; referred: boolean; gG: number; big?: boolean }
 interface Participant {
@@ -41,8 +43,8 @@ interface Props {
   myLink: string;
   onSwitch: () => void;
   onSignIn?: () => void;
-  /** Reports the competition phase up to the page header. */
-  onPhase?: (p: Phase) => void;
+  /** Reports the competition phase up to the page header, with optional words for the pill. */
+  onPhase?: (p: Phase, label?: string | null) => void;
   /** The page's run-up banner already shows the start countdown. */
   runUp?: boolean;
   /** The sponsored invite bonus, when it is the current referral competition. */
@@ -93,8 +95,23 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
     const t = setTimeout(() => { load(true); }, ms + 1500);
     return () => clearTimeout(t);
   }, [startsAt, load]);
-  useEffect(() => { if (data) onPhase?.(phase); }, [data, phase, onPhase]);
+  // Which race this is, and the break before the next one (race 1 ends 20 Dec,
+  // race 2 starts 26 Dec): between them the board says so instead of "ended".
+  const raceStart = cfg?.startsAt;
+  const race = useMemo(() => (raceStart ? pointsRaceFor(raceStart) : null), [raceStart]);
+  const onBreak = phase === "ended" && !!race?.next && now < race.next.opens;
+  const nextOpens = onBreak ? race!.next!.opens : 0;
+  useEffect(() => {
+    if (data) onPhase?.(phase, onBreak ? `Break · ${race!.next!.label} starts ${race!.next!.short}` : null);
+  }, [data, phase, onPhase, onBreak, race]);
   usePoll(load, !cfg || now < cfg.endsAt + 300);
+  // When the next race opens, fetch again so its board replaces this one.
+  useEffect(() => {
+    const ms = nextOpens * 1000 - Date.now();
+    if (!nextOpens || ms <= 0 || ms > 2 ** 31 - 1) return;
+    const t = setTimeout(() => { load(true); }, ms + 60_000);
+    return () => clearTimeout(t);
+  }, [nextOpens, load]);
 
   const target = cfg ? (now < cfg.startsAt ? cfg.startsAt : cfg.endsAt) : 0;
   const potWei = cfg?.potWei ?? "0";
@@ -205,9 +222,16 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
           <section className="bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] p-6 flex flex-col gap-y-6">
             <div className="flex items-start justify-between gap-4">
               <div className="flex flex-col gap-y-3 min-w-0">
-                <span className="inline-flex items-center gap-2 self-start rounded-full bg-brand-soft text-brand px-3.5 py-2.5 text-sm/none">
-                  <Trophy className="w-[18px] h-[18px]" strokeWidth={2} /> Points competition
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-brand-soft text-brand px-3.5 py-2.5 text-sm/none">
+                    <Trophy className="w-[18px] h-[18px]" strokeWidth={2} /> Points competition
+                  </span>
+                  {race && (
+                    <span className="inline-flex items-center rounded-full bg-surface text-heading px-3.5 py-2.5 text-sm/none">
+                      {race.label} · {race.dates}
+                    </span>
+                  )}
+                </div>
                 {loading ? (
                   <Skeleton className="h-8 w-40 mt-1" />
                 ) : (
@@ -216,7 +240,7 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                   </p>
                 )}
                 {loading ? <Skeleton className="h-[14px] w-40" /> : (
-                  <p className="text-sm/none text-nav-muted">Prize pool · top {winners} share it</p>
+                  <p className="text-sm/none text-nav-muted">{race ? `Prize pool for ${race.label.toLowerCase()}` : "Prize pool"} · top {winners} share it</p>
                 )}
               </div>
             </div>
@@ -229,6 +253,19 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
 
             {runUp && phase === "upcoming" ? null : loading ? (
               <div className="flex gap-2 lg:gap-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="flex-1 h-[68px] rounded-2xl" />)}</div>
+            ) : onBreak ? (
+              <div className="flex flex-col gap-y-3">
+                <Countdown phase="upcoming" target={race!.next!.opens} now={now} label={`${race!.label} is over. ${race!.next!.label} starts in`} />
+                <p className="text-sm/[150%] text-nav-muted">
+                  {race!.paid ? `${race!.label} winners are paid on ${race!.paid}. ` : ""}
+                  Everyone starts {race!.next!.label.toLowerCase()} from zero points, so anyone can win it.
+                </p>
+              </div>
+            ) : phase === "ended" && race ? (
+              <div className="flex flex-col gap-y-3">
+                <Countdown phase="ended" target={target} now={now} label={`${race.label} has ended`} endedTitle="Final standings are in" />
+                {race.paid && <p className="text-sm/[150%] text-nav-muted">The top {winners} are checked for fair play and paid on {race.paid}, straight to their GoodDrops wallet.</p>}
+              </div>
             ) : (
               <Countdown phase={phase} target={target} now={now} />
             )}
@@ -302,6 +339,10 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
             )}
           </section>
 
+          {address && (
+            <VerifyToScore body="Your drops, finds and friends only count once you're verified with GoodDollar. It's free and takes about a minute." />
+          )}
+
           {/* Your invite link + position */}
           {address ? (
             <section className="bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] p-6 flex flex-col gap-y-5">
@@ -349,13 +390,16 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
             refreshing={refreshing}
             onRefresh={refresh}
             loading={loading}
+            stale={failed && !!data}
           />
           {loading ? (
             <BoardListSkeleton />
           ) : entries.length === 0 ? (
             <BoardEmpty
-              title="Nobody on the board yet"
-              body={phase === "live" ? "Drop G$ for people, claim other drops and refer friends to get on the board." : "The competition hasn't started."}
+              title={phase === "ended" ? "No one scored in this race" : "Nobody on the board yet"}
+              body={phase === "live" ? "Drop G$ for people, claim other drops and refer friends to get on the board."
+                : phase === "ended" ? (onBreak ? `${race!.next!.label} starts ${race!.next!.short}. Everyone starts from zero.` : "This race has finished.")
+                : "The race hasn't started yet. Points count from the start time."}
             />
           ) : (
             <div className="pb-1">

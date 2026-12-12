@@ -12,7 +12,7 @@ interface Status extends SeasonStatus { entries?: ContentEntry[] }
 const CAT_LABEL: Record<ContentCategory, string> = { video: "Video", thread: "Thread", cashout: "Cash-out story" };
 
 export default function ContentPage() {
-  const { data: status, setData } = useSeasonStatus<Status>("/api/season/content");
+  const { data: status, setData, reload } = useSeasonStatus<Status>("/api/season/content");
   const entries = status?.entries ?? [];
 
   return (
@@ -26,6 +26,7 @@ export default function ContentPage() {
       <SeasonGate
         status={status}
         needVerified
+        onRetry={reload}
         opens="Entries open at 10 am on Saturday 12 December."
         closed="Entries closed on 30 December. Winners are announced on Saturday 2 January and paid on Monday 4 January."
       >
@@ -37,11 +38,15 @@ export default function ContentPage() {
                   address={status.address!}
                   entries={entries}
                   onSaved={(next) => setData((s) => (s ? { ...s, entries: next } : s))}
+                  onCheck={async () => (await reload())?.entries ?? null}
+                  onWindowChanged={reload}
                 />}
             {entries.length > 0 && <MyEntries entries={entries} />}
           </>
         )}
       </SeasonGate>
+      {/* After entries close, people still see what they entered. */}
+      {status?.window === "closed" && entries.length > 0 && <MyEntries entries={entries} />}
     </SeasonPage>
   );
 }

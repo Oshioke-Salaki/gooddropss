@@ -264,11 +264,11 @@ export function InviteBonusBoard({ address, myLink, onSwitch, onSignIn, onPhase,
       </StickyAside>
 
       <section id="comp-board" className="scroll-mt-28 bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] overflow-clip min-w-0">
-        <BoardHeader title="Top inviters" count={participants.length} countLabel="inviters" refreshing={refreshing} onRefresh={refresh} loading={loading} />
+        <BoardHeader title="Top inviters" count={participants.length} countLabel="inviters" refreshing={refreshing} onRefresh={refresh} loading={loading} stale={failed && !!data} />
         {loading ? <BoardListSkeleton /> : entries.length === 0 ? (
           <BoardEmpty
             title="Nobody has brought a friend yet"
-            body={phase === "live" ? `Be the first: share your link and your friend gets ${bonusText}.` : "The competition hasn't started."}
+            body={phase === "live" ? `Be the first: share your link and your friend gets ${bonusText}.` : phase === "ended" ? "This competition has finished." : "It hasn't started yet. Friends count from the start time."}
           />
         ) : (
           <div className="pb-1">

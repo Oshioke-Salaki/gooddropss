@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LINEUP, lineupStatus } from "./seasonLineup";
+import { LINEUP, lineupStatus, pointsRaceFor } from "./seasonLineup";
 
 const item = (id: string) => LINEUP.find((i) => i.id === id)!;
 const at = (iso: string) => Date.parse(iso) / 1000;
@@ -27,5 +27,24 @@ describe("lineupStatus", () => {
     expect(lineupStatus(item("feedback"), at("2026-12-19T23:00:00Z"))).toEqual({ state: "ended", text: "Ended" });
     expect(lineupStatus(item("points"), at("2027-01-03T22:59:59Z")).state).toBe("live");
     expect(lineupStatus(item("points"), at("2027-01-03T23:00:00Z")).state).toBe("ended");
+  });
+});
+
+describe("pointsRaceFor", () => {
+  it("knows race 1, its payday and that race 2 follows", () => {
+    const r = pointsRaceFor(at("2026-12-12T09:00:00Z"))!;
+    expect(r.label).toBe("Race 1");
+    expect(r.dates).toBe("12 Dec to 20 Dec");
+    expect(r.paid).toBe("Monday 21 December");
+    expect(r.next).toMatchObject({ label: "Race 2", short: "Sat 26 Dec" });
+  });
+  it("matches a start the admin nudged by a few hours", () => {
+    expect(pointsRaceFor(at("2026-12-25T20:00:00Z"))?.label).toBe("Race 2");
+  });
+  it("race 2 is the last one", () => {
+    expect(pointsRaceFor(at("2026-12-25T23:00:00Z"))?.next).toBeNull();
+  });
+  it("returns null for dates outside the lineup", () => {
+    expect(pointsRaceFor(at("2026-12-02T16:00:00Z"))).toBeNull();
   });
 });

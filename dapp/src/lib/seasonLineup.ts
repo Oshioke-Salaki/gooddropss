@@ -13,7 +13,7 @@ export interface LineupItem {
   prize: string;
   blurb: string;
   /** Windows it runs in; a gap between them is a break (points race 1 and 2). */
-  windows: { opens: number; closes: number; label: string }[];
+  windows: { opens: number; closes: number; label: string; paid?: string }[];
   /** Where the card goes: a board tab on this page, a form page, or nowhere (automatic). */
   to: { tab: "points" | "referrals" } | { href: string } | null;
 }
@@ -25,8 +25,8 @@ export const LINEUP: LineupItem[] = [
     id: "points", title: "Points races", prize: "650,000 G$",
     blurb: "Top 10 in each race. Drop, find and bring friends to score.",
     windows: [
-      { opens: OPEN, closes: wat(2026, 12, 21) - 1, label: "Race 1" },
-      { opens: wat(2026, 12, 26), closes: wat(2027, 1, 4) - 1, label: "Race 2" },
+      { opens: OPEN, closes: wat(2026, 12, 21) - 1, label: "Race 1", paid: "Monday 21 December" },
+      { opens: wat(2026, 12, 26), closes: wat(2027, 1, 4) - 1, label: "Race 2", paid: "Monday 4 January" },
     ],
     to: { tab: "points" },
   },
@@ -50,7 +50,7 @@ export const LINEUP: LineupItem[] = [
   },
   {
     id: "streak", title: "Hunt streak", prize: "67,000 G$ a week",
-    blurb: "Find drops on 3 different days in a week and share about 67,000 G$. Counted for you.",
+    blurb: "Find drops on 3 different days in a week and share about 67,000 G$. No sign-up needed.",
     windows: [{ opens: wat(2026, 12, 13), closes: wat(2027, 1, 3) - 1, label: "" }],
     to: null,
   },
@@ -77,3 +77,35 @@ export function lineupStatus(item: LineupItem, now: number): { state: LineupStat
   }
   return { state: "ended", text: "Ended" };
 }
+
+export interface PointsRace {
+  label: string;
+  /** "12 Dec to 20 Dec" */
+  dates: string;
+  /** When its winners are paid, e.g. "Monday 21 December". */
+  paid: string | null;
+  /** The race after this one, if there is one. */
+  next: { label: string; opens: number; short: string } | null;
+}
+
+/**
+ * Which points race a board config belongs to, matched on its start (the admin
+ * may nudge the time, so anything within two days counts). Null when the dates
+ * don't match a race in the lineup: the board then shows no race details.
+ */
+export function pointsRaceFor(startsAt: number): PointsRace | null {
+  const races = LINEUP.find((i) => i.id === "points")!.windows;
+  const i = races.findIndex((w) => Math.abs(w.opens - startsAt) <= 2 * 86400);
+  if (i < 0) return null;
+  const w = races[i], n = races[i + 1];
+  return {
+    label: w.label,
+    dates: `${day(w.opens)} to ${day(w.closes)}`,
+    paid: w.paid ?? null,
+    next: n ? { label: n.label, opens: n.opens, short: dayLong(n.opens) } : null,
+  };
+}
+
+/** When the December season's last competition closes, and when its last prizes go out. */
+export const SEASON_ENDS = Math.max(...LINEUP.flatMap((i) => i.windows.map((w) => w.closes)));
+export const SEASON_FINAL_PAYDAY = "Monday 4 January";

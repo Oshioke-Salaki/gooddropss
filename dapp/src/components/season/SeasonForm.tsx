@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import clsx from "clsx";
-import { Check, Clock, Loader2, ShieldCheck } from "lucide-react";
+import { Check, Clock, Loader2, RotateCw, ShieldCheck } from "lucide-react";
 import { Nav } from "@/components/Nav";
 import { useAuth } from "@/hooks/useAuth";
 import { useWalletSession } from "@/hooks/useWalletSession";
@@ -32,14 +32,19 @@ export function useSeasonStatus<T extends SeasonStatus>(endpoint: string) {
   const [data, setData] = useState<T | null | undefined>(undefined);
   const seq = useRef(0);
 
-  const load = useCallback(async () => {
+  // A failed reload keeps what was already on screen (a just-sent form must not
+  // turn into "couldn't load"); only a first load that fails shows the error.
+  const load = useCallback(async (): Promise<T | null> => {
     const mine = ++seq.current;
     try {
       const r = await fetch(endpoint, { cache: "no-store" });
-      const d = r.ok ? ((await r.json()) as T) : null;
+      if (!r.ok) throw new Error(String(r.status));
+      const d = (await r.json()) as T;
       if (mine === seq.current) setData(d);
+      return d;
     } catch {
-      if (mine === seq.current) setData(null);
+      if (mine === seq.current) setData((prev) => prev ?? null);
+      return null;
     }
   }, [endpoint]);
 
@@ -82,10 +87,12 @@ export function SeasonPage({ title, tag, intro, aside, children }: {
  * confirm it's you (one tap, lasts 30 days), and the open/closed window.
  * Renders children only once all of that is settled.
  */
-export function SeasonGate({ status, opens, closed, needVerified, children }: {
+export function SeasonGate({ status, opens, closed, needVerified, onRetry, children }: {
   status: SeasonStatus | null | undefined;
   opens: string;
   closed: string;
+  /** Load the status again, for the "couldn't load" state. */
+  onRetry: () => Promise<unknown>;
   /** Only verified players can send this form; show a Verify step otherwise. */
   needVerified?: boolean;
   children: React.ReactNode;
@@ -94,7 +101,7 @@ export function SeasonGate({ status, opens, closed, needVerified, children }: {
   const session = useWalletSession(address);
 
   if (!ready || status === undefined) return <GateSkeleton />;
-  if (status === null) return <Notice title="Couldn't load this page" body="Check your connection and refresh." />;
+  if (status === null) return <LoadFailed onRetry={onRetry} />;
   if (status.window === "soon") return <Notice icon={<Clock className="w-5 h-5" strokeWidth={2} />} title="Opening soon" body={opens} />;
   if (status.window === "closed") return <Notice icon={<Clock className="w-5 h-5" strokeWidth={2} />} title="This has closed" body={closed} />;
 
@@ -108,8 +115,8 @@ export function SeasonGate({ status, opens, closed, needVerified, children }: {
 
   if (!status.address || status.address !== address.toLowerCase()) {
     return (
-      <Step title="Confirm it's you" body="One quick confirmation in your wallet. It's free, and it lasts 30 days on this phone.">
-        <PrimaryButton onClick={() => session.verify()} busy={session.verifying}>
+      <Step title="Confirm it's you" body="One quick tap so we know this is really you. It's free, and it lasts 30 days on this phone.">
+        <PrimaryButton onClick={() => session.verify()} busy={session.verifying} busyLabel="Waiting for you to confirm">
           <ShieldCheck className="w-5 h-5" strokeWidth={2} /> Confirm it&rsquo;s me
         </PrimaryButton>
         {session.error && <p role="status" className="mt-3 text-sm/[140%] text-danger">{session.error}</p>}
@@ -119,6 +126,17 @@ export function SeasonGate({ status, opens, closed, needVerified, children }: {
 
   if (needVerified && !status.verified) return <VerifyStep />;
   return <>{children}</>;
+}
+
+function LoadFailed({ onRetry }: { onRetry: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Step title="We couldn't reach GoodDrops" body="Your connection may have dropped. Anything you typed is saved on this phone, so nothing is lost.">
+      <PrimaryButton busy={busy} busyLabel="Trying again" onClick={async () => { setBusy(true); try { await onRetry(); } finally { setBusy(false); } }}>
+        <RotateCw className="w-5 h-5" strokeWidth={2} /> Try again
+      </PrimaryButton>
+    </Step>
+  );
 }
 
 function VerifyStep() {
@@ -183,8 +201,8 @@ function GateSkeleton() {
   );
 }
 
-export function PrimaryButton({ onClick, busy, disabled, type = "button", children }: {
-  onClick?: () => void; busy?: boolean; disabled?: boolean; type?: "button" | "submit"; children: React.ReactNode;
+export function PrimaryButton({ onClick, busy, busyLabel, disabled, type = "button", children }: {
+  onClick?: () => void; busy?: boolean; busyLabel?: string; disabled?: boolean; type?: "button" | "submit"; children: React.ReactNode;
 }) {
   return (
     <button
@@ -194,7 +212,7 @@ export function PrimaryButton({ onClick, busy, disabled, type = "button", childr
       className="w-full h-14 rounded-full bg-brand text-white text-base/none cursor-pointer flex items-center justify-center gap-2
         motion-safe:transition-colors hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]"
     >
-      {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : children}
+      {busy ? <><Loader2 className="w-5 h-5 animate-spin" />{busyLabel && <span>{busyLabel}</span>}</> : children}
     </button>
   );
 }
@@ -311,8 +329,19 @@ export function useDraft<T>(key: string | null, initial: T) {
   return [value, setValue, clear] as const;
 }
 
+/** Shown when someone closes or turns down the "confirm it's you" step while sending. */
+export const NOT_CONFIRMED = "We need you to confirm it's you before sending. What you wrote is saved here. Tap send to try again.";
+
 /** Pulls a friendly message out of an API error body. */
 export async function errorFrom(res: Response, fallback: string): Promise<string> {
-  const body = (await res.json().catch(() => ({}))) as { error?: unknown };
-  return typeof body.error === "string" && body.error ? body.error : fallback;
+  return (await errorBody(res, fallback)).error;
+}
+
+/** The message and the machine code (e.g. "window" when the form opened or closed meanwhile). */
+export async function errorBody(res: Response, fallback: string): Promise<{ error: string; code?: string }> {
+  const body = (await res.json().catch(() => ({}))) as { error?: unknown; code?: unknown };
+  return {
+    error: typeof body.error === "string" && body.error ? body.error : fallback,
+    code: typeof body.code === "string" ? body.code : undefined,
+  };
 }

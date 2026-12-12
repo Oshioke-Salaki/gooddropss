@@ -42,8 +42,8 @@ export async function POST(req: NextRequest) {
   catch { return NextResponse.json({ error: "Something went wrong. Try again." }, { status: 400 }); }
 
   const window = formWindow(CONTENT_CLOSES);
-  if (window === "soon") return NextResponse.json({ error: "Entries open at 10 am on Saturday 12 December." }, { status: 400 });
-  if (window === "closed") return NextResponse.json({ error: "Entries have closed." }, { status: 400 });
+  if (window === "soon") return NextResponse.json({ error: "Entries open at 10 am on Saturday 12 December.", code: "window" }, { status: 400 });
+  if (window === "closed") return NextResponse.json({ error: "Entries closed on 30 December. Winners are announced on Saturday 2 January.", code: "window" }, { status: 400 });
 
   if (!isContentCategory(body.category)) return NextResponse.json({ error: "Pick a category." }, { status: 400 });
   const category = body.category;
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
   let counted = false;
   try {
     claimedUrl = (await redis.sadd(keys.seasonContentUrls(), postId(url)!)) === 1;
-    if (!claimedUrl) return NextResponse.json({ error: "This post has already been entered." }, { status: 409 });
+    if (!claimedUrl) return NextResponse.json({ error: "This post has already been entered. Only the person who made a post can enter it.", code: "duplicate" }, { status: 409 });
 
     const n = await redis.hincrby(keys.seasonContentCounts(), tally, 1);
     counted = true;

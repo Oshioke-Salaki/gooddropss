@@ -5,11 +5,18 @@ import { Send } from "lucide-react";
 import { ANSWER_MAX, ANSWER_MIN, questionsFor, type FeedbackKind, type Question } from "@/lib/seasonForms";
 import { track } from "@/lib/analytics";
 import {
-  CARD, Choices, Field, PrimaryButton, TEXTAREA, errorFrom, useDraft, useSessionPost,
+  CARD, Choices, Field, NOT_CONFIRMED, PrimaryButton, TEXTAREA, errorBody, useDraft, useSessionPost,
 } from "@/components/season/SeasonForm";
 
 /** The feedback challenge's questions for one form, kept as a draft until sent. */
-export function FeedbackForm({ kind, address, onSent }: { kind: FeedbackKind; address: string; onSent: () => void }) {
+/**
+ * `onSent` runs once the answers are in (or were already in). `onWindowChanged`
+ * runs when the challenge opened or closed while the page was open, so the page
+ * can re-read its status and show the right notice instead of the form.
+ */
+export function FeedbackForm({ kind, address, onSent, onWindowChanged }: {
+  kind: FeedbackKind; address: string; onSent: () => void; onWindowChanged: () => void;
+}) {
   const questions = questionsFor(kind);
   const empty = useMemo(() => Object.fromEntries(questions.map((q) => [q.id, ""])) as Record<string, string>, [questions]);
   const [answers, setAnswers, clearDraft] = useDraft(`gd:season:fb:${kind}:${address}`, empty);
@@ -25,14 +32,16 @@ export function FeedbackForm({ kind, address, onSent }: { kind: FeedbackKind; ad
     setBusy(true); setError("");
     try {
       const res = await post("/api/season/feedback", { kind, answers });
-      if (!res) return; // didn't confirm; answers are still here
+      if (!res) { setError(NOT_CONFIRMED); return; } // answers are still here
       if (res.ok || res.status === 409) {
         clearDraft();
         track("season_feedback_sent", { kind });
         onSent();
         return;
       }
-      setError(await errorFrom(res, "Couldn't send. Try again."));
+      const e = await errorBody(res, "Couldn't send. Your answers are saved here; try again.");
+      setError(e.error);
+      if (e.code === "window") onWindowChanged();
     } catch {
       setError("You seem to be offline. Your answers are saved here; try again when you're connected.");
     } finally {
@@ -50,7 +59,7 @@ export function FeedbackForm({ kind, address, onSent }: { kind: FeedbackKind; ad
       <div className="flex flex-col gap-3">
         <p role="status" aria-live="polite" className={clsx("text-sm/[140%] text-danger", !error && "sr-only")}>{error}</p>
         <div className="sm:max-w-80">
-          <PrimaryButton type="submit" busy={busy} disabled={!canSend}>
+          <PrimaryButton type="submit" busy={busy} busyLabel="Sending" disabled={!canSend}>
             <Send className="w-5 h-5" strokeWidth={2} /> Send my answers
           </PrimaryButton>
         </div>

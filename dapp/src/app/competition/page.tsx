@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import { Nav } from "@/components/Nav";
 import { inviteUrl } from "@/lib/referral";
@@ -9,7 +9,7 @@ import { PointsBoard } from "./PointsBoard";
 import { ReferralBoard } from "./ReferralBoard";
 import { InviteBonusBoard } from "./InviteBonusBoard";
 import { PhasePill, type Phase } from "./shared";
-import { OffSeasonCard, OffSeasonSkeleton, useSeasonStatus } from "./OffSeason";
+import { OffSeasonCard, OffSeasonSkeleton, SeasonLoadFailed, useSeasonStatus } from "./OffSeason";
 import { SeasonRunUp } from "./SeasonRunUp";
 import { AllCompetitions } from "./AllCompetitions";
 import { compPhase, inRefCompWindow } from "@/lib/competition";
@@ -35,10 +35,14 @@ export default function CompetitionPage() {
   const [tab, setTab] = useState<Tab>("points");
   // The mounted board reports its phase up so the header pill can show it.
   const [phase, setPhase] = useState<Phase | null>(null);
+  // Words for the pill when the board has something better to say (the break between races).
+  const [phaseLabel, setPhaseLabel] = useState<string | null>(null);
+  const reportPhase = useCallback((p: Phase, label?: string | null) => { setPhase(p); setPhaseLabel(label ?? null); }, []);
   // Between seasons the boards are hidden behind a short "nothing running"
   // card. The full UI is one click away ("last season's standings") and returns
   // on its own when the next window opens — nothing is removed.
-  const season = useSeasonStatus();
+  const { status: seasonStatus, retry: retrySeason } = useSeasonStatus();
+  const season = seasonStatus === "error" ? null : seasonStatus;
   const [showPast, setShowPast] = useState(false);
   // The previous classic referral season, opened from the invite-bonus board.
   const [pastRefs, setPastRefs] = useState(false);
@@ -67,6 +71,8 @@ export default function CompetitionPage() {
     } catch { /* storage blocked — default tab is fine */ }
   }, []);
   function pick(next: Tab) {
+    // The other board reports its own phase once it loads; don't show this one's meanwhile.
+    if (next !== tab) { setPhase(null); setPhaseLabel(null); }
     setTab(next);
     try { sessionStorage.setItem(TAB_KEY, next); } catch { /* ignore */ }
   }
@@ -82,10 +88,10 @@ export default function CompetitionPage() {
         <div className="px-4 lg:px-15 pt-10 pb-32">
           {/* Header: title + phase, and the competition switcher */}
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
-            <div className="flex items-center gap-4 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 min-w-0">
               <h1 className="text-[32px]/none lg:text-4xl/none text-heading">Competition</h1>
               {boardsVisible
-                ? <PhasePill phase={phase ?? "upcoming"} loading={phase === null} />
+                ? <PhasePill phase={phase ?? "upcoming"} loading={phase === null} label={phaseLabel} />
                 : season && (
                   <span className="h-9 px-4 rounded-full bg-white text-sm/none text-nav-muted flex items-center">
                     Off-season
@@ -129,24 +135,25 @@ export default function CompetitionPage() {
             }} />
           )}
 
-          {season && (
-            <AllCompetitions now={now} onPick={(t) => {
-              if (!boardsVisible) setShowPast(true);
-              pick(t);
-              document.getElementById("comp-boards")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }} />
-          )}
+          {/* Static dates, no request: shown straight away, even if the boards can't load. */}
+          <AllCompetitions onPick={(t) => {
+            if (season && !boardsVisible) setShowPast(true);
+            pick(t);
+            document.getElementById("comp-boards")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }} />
 
           <div id="comp-boards" className="scroll-mt-28">
-          {season === null ? (
+          {seasonStatus === "error" ? (
+            <SeasonLoadFailed onRetry={retrySeason} />
+          ) : season === null ? (
             <OffSeasonSkeleton />
           ) : !boardsVisible ? (
-            <OffSeasonCard hasPast={season.hasPast} onShowPast={() => setShowPast(true)} />
+            <OffSeasonCard hasPast={season.hasPast} onShowPast={() => setShowPast(true)} now={now} />
           ) : tab === "points"
-            ? <PointsBoard address={address} myLink={myLink} onSwitch={() => pick("referrals")} onSignIn={login} onPhase={setPhase} runUp={runUp}
+            ? <PointsBoard address={address} myLink={myLink} onSwitch={() => pick("referrals")} onSignIn={login} onPhase={reportPhase} runUp={runUp}
                 inviteBonus={season.referral === "bonus" ? { bonusG: inviteBonusG(season.bonus), sponsor: season.bonus.sponsor } : null} />
             : season.referral === "bonus" && !pastRefs
-              ? <InviteBonusBoard address={address} myLink={myLink} onSwitch={() => pick("points")} onSignIn={login} onPhase={setPhase} runUp={runUp}
+              ? <InviteBonusBoard address={address} myLink={myLink} onSwitch={() => pick("points")} onSignIn={login} onPhase={reportPhase} runUp={runUp}
                   refPoints={season.points.referralBonusWeight ?? null}
                   onShowPast={season.refs.startsAt < season.bonus.startsAt ? () => setPastRefs(true) : undefined} />
               : (
@@ -157,7 +164,7 @@ export default function CompetitionPage() {
                       Back to the {season.bonus.sponsor} referral competition
                     </button>
                   )}
-                  <ReferralBoard address={address} myLink={myLink} onSwitch={() => pick("points")} onSignIn={login} onPhase={setPhase} runUp={runUp} />
+                  <ReferralBoard address={address} myLink={myLink} onSwitch={() => pick("points")} onSignIn={login} onPhase={reportPhase} runUp={runUp} />
                 </>
               )}
           </div>

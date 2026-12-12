@@ -293,13 +293,14 @@ export function ReferralBoard({ address, myLink, onSwitch, onSignIn, onPhase, ru
             refreshing={refreshing}
             onRefresh={refresh}
             loading={loading}
+            stale={failed && !!data}
           />
           {loading ? (
             <BoardListSkeleton />
           ) : entries.length === 0 ? (
             <BoardEmpty
               title="No referrals yet"
-              body={phase === "live" ? "Share your invite link to get on the board." : "The competition hasn't started."}
+              body={phase === "live" ? "Share your invite link to get on the board." : phase === "ended" ? "This competition has finished." : "It hasn't started yet. Referrals count from the start time."}
             />
           ) : (
             <div className="pb-1">

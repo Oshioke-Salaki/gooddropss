@@ -7,13 +7,21 @@ import {
 } from "@/lib/seasonForms";
 import { track } from "@/lib/analytics";
 import {
-  CARD, Choices, Field, INPUT, PrimaryButton, errorFrom, useDraft, useSessionPost,
+  CARD, Choices, Field, INPUT, NOT_CONFIRMED, PrimaryButton, errorBody, useDraft, useSessionPost,
 } from "@/components/season/SeasonForm";
 
 /** One content competition entry: category, post link, X username. */
 interface Draft { category: string; url: string; handle: string; tagged: boolean; follows: boolean }
 
-export function EntryForm({ address, entries, onSaved }: { address: string; entries: ContentEntry[]; onSaved: (e: ContentEntry[]) => void }) {
+/**
+ * `onCheck` re-reads the player's entries from the server (null if it can't):
+ * used when the reply to a send was lost, to tell "it went in" from "it didn't".
+ * `onWindowChanged` runs when entries opened or closed while the page was open.
+ */
+export function EntryForm({ address, entries, onSaved, onCheck, onWindowChanged }: {
+  address: string; entries: ContentEntry[]; onSaved: (e: ContentEntry[]) => void;
+  onCheck: () => Promise<ContentEntry[] | null>; onWindowChanged: () => void;
+}) {
   // The X handle is kept after sending, since it's the same for every entry.
   const lastHandle = entries.length ? entries[entries.length - 1].handle : "";
   const [d, setD, clearDraft] = useDraft<Draft>(`gd:season:content:${address}`, { category: "", url: "", handle: lastHandle, tagged: false, follows: false });
@@ -35,20 +43,40 @@ export function EntryForm({ address, entries, onSaved }: { address: string; entr
 
   const set = (patch: Partial<Draft>) => { setD((x) => ({ ...x, ...patch })); setError(""); setSent(false); };
 
+  // Did this post make it in? Asked when the server's reply was lost or it says
+  // "already entered", which is also what a retry of our own saved entry gets.
+  async function landed(link: string): Promise<boolean> {
+    const fresh = await onCheck().catch(() => null);
+    return !!fresh && fresh.some((e) => postId(e.url) === postId(link));
+  }
+
+  function succeed(category: string, next?: ContentEntry[]) {
+    track("season_content_sent", { category });
+    clearDraft();
+    setD({ category: "", url: "", handle: d.handle, tagged: false, follows: d.follows });
+    setSent(true);
+    if (next) onSaved(next);
+  }
+
   async function submit() {
-    if (!canSend) return;
-    setBusy(true); setError("");
+    if (!canSend || !url) return;
+    const link = url;
+    const category = d.category;
+    setBusy(true); setError(""); setSent(false);
     try {
-      const res = await post("/api/season/content", { category: d.category, url: d.url, handle: d.handle, tagged: d.tagged, follows: d.follows });
-      if (!res) return;
-      if (!res.ok) { setError(await errorFrom(res, "Couldn't send. Try again.")); return; }
+      const res = await post("/api/season/content", { category, url: d.url, handle: d.handle, tagged: d.tagged, follows: d.follows });
+      if (!res) { setError(NOT_CONFIRMED); return; }
+      if (!res.ok) {
+        const e = await errorBody(res, "Couldn't send. Your entry is saved here; try again.");
+        if (e.code === "duplicate" && (await landed(link))) { succeed(category); return; }
+        setError(e.error);
+        if (e.code === "window") onWindowChanged();
+        return;
+      }
       const body = (await res.json().catch(() => ({}))) as { entries?: ContentEntry[] };
-      track("season_content_sent", { category: d.category });
-      clearDraft();
-      setD({ category: "", url: "", handle: d.handle, tagged: false, follows: d.follows });
-      setSent(true);
-      if (Array.isArray(body.entries)) onSaved(body.entries);
+      succeed(category, Array.isArray(body.entries) ? body.entries : undefined);
     } catch {
+      if (await landed(link)) { succeed(category); return; }
       setError("You seem to be offline. Your entry is saved here; try again when you're connected.");
     } finally {
       setBusy(false);
@@ -106,7 +134,7 @@ export function EntryForm({ address, entries, onSaved }: { address: string; entr
       <div className="flex flex-col gap-3">
         <p role="status" aria-live="polite" className={clsx("text-sm/[140%] text-danger", !error && "sr-only")}>{error}</p>
         <div className="sm:max-w-80">
-          <PrimaryButton type="submit" busy={busy} disabled={!canSend}>
+          <PrimaryButton type="submit" busy={busy} busyLabel="Sending" disabled={!canSend}>
             <Send className="w-5 h-5" strokeWidth={2} /> Enter my post
           </PrimaryButton>
         </div>
