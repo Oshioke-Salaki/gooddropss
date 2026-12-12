@@ -24,6 +24,8 @@ import { useProfile } from "@/hooks/useProfile";
 import { VerificationModal } from "@/components/VerificationModal";
 import { AvatarPicker } from "@/components/AvatarPicker";
 import clsx from "clsx";
+import { verificationCopy } from "@/lib/verificationCopy";
+import type { IdentityStatus } from "@/lib/identity";
 
 const links = [
   { href: "/", label: "Map", Icon: Map },
@@ -250,52 +252,20 @@ export type VerifyBannerMode = "none" | "lapsed" | "expiring" | "blacklisted";
 
 interface VerifyBannerProps {
   mode: VerifyBannerMode | null; // null ⇒ nothing to say
-  isProbation: boolean;
-  daysLeft: number;
+  status: IdentityStatus;
   isConnected: boolean;
   onGetVerified: () => void;
 }
 
-const day = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
-
-const BANNER_COPY: Record<
-  VerifyBannerMode,
-  (p: { isProbation: boolean; daysLeft: number }) => {
-    tone: "brand" | "warn" | "danger";
-    text: string;
-    cta: string | null;
-  }
-> = {
-  none: () => ({
-    tone: "brand",
-    text: "Verification required to claim drops.",
-    cta: "Get verified",
-  }),
-  lapsed: ({ isProbation }) => ({
-    tone: "danger",
-    // They DID verify. Say so — otherwise they assume we lost it and that the
-    // app is broken. Note the short window RECURS (authCount cycles), so this is
-    // never phrased as "your first verification".
-    text: isProbation
-      ? "You're face-verified — GoodDollar just needs a re-check. New verifications only stay active for 3 days; re-verify once and it lasts 6 months."
-      : "Your GoodDollar verification has expired. Re-verify to keep claiming.",
-    cta: "Re-verify",
-  }),
-  expiring: ({ isProbation, daysLeft }) => ({
-    tone: "warn",
-    text: isProbation
-      ? `Your verification is only active for ${day(daysLeft)}. Re-verify now to lock in 6 months of claiming.`
-      : `Your GoodDollar verification expires in ${day(daysLeft)}.`,
-    cta: "Re-verify",
-  }),
-  blacklisted: () => ({
-    tone: "danger",
-    // Nothing the user can do in-app — don't dangle a "verify" button that
-    // would only fail.
-    text: "This wallet has been blocked by GoodDollar and can't claim drops. Contact GoodDollar support.",
-    cta: null,
-  }),
+// Wording comes from lib/verificationCopy, shared with every screen that
+// talks about verification; the banner only picks the tone.
+const BANNER_TONE: Record<VerifyBannerMode, "brand" | "warn" | "danger"> = {
+  none: "brand", expiring: "warn", lapsed: "danger", blacklisted: "danger",
 };
+function bannerCopy(mode: VerifyBannerMode, status: IdentityStatus) {
+  const c = verificationCopy(status);
+  return { tone: BANNER_TONE[mode], text: `${c.title}. ${c.body}`, cta: c.cta };
+}
 
 const BANNER_ICON: Record<VerifyBannerMode, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
   none: ShieldCheck,
@@ -311,8 +281,7 @@ const TONE_ICON = {
 
 export function VerifyBanner({
   mode,
-  isProbation,
-  daysLeft,
+  status,
   isConnected,
   onGetVerified,
 }: VerifyBannerProps) {
@@ -327,7 +296,7 @@ export function VerifyBanner({
     isConnected &&
     mode !== null &&
     !(dismissed && mode !== "lapsed");
-  const copy = mode ? BANNER_COPY[mode]({ isProbation, daysLeft }) : null;
+  const copy = mode ? bannerCopy(mode, status) : null;
 
   // Publish the banner's height. It wraps to two lines on a phone, so anything
   // below it (the "N drops live" pill) has to be told how tall it actually is
@@ -580,8 +549,7 @@ export function Nav() {
 
       <VerifyBanner
         mode={bannerMode}
-        isProbation={idStatus.isProbation}
-        daysLeft={idStatus.daysLeft}
+        status={idStatus}
         isConnected={isConnected}
         onGetVerified={() => setIsVerifying(true)}
       />

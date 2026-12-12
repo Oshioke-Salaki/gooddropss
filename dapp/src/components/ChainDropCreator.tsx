@@ -192,7 +192,7 @@ export function ChainDropCreator({ open, userLocation, onClose, onSuccess }: Pro
       return;
     }
     if (!identityLoading && !identityCheckFailed && !isVerified) {
-      setErrMsg(isLapsed ? "Re-verify your GoodDollar identity to drop." : "Verify your GoodDollar identity to drop.");
+      setErrMsg(isLapsed ? "Your verification has ended. Verify again to drop." : "Verify your GoodDollar identity to drop.");
       window.dispatchEvent(new CustomEvent("gd:openVerify"));
       return;
     }
@@ -586,7 +586,7 @@ export function ChainDropCreator({ open, userLocation, onClose, onSuccess }: Pro
                 >
                   {identityCheckFailed
                     ? "Couldn't check verification — retry"
-                    : isLapsed ? "Re-verify to drop" : "Verify to drop"}
+                    : isLapsed ? "Verify again to drop" : "Verify to drop"}
                 </button>
               )}
 

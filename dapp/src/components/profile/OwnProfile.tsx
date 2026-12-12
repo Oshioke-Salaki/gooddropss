@@ -18,6 +18,7 @@ import { BadgeViewer } from "./BadgeViewer";
 import { EditProfileModal } from "./EditProfileModal";
 import { InviteQrSheet } from "./InviteQrSheet";
 import { FlexOnX } from "./FlexOnX";
+import { ProgressPanel } from "./ProgressPanel";
 import { InvitedBySheet } from "@/components/referral/InviteSheets";
 import { WaitingNote, MyInviteNote } from "./ReferralNotes";
 import { useReferral } from "@/hooks/useReferral";
@@ -143,6 +144,19 @@ export function OwnProfile({ address }: { address: string }) {
           <FlexOnX address={address} />
           {shareButton("")}
         </div>
+      </div>
+
+      {/* Verification, streak, this race, what you've found, and the next badge. */}
+      <div className="mb-6">
+        <ProgressPanel
+          address={address}
+          data={data}
+          badges={badges}
+          streak={streak}
+          failed={profileError && !data}
+          onRetry={retryProfile}
+          onOpenBadge={setBadge}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.16fr] gap-6 lg:gap-12 items-start">

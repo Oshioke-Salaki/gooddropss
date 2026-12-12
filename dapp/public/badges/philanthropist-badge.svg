@@ -1,0 +1,25 @@
+<svg width="103" height="100" viewBox="0 0 103 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle cx="53" cy="50" r="50" fill="#8E2F5A"/>
+<circle cx="50" cy="50" r="50" fill="#E77BA8"/>
+<circle cx="50" cy="50" r="40" fill="#D86894"/>
+<circle cx="50" cy="50" r="40" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.2"/>
+<circle cx="50" cy="50" r="46.5" fill="none" stroke="#8E2F5A" stroke-opacity="0.22" stroke-width="1"/>
+<path d="M100 50C100 43.4339 98.7067 36.9321 96.194 30.8658C93.6812 24.7995 89.9983 19.2876 85.3553 14.6447C80.7124 10.0017 75.2004 6.31876 69.1342 3.80602C63.0679 1.29329 56.5661 0 50 0C43.4339 0 36.9321 1.29329 30.8658 3.80602C24.7995 6.31876 19.2876 10.0017 14.6447 14.6447C10.0017 19.2876 6.31876 24.7996 3.80602 30.8658C1.29329 36.9321 0 43.4339 0 50L50 50H100Z" fill="#8E2F5A" fill-opacity="0.2"/>
+<g transform="translate(2 1.6)" opacity="0.5">
+    <rect x="33" y="47" width="34" height="26" rx="2.5" fill="#8E2F5A"/>
+    <rect x="50" y="47" width="17" height="26" fill="#8E2F5A"/>
+    <rect x="31" y="40" width="38" height="9" rx="2.5" fill="#8E2F5A"/>
+    <rect x="46.5" y="40" width="7" height="33" fill="#8E2F5A"/>
+    <path d="M50 40 C42 27 31 31 35 38 C37.5 42 45 41.5 50 40 Z" fill="#8E2F5A"/>
+    <path d="M50 40 C58 27 69 31 65 38 C62.5 42 55 41.5 50 40 Z" fill="#8E2F5A"/>
+    <circle cx="50" cy="40" r="3.4" fill="#8E2F5A"/></g>
+<g>
+    <rect x="33" y="47" width="34" height="26" rx="2.5" fill="#E8453C"/>
+    <rect x="50" y="47" width="17" height="26" fill="#D0352C"/>
+    <rect x="31" y="40" width="38" height="9" rx="2.5" fill="#C42F27"/>
+    <rect x="46.5" y="40" width="7" height="33" fill="#F7CD4A"/>
+    <path d="M50 40 C42 27 31 31 35 38 C37.5 42 45 41.5 50 40 Z" fill="#F7CD4A"/>
+    <path d="M50 40 C58 27 69 31 65 38 C62.5 42 55 41.5 50 40 Z" fill="#E8B533"/>
+    <circle cx="50" cy="40" r="3.4" fill="#D39A22"/></g>
+<path transform="translate(43.94 94.59) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/><path transform="translate(56.06 94.59) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/>
+</svg>

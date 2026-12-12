@@ -28,6 +28,8 @@ export interface WallBadge {
   id: string; name: string; emoji: string; description: string;
   builtin: boolean; earned: boolean; earnedAt: number | null;
   holders: number; minted: boolean;
+  /** How far along an unearned badge is ("37 of 50"); null for one-offs. */
+  progress?: { have: number; need: number } | null;
 }
 
 /**

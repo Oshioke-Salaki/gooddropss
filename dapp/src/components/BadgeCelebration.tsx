@@ -18,9 +18,12 @@ export async function checkBadgesAfterClaim(address: string | undefined) {
     const d = await res.json();
     if (!Array.isArray(d.newlyEarned) || d.newlyEarned.length === 0) return;
     const byId = new Map((d.badges as { id: string; name: string; emoji: string }[]).map((b) => [b.id, b]));
+    // At most three in a row: a long-time player can unlock several at once
+    // (new badges credit past play), and the rest are waiting on their profile.
     const earned: EarnedBadge[] = d.newlyEarned
       .map((id: string) => byId.get(id))
-      .filter((b: EarnedBadge | undefined): b is EarnedBadge => !!b);
+      .filter((b: EarnedBadge | undefined): b is EarnedBadge => !!b)
+      .slice(0, 3);
     if (earned.length) {
       window.dispatchEvent(new CustomEvent("gd:badges-earned", { detail: { badges: earned } }));
     }

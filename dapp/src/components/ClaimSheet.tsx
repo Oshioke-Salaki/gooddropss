@@ -1,11 +1,10 @@
 "use client";
 import { GasHelpLink } from "@/components/GasHelpLink";
 import { useState, useEffect, useRef } from "react";
-import { m } from "framer-motion";
 import { useAccount } from "wagmi";
 import {
-  ArrowLeft, Check, Clock, Coins, Compass, Flag, Flame, Gift, Hourglass, IdCard, Link2, Loader2,
-  MapPin, Navigation, Puzzle, RefreshCw, Search, Star, Tag, Target, Trophy, Zap,
+  ArrowLeft, Check, Coins, Compass, Flag, Flame, Gift, Hourglass, Link2, Loader2,
+  Navigation, Puzzle, Search, Star, Tag, Target, Trophy, Zap,
   CalendarDays, Lock, Store,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -15,7 +14,6 @@ import { CLAIM_RADIUS_M } from "@/lib/contracts";
 import {
   haversineDistance,
   formatG$,
-  timeLeft,
   gpsToDeg,
   getDropRarity,
   RARITY,
@@ -44,6 +42,8 @@ import { useIdentityStatus } from "@/hooks/useIdentityStatus";
 import { useProfile } from "@/hooks/useProfile";
 import { useDropClaim } from "@/hooks/useDropClaim";
 import { useTaskInfo } from "@/hooks/useTaskInfo";
+import { DropReadiness } from "@/components/drop/DropReadiness";
+import { dropReadiness, type RowAction } from "@/lib/dropReadiness";
 
 function useCampaign(campaignId: string | null) {
   const [campaign, setCampaign] = useState<Campaign | null>(null);
@@ -243,7 +243,7 @@ export function ClaimSheet({ drop, userLocation, onClose, onSuccess, onHunt, onO
   // Not useGoodDollarProfile().isVerified — that's a bare getWhitelistedRoot()
   // check, which can't tell "never verified" from "verified but lapsed".
   const {
-    status: identity, isVerified, isLapsed, isBlacklisted, expiringSoon,
+    status: identity, isVerified, isLapsed, isBlacklisted,
     isLoading: identityLoading, checkFailed: identityCheckFailed,
     refresh: refreshIdentity,
   } = useIdentityStatus();
@@ -335,14 +335,44 @@ export function ClaimSheet({ drop, userLocation, onClose, onSuccess, onHunt, onO
     isTaskDrop && !taskUnlocked &&
     isConnected && verificationOk && isActive && !isSelfDrop && (isClose || taskShowing) && !riddleBlocked && status === "idle";
 
+  // ── Before you go ─────────────────────────────────────────────────────────
+  // "Turn on" asks the map for a fix (it owns location and its permission
+  // help); the button spins until one arrives, or for 10s at most.
+  const [locating, setLocating] = useState(false);
+  useEffect(() => { if (userLocation) setLocating(false); }, [userLocation]);
+  useEffect(() => {
+    if (!locating) return;
+    const t = setTimeout(() => setLocating(false), 10_000);
+    return () => clearTimeout(t);
+  }, [locating]);
+  const readiness = drop && parsed ? dropReadiness({
+    locating,
+    nowSec: Math.floor(Date.now() / 1000),
+    expirySec: Number(drop.expiry),
+    distanceM: distance,
+    radiusM: CLAIM_RADIUS_M,
+    signedIn: isConnected,
+    identity: identityCheckFailed ? "failed" : identityLoading ? null : identity,
+    isSelf: isSelfDrop,
+    isPrivate: parsed.isPrivate,
+    hasRiddle: parsed.hasRiddle,
+    isTask: isTaskDrop,
+    taskText,
+    eventTitle: parsed.eventId ? (eventInfo?.title ?? null) : undefined,
+  }) : [];
+  const onReadinessAction = (a: RowAction) => {
+    if (a === "signin") login();
+    else if (a === "verify") window.dispatchEvent(new CustomEvent("gd:openVerify"));
+    else if (a === "retry") void refreshIdentity();
+    else if (a === "locate") { setLocating(true); window.dispatchEvent(new CustomEvent("gd:locateMe")); }
+  };
+
   // The claim button is "active" (tappable, styled) when it can claim, when it's
   // offering a retry after an error, or when the verification read failed and the
   // tap should re-run that read.
   const btnActive = canClaim || status === "error" || identityCheckFailed || terminal || !isConnected;
   const busy = status === "claiming" || status === "gassing";
 
-  const proximityPct =
-    distance !== null ? Math.max(0, Math.min(100, (1 - distance / 500) * 100)) : 0;
 
   function handleClaim() {
     if (!claimReady || (status !== "idle" && status !== "error") || !drop || !address) return;
@@ -380,7 +410,7 @@ export function ClaimSheet({ drop, userLocation, onClose, onSuccess, onHunt, onO
     if (identityCheckFailed)   return "Couldn't check. Tap to retry";
     // Blacklisted by GoodDollar — verifying again won't help, so don't offer it.
     if (isBlacklisted)         return "Not eligible to claim";
-    if (isLapsed)              return "Re-verify to claim";
+    if (isLapsed)              return "Verify again to claim";
     if (!verificationOk)       return "Verification required";
     if (isSelfDrop)            return "Can't claim your own drop";
     if (!userLocation)         return "Enable GPS to claim";
@@ -388,17 +418,6 @@ export function ClaimSheet({ drop, userLocation, onClose, onSuccess, onHunt, onO
     if (!answerFilled)         return "Answer the riddle to claim";
     return `Claim ${formatG$(drop!.amount)} G$`;
   }
-
-  const verifyButton = (label: string) => (
-    <button
-      type="button"
-      onClick={() => window.dispatchEvent(new CustomEvent("gd:openVerify"))}
-      className="shrink-0 h-10 px-4 rounded-full bg-nav-active text-white text-sm/none cursor-pointer
-        motion-safe:transition-opacity hover:opacity-90 whitespace-nowrap"
-    >
-      {label}
-    </button>
-  );
 
   return (
     <>
@@ -465,11 +484,8 @@ export function ClaimSheet({ drop, userLocation, onClose, onSuccess, onHunt, onO
                   <ProfileAvatar address={drop.dropper} size={24} ringColor="transparent" />
                   <span className="truncate">by <UserHandle address={drop.dropper} className="text-heading" /></span>
                 </span>
-                {isActive ? (
-                  <Chip tone={flash ? "streak" : "neutral"} icon={<Clock className="w-3.5 h-3.5" strokeWidth={2} />}>
-                    {timeLeft(drop.expiry)}
-                  </Chip>
-                ) : (
+                {/* Live drops show their end time in "Before you go". */}
+                {!isActive && (
                   <Chip tone={drop.status === DROP_STATUS.Claimed ? "brand" : "danger"}>
                     {drop.status === DROP_STATUS.Claimed ? "Claimed" : "Expired"}
                   </Chip>
@@ -546,49 +562,15 @@ export function ClaimSheet({ drop, userLocation, onClose, onSuccess, onHunt, onO
               {/* ── Active state ───────────────────────────────────────────── */}
               {status !== "done" && isActive && (
                 <>
-                  {/* Proximity — hidden for own drops */}
-                  {!isSelfDrop && isClose ? (
-                    <Notice
-                      tone="brand"
-                      icon={<MapPin className="w-5 h-5" strokeWidth={1.75} />}
-                      title="You're in range"
-                      body={`${Math.round(distance!)}m away, close enough to claim.`}
-                    />
-                  ) : !isSelfDrop ? (
-                    <div className="rounded-2xl border border-line p-4">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-sm/none text-nav-muted">Distance</span>
-                        <span className="font-anta text-2xl/none text-heading">
-                          {distance !== null ? `${Math.round(distance)}m` : "—"}
-                        </span>
-                      </div>
-                      <div className="mt-3 h-2 rounded-full bg-surface overflow-hidden">
-                        <m.div
-                          animate={{ width: `${proximityPct}%` }}
-                          transition={{ duration: 0.5 }}
-                          className={`h-full rounded-full ${proximityPct > 65 ? "bg-brand" : "bg-nav-muted/40"}`}
-                        />
-                      </div>
-                      <p className="mt-3 text-xs/none text-nav-muted text-center">
-                        Must be within {CLAIM_RADIUS_M}m to claim
-                      </p>
-                    </div>
-                  ) : null}
-
-                  {/* Shop-reward heads-up: what to do, before they set off, so
-                      nothing is a surprise at the counter. Once they're in
-                      range, the code panel (TaskUnlock) takes over. */}
-                  {isTaskDrop && !isSelfDrop && !isClose && !taskUnlocked && !taskShowing && (
-                    <Notice
-                      icon={<Gift className="w-5 h-5" strokeWidth={1.75} />}
-                      title={taskText ? `Shop reward: ${taskText}` : "Shop reward"}
-                      body={
-                        !isConnected ? "Sign in and verify once before you go. At the shop, do the task and show your code. Your G$ arrives the moment they approve."
-                        : !isVerified && !identityLoading ? "Verify once before you go (below). At the shop, do the task and show your code. Your G$ arrives the moment they approve."
-                        : "At the shop, do the task and show the code that appears here. Your G$ arrives the moment they approve."
-                      }
-                    />
-                  )}
+                  {/* Before you go: end time, distance, who can claim (checked
+                      against them) and anything to do at the spot, so nobody
+                      travels for a drop they can't get. */}
+                  <DropReadiness
+                    rows={readiness}
+                    distanceM={distance}
+                    onAction={onReadinessAction}
+                    busyAction={locating ? "locate" : null}
+                  />
 
                   {/* Walk there / Hunt */}
                   {!isSelfDrop && !isClose && (
@@ -746,57 +728,9 @@ export function ClaimSheet({ drop, userLocation, onClose, onSuccess, onHunt, onO
 
                   <SafetyNote />
 
-                  {/* Verification — three states, three messages. A user who
-                      already did the face scan must never be told to "verify".
-                      Hidden while the check is still loading so verified hunters
-                      don't see a false verify card during the on-chain read. */}
-                  {isConnected && !isVerified && !isBlacklisted && !identityLoading && (
-                    <Notice
-                      tone={isLapsed ? "danger" : "neutral"}
-                      icon={isLapsed ? <RefreshCw className="w-5 h-5" strokeWidth={1.75} /> : <IdCard className="w-5 h-5" strokeWidth={1.75} />}
-                      title={isLapsed ? "Re-verify to claim" : "Verify to claim"}
-                      body={
-                        isLapsed
-                          ? (identity.isProbation
-                              ? "You're face-verified. GoodDollar just needs a re-check: new verifications stay active for 3 days; re-verify once and it lasts 6 months."
-                              : "Your GoodDollar verification has expired. Re-verify to start claiming again.")
-                          : "One-time GoodDollar face check confirms you're a real human. Takes a minute."
-                      }
-                      action={verifyButton(isLapsed ? "Re-verify" : "Verify")}
-                    />
-                  )}
-
-                  {/* Verified, but the clock is running out — on the 3-day rung
-                      this is the last chance to keep the account alive. */}
-                  {isConnected && isVerified && expiringSoon && (
-                    <Notice
-                      tone="streak"
-                      icon={<Hourglass className="w-5 h-5" strokeWidth={1.75} />}
-                      title={
-                        identity.daysLeft === 0
-                          ? "Verification expires today"
-                          : `Verification expires in ${identity.daysLeft} day${identity.daysLeft === 1 ? "" : "s"}`
-                      }
-                      body={
-                        identity.isProbation
-                          ? "Re-verify once now to lock in 6 months of claiming."
-                          : "Re-verify to keep claiming without interruption."
-                      }
-                      action={verifyButton("Re-verify")}
-                    />
-                  )}
                 </>
               )}
 
-              {/* Flash urgency notice */}
-              {isActive && flash && status !== "done" && (
-                <Notice
-                  tone="streak"
-                  icon={<Zap className="w-5 h-5" strokeWidth={1.75} />}
-                  title={`Flash drop, ${timeLeft(drop.expiry)} left`}
-                  body="Expires very soon. Hurry."
-                />
-              )}
 
               {/* Inactive state */}
               {!isActive && status !== "done" && (

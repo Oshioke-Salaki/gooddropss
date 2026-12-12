@@ -211,11 +211,11 @@ export function ShopReward({
   } else if (!identity.isVerified) {
     gate = (
       <GateNote
-        title={identity.isLapsed ? "Re-verify to get this reward" : "Verify to get this reward"}
+        title={identity.isLapsed ? "Verify again to get this reward" : "Verify to get this reward"}
         body="Shop rewards are for verified GoodDollar members. It takes a minute, once."
         action={
           <SmallButton onClick={() => window.dispatchEvent(new CustomEvent("gd:openVerify"))}>
-            {identity.isLapsed ? "Re-verify" : "Verify"}
+            {identity.isLapsed ? "Verify again" : "Verify"}
           </SmallButton>
         }
       />

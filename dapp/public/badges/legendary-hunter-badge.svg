@@ -1,0 +1,27 @@
+<svg width="103" height="100" viewBox="0 0 103 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle cx="53" cy="50" r="50" fill="#3E2463"/>
+<circle cx="50" cy="50" r="50" fill="#7B4FC0"/>
+<circle cx="50" cy="50" r="40" fill="#6A40AE"/>
+<circle cx="50" cy="50" r="40" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.2"/>
+<circle cx="50" cy="50" r="46.5" fill="none" stroke="#3E2463" stroke-opacity="0.22" stroke-width="1"/>
+<path d="M100 50C100 43.4339 98.7067 36.9321 96.194 30.8658C93.6812 24.7995 89.9983 19.2876 85.3553 14.6447C80.7124 10.0017 75.2004 6.31876 69.1342 3.80602C63.0679 1.29329 56.5661 0 50 0C43.4339 0 36.9321 1.29329 30.8658 3.80602C24.7995 6.31876 19.2876 10.0017 14.6447 14.6447C10.0017 19.2876 6.31876 24.7996 3.80602 30.8658C1.29329 36.9321 0 43.4339 0 50L50 50H100Z" fill="#3E2463" fill-opacity="0.2"/>
+<g transform="translate(2 1.6)" opacity="0.5">
+    <path d="M30 33 H37 V39 C37 44 34 46 31 46 C27 46 26 41 30 33 Z" fill="none" stroke="#3E2463" stroke-width="3.6"/>
+    <path d="M70 33 H63 V39 C63 44 66 46 69 46 C73 46 74 41 70 33 Z" fill="none" stroke="#3E2463" stroke-width="3.6"/>
+    <path d="M36 29 H64 V41 C64 51 58 57 50 57 C42 57 36 51 36 41 Z" fill="#3E2463"/>
+    <path d="M50 29 H64 V41 C64 51 58 57 50 57 Z" fill="#3E2463"/>
+    <path d="M50 35.5 l2.3 4.6 5.1.7 -3.7 3.6 .9 5.1 -4.6 -2.4 -4.6 2.4 .9 -5.1 -3.7 -3.6 5.1 -.7z" fill="#3E2463"/>
+    <rect x="46.5" y="56" width="7" height="8" fill="#3E2463"/>
+    <rect x="38" y="63" width="24" height="9" rx="2.5" fill="#3E2463"/>
+    <rect x="42" y="66" width="16" height="3" rx="1.5" fill="#3E2463"/></g>
+<g>
+    <path d="M30 33 H37 V39 C37 44 34 46 31 46 C27 46 26 41 30 33 Z" fill="none" stroke="#E0A92A" stroke-width="3.6"/>
+    <path d="M70 33 H63 V39 C63 44 66 46 69 46 C73 46 74 41 70 33 Z" fill="none" stroke="#E0A92A" stroke-width="3.6"/>
+    <path d="M36 29 H64 V41 C64 51 58 57 50 57 C42 57 36 51 36 41 Z" fill="#F7CD4A"/>
+    <path d="M50 29 H64 V41 C64 51 58 57 50 57 Z" fill="#E8B533"/>
+    <path d="M50 35.5 l2.3 4.6 5.1.7 -3.7 3.6 .9 5.1 -4.6 -2.4 -4.6 2.4 .9 -5.1 -3.7 -3.6 5.1 -.7z" fill="#FFF4C9"/>
+    <rect x="46.5" y="56" width="7" height="8" fill="#D39A22"/>
+    <rect x="38" y="63" width="24" height="9" rx="2.5" fill="#6B4416"/>
+    <rect x="42" y="66" width="16" height="3" rx="1.5" fill="#F7CD4A"/></g>
+<path transform="translate(26.86 88.60) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/><path transform="translate(38.00 93.37) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/><path transform="translate(50.00 95.00) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/><path transform="translate(62.00 93.37) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/><path transform="translate(73.14 88.60) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/>
+</svg>

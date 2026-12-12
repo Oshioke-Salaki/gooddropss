@@ -1,0 +1,25 @@
+<svg width="103" height="100" viewBox="0 0 103 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle cx="53" cy="50" r="50" fill="#7E8590"/>
+<circle cx="50" cy="50" r="50" fill="#C9CED6"/>
+<circle cx="50" cy="50" r="40" fill="#B5BBC5"/>
+<circle cx="50" cy="50" r="40" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.2"/>
+<circle cx="50" cy="50" r="46.5" fill="none" stroke="#7E8590" stroke-opacity="0.22" stroke-width="1"/>
+<path d="M100 50C100 43.4339 98.7067 36.9321 96.194 30.8658C93.6812 24.7995 89.9983 19.2876 85.3553 14.6447C80.7124 10.0017 75.2004 6.31876 69.1342 3.80602C63.0679 1.29329 56.5661 0 50 0C43.4339 0 36.9321 1.29329 30.8658 3.80602C24.7995 6.31876 19.2876 10.0017 14.6447 14.6447C10.0017 19.2876 6.31876 24.7996 3.80602 30.8658C1.29329 36.9321 0 43.4339 0 50L50 50H100Z" fill="#7E8590" fill-opacity="0.2"/>
+<g transform="translate(2 1.6)" opacity="0.5">
+    <path d="M26 34 L40 29 L58 35 L74 29 L74 66 L58 72 L40 66 L26 71 Z" fill="#7E8590"/>
+    <path d="M40 29 L58 35 L58 72 L40 66 Z" fill="#7E8590"/>
+    <path d="M26 34 L40 29 L40 66 L26 71 Z" fill="#7E8590"/>
+    <path d="M31 61 Q38 50 45 55 T57 48" fill="none" stroke="#7E8590" stroke-width="2.4" stroke-dasharray="3.2 3" stroke-linecap="round"/>
+    <path d="M60 39 L68 47 M68 39 L60 47" stroke="#7E8590" stroke-width="4.2" stroke-linecap="round"/>
+    <circle cx="33" cy="41" r="4.2" fill="none" stroke="#7E8590" stroke-width="1.4"/>
+    <path d="M33 37.5 L34 41 L33 44.5 L32 41 Z" fill="#7E8590"/></g>
+<g>
+    <path d="M26 34 L40 29 L58 35 L74 29 L74 66 L58 72 L40 66 L26 71 Z" fill="#F6E7BE"/>
+    <path d="M40 29 L58 35 L58 72 L40 66 Z" fill="#E9D49C"/>
+    <path d="M26 34 L40 29 L40 66 L26 71 Z" fill="#F9EFD3"/>
+    <path d="M31 61 Q38 50 45 55 T57 48" fill="none" stroke="#9C5B2E" stroke-width="2.4" stroke-dasharray="3.2 3" stroke-linecap="round"/>
+    <path d="M60 39 L68 47 M68 39 L60 47" stroke="#D2392E" stroke-width="4.2" stroke-linecap="round"/>
+    <circle cx="33" cy="41" r="4.2" fill="none" stroke="#9C5B2E" stroke-width="1.4"/>
+    <path d="M33 37.5 L34 41 L33 44.5 L32 41 Z" fill="#D2392E"/></g>
+<path transform="translate(43.94 94.59) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/><path transform="translate(56.06 94.59) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/>
+</svg>

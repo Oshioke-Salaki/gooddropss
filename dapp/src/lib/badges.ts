@@ -36,7 +36,16 @@ export type BadgeRule =
   | { type: "claimed_drop_in"; dropIds: string[] }          // event/quest sets
   | { type: "claimed_near"; lat: number; lng: number; radiusM: number } // venue
   | { type: "campaign_claims"; campaignId: string; n: number }
-  | { type: "streak_at_least"; n: number };
+  | { type: "streak_at_least"; n: number }
+  // Dec 2026 additions
+  | { type: "gd_dropped_at_least"; g: number }                    // hid ≥ g G$ in total
+  | { type: "claimed_riddle" }                                     // solved a riddle drop
+  | { type: "found_by_distinct"; n: number }                       // your drops found by n different people
+  | { type: "found_and_hid"; n: number }                           // found n AND hid n
+  | { type: "drop_found_within"; seconds: number }                 // one of yours found this fast
+  | { type: "small_drops_at_least"; g: number; n: number }         // hid n drops under g G$
+  | { type: "created_event_drop" }                                 // hid a drop for an event
+  | { type: "claimed_places_at_least"; n: number; apartM: number };// found drops in n places this far apart
 
 export interface BadgeDef {
   id: string;            // stable slug; custom defs must not collide with builtins
@@ -73,6 +82,25 @@ export const BUILTIN_BADGES: BadgeDef[] = [
   { id: "hunt-machine",  name: "Hunt Machine",  emoji: "💯", description: "Claimed 50 drops",                   rule: { type: "claims_at_least", n: 50 },            builtin: true },
   { id: "money-magnet",  name: "Money Magnet",  emoji: "🧲", description: "Found 1,000+ G$ in total",           rule: { type: "gd_claimed_at_least", g: 1000 },      builtin: true },
   { id: "on-fire",       name: "On Fire",       emoji: "🔥", description: "Reached a 7-day hunting streak",     rule: { type: "streak_at_least", n: 7 },             builtin: true },
+  // ── Dec 2026: more to chase. Ladders (finds, hiding, G$ found, streaks) so
+  // the next badge is always in sight, and feats that reward the ways people
+  // actually play. Appended only: ids are hashed on-chain and never change.
+  { id: "centurion",        name: "Centurion",        emoji: "🏅", description: "Found 100 drops",                                rule: { type: "claims_at_least", n: 100 },                         builtin: true },
+  { id: "legendary-hunter", name: "Legendary Hunter", emoji: "🏆", description: "Found 250 drops",                                rule: { type: "claims_at_least", n: 250 },                         builtin: true },
+  { id: "patron",           name: "Patron",           emoji: "🎁", description: "Hid 50 drops for other people",                  rule: { type: "drops_at_least", n: 50 },                           builtin: true },
+  { id: "philanthropist",   name: "Philanthropist",   emoji: "💝", description: "Hid 100 drops for other people",                 rule: { type: "drops_at_least", n: 100 },                          builtin: true },
+  { id: "gold-rush",        name: "Gold Rush",        emoji: "🪙", description: "Found 5,000 G$ in total",                        rule: { type: "gd_claimed_at_least", g: 5000 },                    builtin: true },
+  { id: "mother-lode",      name: "Mother Lode",      emoji: "💰", description: "Found 25,000 G$ in total",                       rule: { type: "gd_claimed_at_least", g: 25000 },                   builtin: true },
+  { id: "unstoppable",      name: "Unstoppable",      emoji: "🔥", description: "Reached a 14-day hunting streak",                rule: { type: "streak_at_least", n: 14 },                          builtin: true },
+  { id: "iron-hunter",      name: "Iron Hunter",      emoji: "🛡️", description: "Reached a 30-day hunting streak",                rule: { type: "streak_at_least", n: 30 },                          builtin: true },
+  { id: "the-riddler",      name: "The Riddler",      emoji: "❓", description: "Solved a riddle drop",                            rule: { type: "claimed_riddle" },                                  builtin: true },
+  { id: "crowd-pleaser",    name: "Crowd Pleaser",    emoji: "🎉", description: "Your drops were found by 25 different hunters",  rule: { type: "found_by_distinct", n: 25 },                        builtin: true },
+  { id: "full-cycle",       name: "Full Cycle",       emoji: "🔄", description: "Found 10 drops and hid 10",                       rule: { type: "found_and_hid", n: 10 },                            builtin: true },
+  { id: "beacon",           name: "Beacon",           emoji: "🗼", description: "One of your drops was found within 10 minutes",  rule: { type: "drop_found_within", seconds: 600 },                 builtin: true },
+  { id: "endless-well",     name: "Endless Well",     emoji: "⛲", description: "Hid 5,000 G$ in total",                          rule: { type: "gd_dropped_at_least", g: 5000 },                    builtin: true },
+  { id: "micro-funder",     name: "Micro Funder",     emoji: "🌱", description: "Hid 20 small drops (under 20 G$ each)",           rule: { type: "small_drops_at_least", g: 20, n: 20 },              builtin: true },
+  { id: "event-host",       name: "Event Host",       emoji: "🎟️", description: "Hid a drop for an event",                         rule: { type: "created_event_drop" },                              builtin: true },
+  { id: "wanderer",         name: "Wanderer",         emoji: "🧭", description: "Found drops in 5 places at least 2 km apart",     rule: { type: "claimed_places_at_least", n: 5, apartM: 2000 },     builtin: true },
 ];
 
 const BUILTIN_IDS = new Set(BUILTIN_BADGES.map((b) => b.id));
@@ -133,8 +161,62 @@ export function ruleSatisfied(rule: BadgeRule, s: BadgeInputs): boolean {
       const n = s.claimed.filter((d) => parseDropHint(d.hint).campaignId === rule.campaignId).length;
       return n >= rule.n;
     }
+    case "gd_dropped_at_least":
+    case "claimed_riddle":
+    case "found_by_distinct":
+    case "found_and_hid":
+    case "drop_found_within":
+    case "small_drops_at_least":
+    case "created_event_drop":
+    case "claimed_places_at_least": {
+      const p = ruleProgress(rule, s);
+      return p !== null && p.have >= p.need;
+    }
     default:
       return false; // unknown rule (defs from a newer version) — never award blind
+  }
+}
+
+/** Places: count finds that are at least `apartM` from every place already counted. */
+function distinctPlaces(drops: Drop[], apartM: number): number {
+  const places: [number, number][] = [];
+  for (const d of drops) {
+    const lat = gpsToDeg(d.lat), lng = gpsToDeg(d.lng);
+    if (lat === 0 && lng === 0) continue; // private drops hide coords
+    if (places.every(([a, b]) => haversineM(lat, lng, a, b) >= apartM)) places.push([lat, lng]);
+  }
+  return places.length;
+}
+
+export interface BadgeProgress { have: number; need: number }
+
+/**
+ * How far along a rule someone is, for "your next badge" (null when the rule
+ * is a one-off with no meaningful count, like a fast claim).
+ */
+export function ruleProgress(rule: BadgeRule, s: BadgeInputs): BadgeProgress | null {
+  const sum = (ds: Drop[]) => ds.reduce((t, d) => t + toG(d.amount), 0);
+  switch (rule.type) {
+    case "first_claim":          return { have: Math.min(1, s.claimed.length), need: 1 };
+    case "first_drop":           return { have: Math.min(1, s.created.length), need: 1 };
+    case "claims_at_least":      return { have: s.claimed.length, need: rule.n };
+    case "drops_at_least":       return { have: s.created.length, need: rule.n };
+    case "gd_claimed_at_least":  return { have: sum(s.claimed), need: rule.g };
+    case "gd_dropped_at_least":  return { have: sum(s.created), need: rule.g };
+    case "streak_at_least":      return { have: s.bestStreak, need: rule.n };
+    case "claimed_riddle":       return { have: s.claimed.some((d) => parseDropHint(d.hint).hasRiddle) ? 1 : 0, need: 1 };
+    case "created_event_drop":   return { have: s.created.some((d) => !!parseDropHint(d.hint).eventId) ? 1 : 0, need: 1 };
+    case "found_by_distinct": {
+      const zero = "0x0000000000000000000000000000000000000000";
+      const who = new Set(s.created.filter((d) => d.status === 1 && d.claimer && d.claimer.toLowerCase() !== zero).map((d) => d.claimer.toLowerCase()));
+      return { have: who.size, need: rule.n };
+    }
+    case "found_and_hid":        return { have: Math.min(s.claimed.length, s.created.length), need: rule.n };
+    case "drop_found_within":
+      return { have: s.created.some((d) => d.status === 1 && d.claimedAt > 0 && d.createdAt > 0 && d.claimedAt - d.createdAt <= rule.seconds) ? 1 : 0, need: 1 };
+    case "small_drops_at_least": return { have: s.created.filter((d) => toG(d.amount) < rule.g).length, need: rule.n };
+    case "claimed_places_at_least": return { have: distinctPlaces(s.claimed, rule.apartM), need: rule.n };
+    default: return null;
   }
 }
 
@@ -171,6 +253,21 @@ export function isValidRule(r: unknown): r is BadgeRule {
     case "campaign_claims":
       return typeof rule.campaignId === "string" && (rule.campaignId as string).length > 0 &&
         typeof rule.n === "number" && (rule.n as number) >= 1;
+    case "claimed_riddle":
+    case "created_event_drop":
+      return true;
+    case "gd_dropped_at_least":
+      return typeof rule.g === "number" && rule.g >= 1 && rule.g <= 1e9;
+    case "found_by_distinct":
+    case "found_and_hid":
+      return typeof rule.n === "number" && rule.n >= 1 && rule.n <= 100000;
+    case "drop_found_within":
+      return typeof rule.seconds === "number" && rule.seconds >= 10 && rule.seconds <= 86_400;
+    case "small_drops_at_least":
+      return typeof rule.g === "number" && rule.g >= 1 && typeof rule.n === "number" && rule.n >= 1 && rule.n <= 100000;
+    case "claimed_places_at_least":
+      return typeof rule.n === "number" && rule.n >= 1 && rule.n <= 1000 &&
+        typeof rule.apartM === "number" && rule.apartM >= 100 && rule.apartM <= 1_000_000;
     default:
       return false;
   }

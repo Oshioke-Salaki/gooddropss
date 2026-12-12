@@ -6,9 +6,8 @@ import { useSponsoredWrite } from "@/lib/useSponsoredWrite";
 import { useAuth } from "@/hooks/useAuth";
 import { useEventSummary, eventStartLabel } from "@/hooks/useEventSummary";
 import {
-  Navigation, Copy, Share2, Check, ArrowLeft, Search, Lock, Link2, Trophy, Zap, Clock,
-  Hourglass, Puzzle, Crosshair, IdCard, RefreshCw, Loader2, Coins, MapPinOff, Handshake,
-  Mail, MapPin, PartyPopper, CalendarDays,
+  Navigation, Copy, Share2, Check, ArrowLeft, Search, Lock, Link2, Trophy, Zap, Hourglass, Puzzle, Crosshair, RefreshCw, Loader2, Coins, MapPinOff, Handshake,
+  Mail, PartyPopper, CalendarDays,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { loadDrop } from "@/lib/loadDrop";
@@ -20,7 +19,7 @@ import { ensureGasForClaim } from "@/lib/ensureGas";
 import { GOOD_DROPS_ADDRESS, GOOD_DROPS_ABI, CLAIM_RADIUS_M } from "@/lib/contracts";
 import {
   formatG$, gpsToDeg, getDropRarity, RARITY,
-  haversineDistance, timeLeft, isFlashDrop,
+  haversineDistance, isFlashDrop,
   parseDropHint, openGoogleMapsWalking, shortAddr, formatUsdApprox,
 } from "@/lib/utils";
 import { SafetyNote } from "@/components/SafetyNote";
@@ -41,6 +40,8 @@ import { fireChestReward } from "@/components/ChestReward";
 import { DROP_STATUS, type Drop, type Campaign } from "@/types";
 import { track, claimFailReason } from "@/lib/analytics";
 import { shareOrCopy } from "@/lib/share";
+import { DropReadiness } from "@/components/drop/DropReadiness";
+import { dropReadiness, type RowAction } from "@/lib/dropReadiness";
 
 // ── Fetch campaign for sponsored drops ────────────────────────────────────────
 function useCampaign(campaignId: string | null) {
@@ -81,6 +82,7 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
   const [loadErr,    setLoadErr]    = useState(false);
   const [reloadKey,  setReloadKey]  = useState(0);
   const [gpsDenied,  setGpsDenied]  = useState(false);
+  const [locating,   setLocating]   = useState(false); // "Turn on" in Before you go
   const [taskUnlocked, setTaskUnlocked] = useState(false);
   const [taskShowing,  setTaskShowing]  = useState(false);
   const autoClaimPending = useRef(false);
@@ -106,7 +108,7 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
   // can't tell "never verified" from "verified but lapsed", and this is the page
   // behind every QR code and share link — the first thing a migrating user sees.
   const {
-    status: identity, isVerified, isLapsed, isBlacklisted, expiringSoon,
+    status: identity, isVerified, isLapsed, isBlacklisted,
     isLoading: identityLoading, checkFailed: identityCheckFailed,
     refresh: refreshIdentity,
   } = useIdentityStatus();
@@ -372,7 +374,6 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
 
   const distance     = userLoc ? haversineDistance(userLoc.lat, userLoc.lng, dropLat, dropLng) : null;
   const isClose      = distance !== null && distance <= CLAIM_RADIUS_M;
-  const proximityPct = distance !== null ? Math.max(0, Math.min(100, (1 - distance / 500) * 100)) : 0;
 
   // Riddle gating — mirrors ClaimSheet exactly. If we already hold the lock the
   // riddle is behind us, so a retry mustn't demand the answer again.
@@ -394,6 +395,39 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
   // Shop task drops: do the task and get scanned before the claim will sign
   // (same rule as the map's sheet).
   const isTaskDrop = !!parsedHint?.taskMerchantId;
+
+  // ── Before you go ─────────────────────────────────────────────────────────
+  const locate = () => {
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setGpsDenied(false); setUserLoc({ lat: p.coords.latitude, lng: p.coords.longitude }); setLocating(false); },
+      (err) => { if (err.code === err.PERMISSION_DENIED) setGpsDenied(true); setLocating(false); },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
+    );
+  };
+  const readiness = dropReadiness({
+    nowSec: Math.floor(Date.now() / 1000),
+    expirySec: Number(drop.expiry),
+    distanceM: distance,
+    radiusM: CLAIM_RADIUS_M,
+    // The page watches location from the start: until a fix or a refusal, it's on its way.
+    locating: locating || (!userLoc && !gpsDenied),
+    locationDenied: gpsDenied,
+    signedIn: isConnected,
+    identity: identityCheckFailed ? "failed" : identityLoading ? null : identity,
+    isSelf,
+    isPrivate: !!parsedHint?.isPrivate,
+    hasRiddle: !!parsedHint?.hasRiddle,
+    isTask: isTaskDrop,
+    eventTitle: parsedHint?.eventId ? (eventInfo?.title ?? null) : undefined,
+  });
+  const onReadinessAction = (a: RowAction) => {
+    if (a === "signin") login();
+    else if (a === "verify") setIsVerifying(true);
+    else if (a === "retry") void refreshIdentity();
+    else if (a === "locate") locate();
+  };
   const showTaskUnlock =
     isTaskDrop && !taskUnlocked && isConnected && verificationOk && isActive && !isSelf &&
     (isClose || taskShowing) && !riddleBlocked && status === "idle";
@@ -422,7 +456,7 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
     if (identityLoading)       return "Checking verification…";
     if (identityCheckFailed)   return "Couldn't check — tap to retry";
     if (isBlacklisted)         return "Not eligible to claim";
-    if (isLapsed)              return "Re-verify to claim";
+    if (isLapsed)              return "Verify again to claim";
     if (!verificationOk)       return "Verification required";
     if (isSelf)                return "This is your own drop";
     if (!userLoc)              return gpsDenied ? "Turn on location to claim" : "Finding your location…";
@@ -529,7 +563,6 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
             </Tag>
           </Link>
         )}
-        {isActive && <Tag><Clock className="w-3.5 h-3.5" /> {timeLeft(drop.expiry)}</Tag>}
         {isClaimed && <Tag><Check className="w-3.5 h-3.5" /> Claimed</Tag>}
         {isExpired && !isClaimed && <Tag tone="danger">Expired</Tag>}
       </div>
@@ -655,25 +688,9 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
     )
   ) : isActive ? (
     <section className={CARD}>
-      {/* Proximity meter */}
-      <div className="flex items-center justify-between gap-3 text-sm/none">
-        <span className="flex items-center gap-2 text-heading">
-          <MapPin className="w-4 h-4" strokeWidth={2} /> Distance
-        </span>
-        <span className={isClose ? "text-brand" : "text-nav-muted"}>
-          {!userLoc ? (gpsDenied ? "Location off" : "Locating…")
-            : distance === null ? "…"
-            : isClose ? `${Math.round(distance)}m — in range`
-            : `${Math.round(distance)}m away`}
-        </span>
-      </div>
-      <div className="mt-3 h-2 rounded-full bg-surface overflow-hidden" aria-hidden>
-        <div
-          className={`h-full rounded-full motion-safe:transition-[width] duration-500 ${isClose ? "bg-brand" : "bg-nav-controls"}`}
-          style={{ width: `${proximityPct}%` }}
-        />
-      </div>
-      <p className="text-xs/none text-nav-muted mt-2 text-right">Must be within {CLAIM_RADIUS_M}m</p>
+      {/* Before you go: end time, distance, who can claim (checked against
+          them) and anything to do at the spot. Same checklist as the map sheet. */}
+      <DropReadiness rows={readiness} distanceM={distance} onAction={onReadinessAction} busyAction={locating ? "locate" : null} />
 
       <div className="mt-6 flex flex-col gap-3">
         {/* Block non-target users for targeted private drops */}
@@ -840,39 +857,6 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
           </>
         )}
 
-        {/* Verification — never tell someone who already did the face scan that
-            they aren't verified. Lapsed and never-verified are different things.
-            Hidden while the check loads so verified hunters don't see it flash. */}
-        {isConnected && !isVerified && !isBlacklisted && !identityLoading && (
-          <NudgeRow
-            icon={isLapsed ? <RefreshCw className="w-5 h-5" strokeWidth={1.75} /> : <IdCard className="w-5 h-5" strokeWidth={1.75} />}
-            tone={isLapsed ? "danger" : "neutral"}
-            title={isLapsed ? "Re-verify to claim" : "Verify to claim"}
-            body={isLapsed
-              ? (identity.isProbation
-                  ? "You're face-verified — GoodDollar just needs a re-check. New verifications only stay active for 3 days; re-verify once and it lasts 6 months."
-                  : "Your GoodDollar verification has expired. Re-verify to start claiming again.")
-              : "One-time GoodDollar face check confirms you're a real human. Takes a minute."}
-            cta={isLapsed ? "Re-verify" : "Verify"}
-            onClick={() => setIsVerifying(true)}
-          />
-        )}
-
-        {/* Verified but running out — the 3-day rung gives almost no warning. */}
-        {isConnected && isVerified && expiringSoon && (
-          <NudgeRow
-            icon={<Hourglass className="w-5 h-5" strokeWidth={1.75} />}
-            tone="streak"
-            title={identity.daysLeft === 0
-              ? "Verification expires today"
-              : `Verification expires in ${identity.daysLeft} day${identity.daysLeft === 1 ? "" : "s"}`}
-            body={identity.isProbation
-              ? "Re-verify once now to lock in 6 months of claiming."
-              : "Re-verify to keep claiming without interruption."}
-            cta="Re-verify"
-            onClick={() => setIsVerifying(true)}
-          />
-        )}
       </div>
     </section>
   ) : (
@@ -991,40 +975,6 @@ function Tag({
     <span className={`inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-xs/none ${look}`}>
       {children}
     </span>
-  );
-}
-
-/** Icon-circle + two lines + pill action, for the verification nudges. */
-function NudgeRow({
-  icon, tone, title, body, cta, onClick,
-}: {
-  icon: React.ReactNode;
-  tone: "neutral" | "danger" | "streak";
-  title: string;
-  body: string;
-  cta: string;
-  onClick: () => void;
-}) {
-  const bg = { neutral: "bg-surface", danger: "bg-[#FFF0F0]", streak: "bg-streak-bg" }[tone];
-  const fg = { neutral: "text-heading", danger: "text-danger", streak: "text-streak" }[tone];
-  return (
-    <div className={`rounded-2xl ${bg} p-4 flex flex-col sm:flex-row sm:items-center gap-3`}>
-      <span className={`w-11.5 h-11.5 rounded-full bg-white flex items-center justify-center shrink-0 ${fg}`}>
-        {icon}
-      </span>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm/none text-heading">{title}</p>
-        <p className="text-xs/[140%] text-nav-muted mt-2">{body}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onClick}
-        className="shrink-0 h-10 px-4 rounded-full bg-nav-active text-white text-sm/none cursor-pointer
-          motion-safe:transition-opacity hover:opacity-90 whitespace-nowrap"
-      >
-        {cta}
-      </button>
-    </div>
   );
 }
 

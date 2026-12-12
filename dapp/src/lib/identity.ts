@@ -61,11 +61,13 @@ export interface IdentityStatus {
   /** Days remaining before it lapses. 0 when already lapsed. */
   daysLeft:      number;
   daysSinceAuth: number;
+  /** When the current window ends (unix seconds), or null if never verified. */
+  verifiedUntil: number | null;
 }
 
 export const NONE: IdentityStatus = {
   state: "none", root: null, isProbation: false,
-  windowDays: 0, daysLeft: 0, daysSinceAuth: 0,
+  windowDays: 0, daysLeft: 0, daysSinceAuth: 0, verifiedUntil: null,
 };
 
 // The ladder is immutable in practice; read it once per page load.
@@ -170,6 +172,7 @@ export async function readIdentityStatus(
     windowDays,
     daysLeft,
     daysSinceAuth,
+    verifiedUntil: Number(dateAuthenticated) + windowDays * 86_400,
   };
 }
 

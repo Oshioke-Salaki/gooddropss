@@ -1182,3 +1182,55 @@ card's words, numbers and tags.
   actions. More unlock tomorrow, or ask for a small top-up in the GoodDrops
   Telegram community to keep going now." That covers drops, finds, sends,
   take-backs and cash-outs.
+
+## 32. Before you go, one verification story, and your progress
+
+**Before you go** (`lib/dropReadiness.ts`, `components/drop/DropReadiness.tsx`).
+Player feedback: show the rules before people travel. The drop sheet and the
+full drop page now open with a short checklist:
+- **When it ends**: "Ends today at 3:00 pm", orange in the last hour.
+- **How close you must be**: "Claim within 100 m", with your distance and a bar
+  that fills as you walk in. It says "Finding where you are…" while location
+  is on its way and "Location is blocked" (with how to allow it) when the
+  browser refused. "Turn on" asks the map for a fix.
+- **Who can claim, checked against you**: "You can claim this" for a verified
+  hunter, or Sign in / Verify / Verify again / Retry; "You hid this one" for
+  your own drop.
+- **What happens at the spot**: riddle, shop task, event or private drop, when
+  they apply.
+
+The header says "2 of 3 ready", "Set to go" or "Ready to claim". It replaces
+the old time chip, distance meter, "in range" notice, shop heads-up, flash
+notice and both verification notices.
+
+**One verification story** (`lib/verificationCopy.ts`). Every screen (nav
+banner, drop sheet, drop page, drop creators, shop rewards, event join) says
+the same thing: a first verification lasts 3 days, after that 6 months. It
+shows a date ("Verified until 11 Apr 2027") rather than a countdown, and says
+"Verify again" instead of "re-verify". `IdentityStatus.verifiedUntil` carries
+the exact end.
+
+**Your progress** (`components/profile/ProgressPanel.tsx`), at the top of your
+profile:
+- verification and its date;
+- your streak, toward the next streak goal (7, 14, 30 days);
+- your place in this race;
+- G$ and drops found;
+- the badge you're closest to, with a bar ("Centurion, 37 of 100").
+
+Every tile has its own loading, empty and error state, so one slow source never
+blanks the rest. Locked badges show the same progress in their detail sheet.
+
+**More badges** (`lib/badges.ts`): 16 new, 27 in all.
+- New ladder steps: Centurion (100 finds) and Legendary Hunter (250); Patron
+  (50 hidden) and Philanthropist (100); Gold Rush (5,000 G$ found) and Mother
+  Lode (25,000); Unstoppable (14-day streak) and Iron Hunter (30).
+- Feats: The Riddler, Crowd Pleaser (25 different finders), Full Cycle (find
+  10, hide 10), Beacon (found within 10 minutes), Endless Well (5,000 G$
+  hidden), Micro Funder (20 small drops), Event Host and Wanderer (5 places
+  2 km apart).
+
+They credit past play. Every badge has art: the eight illustrated pieces that
+were waiting for a badge, plus medallions from `scripts/badge-art.mjs` for the
+rest (struck-coin edge, tier stars along the rim). The badges API returns each
+badge's progress, and a celebration shows at most three badges at once.

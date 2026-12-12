@@ -19,13 +19,24 @@ export const BADGE_ART: Record<string, string> = {
   pioneer: "/badges/territory-maker-badge.svg",
   // honey jar — "found 1,000+ G$ in total"
   "money-magnet": "/badges/honey-pot-badge.svg",
+  // Dec 2026: the illustrated pieces that were waiting for a badge.
+  "the-riddler": "/badges/the-riddler-badge.svg",
+  "crowd-pleaser": "/badges/crowd-pleaser-badge.svg",
+  "full-cycle": "/badges/full-cycle-badge.svg",
+  beacon: "/badges/beacon-of-light-badge.svg",
+  "endless-well": "/badges/endless-well-badge.svg",
+  "micro-funder": "/badges/micro-funder-badge.svg",
+  "event-host": "/badges/event-host-badge.svg",
+  wanderer: "/badges/wilderness-badge.svg",
+  // Medallions drawn by scripts/badge-art.mjs in the same construction
+  // (ladders share an icon and climb through rim colours).
+  ...Object.fromEntries([
+    "first-hunt", "collector", "serial-hunter", "hunt-machine", "centurion", "legendary-hunter",
+    "speed-demon", "legend", "on-fire", "unstoppable", "iron-hunter", "patron", "philanthropist",
+    "gold-rush", "mother-lode",
+  ].map((id) => [id, `/badges/${id}-badge.svg`])),
 };
 
-/** Artwork not yet claimed by a badge id — waiting on a decision, not missing. */
-export const UNMAPPED_ART = [
-  "micro-funder", "endless-well", "event-host", "wilderness",
-  "the-riddler", "crowd-pleaser", "full-cycle", "beacon-of-light",
-] as const;
 
 export function badgeArt(id: string): string | null {
   return BADGE_ART[id] ?? null;

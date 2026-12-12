@@ -831,6 +831,15 @@ export default function MapView({
     );
   }, [onUserLocation, offerLocHelp]);
 
+  // Anything can ask for the location ("Turn on" in a drop's "Before you go").
+  // Same path as the locate button, so denied-permission help still shows.
+  const flyToUserRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const onLocate = () => flyToUserRef.current();
+    window.addEventListener("gd:locateMe", onLocate);
+    return () => window.removeEventListener("gd:locateMe", onLocate);
+  }, []);
+
   function flyToUser() {
     if (locPerm === "denied" && offerLocHelp(true)) return;
     if (locPerm === "denied") {
@@ -844,6 +853,7 @@ export default function MapView({
     }
     requestLocation();
   }
+  flyToUserRef.current = flyToUser;
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>

@@ -57,16 +57,13 @@ Mapped so far (4 of 11 built-ins), only where the meaning is unambiguous:
 | `pioneer` | territory-maker | "created 10+ drops" — planted flag |
 | `money-magnet` | honey-pot | "found 1,000+ G$ in total" |
 
-**Built-ins still on emoji — art needed:** `first-hunt` 🎯, `speed-demon` ⚡,
-`legend` 👑, `collector` 🛡️, `serial-hunter` 🔟, `hunt-machine` 💯, `on-fire` 🔥.
-
-**Artwork with no badge yet** — tell me which id each belongs to (or whether
-these should become *new* badges with new rules): micro-funder, endless-well,
-event-host, wilderness, the-riddler, crowd-pleaser, full-cycle, beacon-of-light.
-
-The mock's "Wilderness — place a drop in a remote, scenic, or hard-to-reach
-outdoor location" isn't a rule the engine has today; it would need a new
-`BadgeRule` variant.
+**Done (12 Dec 2026).** Every built-in badge has art. The seven that were on
+emoji got medallions from `scripts/badge-art.mjs` (same construction as the
+illustrated set), and the eight unused pieces became new badges: the-riddler,
+crowd-pleaser, full-cycle, beacon (beacon-of-light), endless-well,
+micro-funder, event-host and wanderer (wilderness: "found drops in 5 places
+2 km apart", since "remote" can't be judged from coordinates). A test checks
+every built-in has art on disk.
 
 ---
 

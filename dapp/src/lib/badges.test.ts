@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  BUILTIN_BADGES, evaluateBadges, ruleSatisfied, isValidRule, isBuiltinBadgeId,
+  BUILTIN_BADGES, BADGE_ID_RE, evaluateBadges, ruleProgress, ruleSatisfied, isValidRule, isBuiltinBadgeId,
   type BadgeInputs,
 } from "@/lib/badges";
 import type { Drop } from "@/types";
@@ -99,5 +99,73 @@ describe("rule validation (admin input)", () => {
   it("builtin ids are protected", () => {
     expect(isBuiltinBadgeId("whale")).toBe(true);
     expect(isBuiltinBadgeId("devconnect-1")).toBe(false);
+  });
+});
+
+describe("Dec 2026 badges", () => {
+  const n = (k: number, f: (i: number) => Partial<Drop> = () => ({})) => Array.from({ length: k }, (_, i) => mkDrop({ id: BigInt(i + 1), ...f(i) }));
+  const ids = (s: Partial<BadgeInputs>) => new Set(evaluateBadges(BUILTIN_BADGES, { ...empty, ...s }));
+
+  it("ladders unlock at their thresholds and not before", () => {
+    expect(ids({ claimed: n(99) }).has("centurion")).toBe(false);
+    expect(ids({ claimed: n(100) }).has("centurion")).toBe(true);
+    expect(ids({ created: n(50) }).has("patron")).toBe(true);
+    expect(ids({ created: n(49) }).has("patron")).toBe(false);
+    expect(ids({ claimed: n(5, () => ({ amount: 1000n * G })) }).has("gold-rush")).toBe(true);
+    expect(ids({ bestStreak: 14 }).has("unstoppable")).toBe(true);
+    expect(ids({ bestStreak: 29 }).has("iron-hunter")).toBe(false);
+  });
+
+  it("rewards the ways people play", () => {
+    expect(ids({ claimed: [mkDrop({ hint: "[R]Where am I?" })] }).has("the-riddler")).toBe(true);
+    expect(ids({ created: n(25, (i) => ({ claimer: `0x${(i + 1).toString(16).padStart(40, "0")}` as `0x${string}` })) }).has("crowd-pleaser")).toBe(true);
+    // the same hunter finding all 25 is one person, not a crowd
+    expect(ids({ created: n(25, () => ({ claimer: "0x00000000000000000000000000000000000000aa" })) }).has("crowd-pleaser")).toBe(false);
+    expect(ids({ claimed: n(10), created: n(10) }).has("full-cycle")).toBe(true);
+    expect(ids({ claimed: n(10), created: n(9) }).has("full-cycle")).toBe(false);
+    expect(ids({ created: [mkDrop({ createdAt: 1000, claimedAt: 1500 })] }).has("beacon")).toBe(true);
+    expect(ids({ created: [mkDrop({ createdAt: 1000, claimedAt: 1700 })] }).has("beacon")).toBe(false);
+    expect(ids({ created: n(20, () => ({ amount: 5n * G })) }).has("micro-funder")).toBe(true);
+    expect(ids({ created: n(20, () => ({ amount: 25n * G })) }).has("micro-funder")).toBe(false);
+    expect(ids({ created: n(25, () => ({ amount: 200n * G })) }).has("endless-well")).toBe(true);
+  });
+
+  it("counts places that are really apart, and skips private drops", () => {
+    // 5 spots ~3 km apart along a line
+    const spread = n(5, (i) => ({ lat: 6_430_000 + i * 27_000, lng: 3_420_000 }));
+    expect(ids({ claimed: spread }).has("wanderer")).toBe(true);
+    const bunched = n(5, (i) => ({ lat: 6_430_000 + i * 2_000, lng: 3_420_000 }));
+    expect(ids({ claimed: bunched }).has("wanderer")).toBe(false);
+    const hidden = n(5, () => ({ lat: 0, lng: 0 }));
+    expect(ids({ claimed: hidden }).has("wanderer")).toBe(false);
+  });
+
+  it("reports progress for the next badge", () => {
+    expect(ruleProgress({ type: "claims_at_least", n: 100 }, { ...empty, claimed: n(37) })).toEqual({ have: 37, need: 100 });
+    expect(ruleProgress({ type: "gd_claimed_at_least", g: 5000 }, { ...empty, claimed: n(3, () => ({ amount: 400n * G })) })).toEqual({ have: 1200, need: 5000 });
+    expect(ruleProgress({ type: "found_and_hid", n: 10 }, { ...empty, claimed: n(12), created: n(4) })).toEqual({ have: 4, need: 10 });
+    expect(ruleProgress({ type: "fast_claim_within", seconds: 300 }, empty)).toBeNull();
+  });
+
+  it("keeps every builtin id unique and valid, with a valid rule", () => {
+    const all = BUILTIN_BADGES.map((b) => b.id);
+    expect(new Set(all).size).toBe(all.length);
+    for (const b of BUILTIN_BADGES) {
+      expect(b.id).toMatch(BADGE_ID_RE);
+      expect(isValidRule(b.rule)).toBe(true);
+    }
+  });
+});
+
+describe("badge art", () => {
+  it("every builtin badge has artwork on disk (no emoji fallback)", async () => {
+    const { badgeArt } = await import("@/components/profile/badgeArt");
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    for (const b of BUILTIN_BADGES) {
+      const art = badgeArt(b.id);
+      expect(art, b.id).toBeTruthy();
+      expect(fs.existsSync(path.join(__dirname, "../../public", art!)), art!).toBe(true);
+    }
   });
 });

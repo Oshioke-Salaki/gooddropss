@@ -3,7 +3,7 @@ import { getRedis, keys } from "@/lib/redis";
 import { fetchHunterProfile } from "@/lib/subgraph";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
 import {
-  BUILTIN_BADGES, evaluateBadges, isValidRule,
+  BUILTIN_BADGES, evaluateBadges, isValidRule, ruleProgress,
   type BadgeDef, type BadgeSetDef,
 } from "@/lib/badges";
 
@@ -71,8 +71,9 @@ export async function GET(req: NextRequest) {
       bestStreak = Number(s?.best ?? 0) || 0;
     } catch { /* stays 0 */ }
 
-    const eligible = profile
-      ? evaluateBadges(defs, { claimed: profile.dropsClaimed, created: profile.dropsCreated, bestStreak })
+    const inputs = profile ? { claimed: profile.dropsClaimed, created: profile.dropsCreated, bestStreak } : null;
+    const eligible = inputs
+      ? evaluateBadges(defs, inputs)
       : []; // subgraph down → show what's stored, award nothing (never guess)
 
     // Already earned (zset id → earnedAt seconds) + on-chain-minted set.
@@ -108,6 +109,8 @@ export async function GET(req: NextRequest) {
       earnedAt: earnedAt.get(d.id) ?? null,
       holders: holders[i] ?? 0,
       minted: minted.has(d.id),
+      // How far along an unearned badge is ("37 of 50"), for "your next badge".
+      progress: !earnedAt.has(d.id) && inputs ? ruleProgress(d.rule, inputs) : null,
     }));
 
     const res = NextResponse.json({ badges, sets, newlyEarned });

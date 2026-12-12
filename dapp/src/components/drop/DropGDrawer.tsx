@@ -467,7 +467,7 @@ export function DropGDrawer({
                       {identityBlocked && (
                         <p className="text-sm/[150%] text-nav-muted">
                           {d.isLapsed
-                            ? "Re-verify your GoodDollar identity to drop."
+                            ? "Your verification has ended. Verify again to drop."
                             : "Verify your GoodDollar identity to drop."}
                         </p>
                       )}

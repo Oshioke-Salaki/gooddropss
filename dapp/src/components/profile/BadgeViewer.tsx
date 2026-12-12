@@ -2,6 +2,7 @@
 import { X } from "lucide-react";
 import { Medal, Lock } from "lucide-react";
 import { useRef } from "react";
+import { m } from "framer-motion";
 import { useEscapeLayer, useFocusReturn, useScrollLock } from "@/components/ui/layers";
 import { BadgeFace } from "./BadgeGrid";
 import type { WallBadge } from "./useHunterProfile";
@@ -67,6 +68,26 @@ export function BadgeViewer({ badge, onClose }: Props) {
 
       <h3 className="text-xl/none text-heading mb-3">{badge.name}</h3>
       <p className="text-base/[150%] text-nav-muted">{badge.description}</p>
+
+      {/* Locked with a count: how close you are. */}
+      {!badge.earned && badge.progress && badge.progress.need > 1 && (
+        <div className="mt-5">
+          <div className="flex items-baseline justify-between text-sm/none">
+            <span className="text-nav-muted">Your progress</span>
+            <span className="text-heading tabular-nums">
+              {badge.progress.have.toLocaleString("en-US")} of {badge.progress.need.toLocaleString("en-US")}
+            </span>
+          </div>
+          <div className="mt-2.5 h-2 rounded-full bg-surface overflow-hidden" aria-hidden>
+            <m.div
+              className="h-full rounded-full bg-brand"
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.max(3, Math.min(100, (badge.progress.have / badge.progress.need) * 100))}%` }}
+              transition={{ type: "spring", stiffness: 80, damping: 18, delay: 0.15 }}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-surface px-3 py-2 text-sm/none text-nav-muted">
