@@ -1050,3 +1050,24 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   chest. Two rows of three from laptop width, a sideways scroller below it.
 - **Background tabs don't poll.** Every board's 60-second refresh pauses while
   the tab is hidden and refreshes once when it comes back.
+
+### Take back drops nobody found
+
+- **A prompt tells people about G$ stuck in their expired drops.** Drops that
+  ran out before anyone found them keep their G$ in the contract until the hider
+  takes it back, and most people never open My Drops to do that (about 172k G$
+  across 532 players on 12 Dec). Signed-in players with 50 G$ or more waiting
+  see "G$ waiting for you" with the total and one button, "Take it back". There
+  is no option to put drops back on the map here; that stays on My Drops.
+- **Checked once per visit, quietly.** `/api/drops/expired` answers from the
+  in-memory drop mirror and reads the chain (one multicall) only for wallets
+  that have something waiting. It waits for no other dialog to be open, never
+  shows on My Drops, a drop page, admin or sign-in flows, and "Not now" quiets
+  it for 3 days per wallet.
+- **Safe to send.** The contract's batch take-back fails as a whole if any drop
+  in it changed, so the list is re-read from the chain right before sending.
+  Drops only count once they expired a minute ago (block time can trail the
+  phone). Large lists go in batches of 40 with "(2 of 3)" progress; a partial
+  success says how much is already back and the next tap takes the rest. A slow
+  confirmation says so and never offers a second send. Email and Google players'
+  gas is covered by sponsorship like any other take-back.

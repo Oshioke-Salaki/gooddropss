@@ -23,6 +23,7 @@ const ProfileSetup = dynamic(() => import("@/components/profile/ProfileSetup").t
 const UbiPrompt = dynamic(() => import("@/components/UbiPrompt").then((m) => m.UbiPrompt), { ssr: false });
 const FirstDropNudge = dynamic(() => import("@/components/FirstDropNudge").then((m) => m.FirstDropNudge), { ssr: false });
 const FlowVotePrompt = dynamic(() => import("@/components/FlowVotePrompt").then((m) => m.FlowVotePrompt), { ssr: false });
+const ReclaimPrompt = dynamic(() => import("@/components/ReclaimPrompt").then((m) => m.ReclaimPrompt), { ssr: false });
 const ProfileDrawerHost = dynamic(() => import("@/components/profile/ProfileDrawer").then((m) => m.ProfileDrawerHost), { ssr: false });
 const ChestReward = dynamic(() => import("@/components/ChestReward").then((m) => m.ChestReward), { ssr: false });
 
@@ -97,6 +98,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <UbiPrompt />
           <FirstDropNudge />
           <FlowVotePrompt />
+          <ReclaimPrompt />
           <ProfileDrawerHost />
           <Toaster />
         </AuthProvider>
