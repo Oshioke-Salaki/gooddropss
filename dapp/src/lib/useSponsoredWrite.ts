@@ -4,7 +4,7 @@ import { useAccount, useConfig, useWriteContract } from "wagmi";
 import { getCapabilities, sendCalls, waitForCallsStatus } from "wagmi/actions";
 import type { Address, Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
-import { ensureGasForClaim } from "@/lib/ensureGas";
+import { ensureGasAfterSponsor, ensureGasForClaim } from "@/lib/ensureGas";
 import { track } from "@/lib/analytics";
 import { isMagicConnector } from "@/lib/partner";
 import {
@@ -70,9 +70,9 @@ export function useSponsoredWrite() {
       } catch (e) {
         if (!(e instanceof SponsorUnavailableError)) throw e;
         track("tx_sponsor_fallback", { fn: p.functionName });
-        // Nothing was sent: continue on the user's own gas, topping up first.
-        if (!opts?.onToppingUp) await ensureGasForClaim(address as Address);
-        return normal();
+        // Nothing was sent: continue on the user's own gas, if they have enough.
+        await ensureGasAfterSponsor(address as Address);
+        return wagmiWrite(p as never) as Promise<Hex>;
       }
     }
     return normal();
@@ -94,6 +94,7 @@ export function useSponsoredWrite() {
    */
   const writeBatchAsync = useCallback(async (steps: WriteParams[], opts?: WriteOptions): Promise<Hex[]> => {
     const calls = steps.map(toCall);
+    let refused = false;
     if (address && (await canSponsor(address, connectorId)) && (await policyAllows(address as Address, calls))) {
       try {
         const hash = await sendSponsored(address as Address, calls, () =>
@@ -104,10 +105,11 @@ export function useSponsoredWrite() {
       } catch (e) {
         if (!(e instanceof SponsorUnavailableError)) throw e;
         track("tx_sponsor_fallback", { fn: steps.map((x) => x.functionName).join("+") });
+        refused = true;
       }
     }
-    if (opts?.onToppingUp && address) await ensureGasForClaim(address as Address, opts.onToppingUp);
-    else if (address) await ensureGasForClaim(address as Address);
+    if (address && refused) await ensureGasAfterSponsor(address as Address);
+    else if (address) await ensureGasForClaim(address as Address, opts?.onToppingUp);
 
     // Wallets that can send several actions as one (EIP-5792): one approval,
     // all or nothing. Anything else falls through to one approval per write.

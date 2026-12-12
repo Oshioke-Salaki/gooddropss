@@ -2,6 +2,13 @@
 // short, honest, actionable messages. Never dump a raw "-32603 Load failed" or
 // "insufficient funds for gas * price + value: have 111…" at a hunter again.
 
+/** Shown when a player has used today's free transactions and has too little CELO. */
+export const DAILY_LIMIT_MESSAGE =
+  "You've used today's free actions. More unlock tomorrow, or ask for a small top-up in the GoodDrops Telegram community to keep going now.";
+
+/** Couldn't pay the fee: short on CELO, or today's free transactions are used up. */
+export const isFeeShortfall = (kind: ClaimErrorKind) => kind === "gas" || kind === "dailyLimit";
+
 export type ClaimErrorKind =
   | "rejected"   // user dismissed the wallet prompt (show nothing)
   | "claimed"    // someone else already claimed it (terminal)
@@ -9,6 +16,7 @@ export type ClaimErrorKind =
   | "self"       // can't claim your own drop (terminal)
   | "paused"     // this player is paused from claiming (terminal)
   | "gas"        // not enough CELO for the network fee / faucet couldn't top up
+  | "dailyLimit" // used today's free (sponsored) transactions and short on CELO
   | "network"    // RPC/timeout/rate-limit — transient
   | "verify"     // GoodDollar verification needed
   | "location"   // not close enough
@@ -106,6 +114,11 @@ export function friendlyClaimError(raw: unknown): FriendlyError {
 
   if (/selfclaim|claim your own|own drop/.test(m))
     return { message: "You can't claim your own drop.", terminal: true, kind: "self" };
+
+  // Today's free transactions are used up (see ensureGasAfterSponsor). Checked
+  // before "gas": it's the same shortfall, with a kinder and truer reason.
+  if (/daily free transactions used/.test(m))
+    return { message: DAILY_LIMIT_MESSAGE, terminal: false, kind: "dailyLimit" };
 
   // Gas / faucet — the big one behind the reported errors. Not enough CELO for the
   // network fee, or GoodDollar's gas faucet couldn't top the wallet up.

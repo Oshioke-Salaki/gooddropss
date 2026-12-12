@@ -141,7 +141,7 @@ export function SendGModal({ address, balance, onClose }: Props) {
       const fe = friendlyClaimError(e);
       if (fe.kind === "rejected") { setStatus("idle"); return; }
       setStatus("error");
-      setErr(fe.kind === "gas"
+      setErr(fe.kind === "dailyLimit" ? fe.message : fe.kind === "gas"
         ? "Your wallet needs a small top-up to send. Ask in the GoodDrops Telegram community and we'll help, then try again."
         : fe.kind === "unknown" ? "That send didn't go through. Nothing left your wallet. Please try again." : fe.message);
     }

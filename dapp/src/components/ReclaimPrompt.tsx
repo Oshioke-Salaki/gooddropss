@@ -7,11 +7,12 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useAuth } from "@/hooks/useAuth";
 import { useSponsoredWrite } from "@/lib/useSponsoredWrite";
 import { confirmTx, StillPendingError, TxFailedError } from "@/lib/txOutcome";
-import { friendlyClaimError } from "@/lib/claimErrors";
+import { friendlyClaimError, isFeeShortfall } from "@/lib/claimErrors";
 import { GOOD_DROPS_ADDRESS, GOOD_DROPS_ABI } from "@/lib/contracts";
 import { formatG$ } from "@/lib/utils";
 import { track } from "@/lib/analytics";
 import { batches, isSnoozed, shouldPrompt } from "@/lib/reclaimPrompt";
+import { waitForQuiet } from "@/lib/quietMoment";
 
 // Tells someone that drops they hid ran out before anyone found them, and takes
 // the G$ back to their wallet with one tap. Only "take it back": putting drops
@@ -25,7 +26,6 @@ const snoozeKey = (a: string) => `gd:reclaim-later:${a.toLowerCase()}`;
 function read(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
 function write(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private mode */ } }
 
-const anyDialogOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
 // My Drops has its own "Take it all back"; the rest are flows that mustn't be interrupted.
 const HIDDEN_ON = ["/my-drops", "/admin", "/auth", "/switch-to-email", "/renew", "/qa", "/drop/"];
 
@@ -65,25 +65,18 @@ export function ReclaimPrompt() {
     const a = address.toLowerCase();
     if (checkedThisVisit.has(a) || isSnoozed(read(snoozeKey(a)), Date.now())) return;
     let cancelled = false;
-    let timer: ReturnType<typeof setInterval> | null = null;
+    let stop: (() => void) | null = null;
     loadWaiting(a, false).then((w) => {
       if (cancelled) return;
       checkedThisVisit.add(a);
       if (!shouldPrompt(w.totalWei)) return;
-      let quiet = 0;
-      const startAt = Date.now() + 4000; // let other prompts go first
-      timer = setInterval(() => {
-        if (Date.now() < startAt) return;
-        quiet = anyDialogOpen() ? 0 : quiet + 1;
-        if (quiet >= 3) {
-          if (timer) clearInterval(timer);
-          setWaiting(w); setBackWei(0n); setStep(null); setError(""); setPhase("ask");
-          setOpen(true);
-          track("reclaim_prompt", { action: "shown", drops: w.ids.length });
-        }
-      }, 500);
+      stop = waitForQuiet(4000, () => { // let other prompts go first
+        setWaiting(w); setBackWei(0n); setStep(null); setError(""); setPhase("ask");
+        setOpen(true);
+        track("reclaim_prompt", { action: "shown", drops: w.ids.length });
+      });
     }).catch(() => { /* try again on the next page */ });
-    return () => { cancelled = true; if (timer) clearInterval(timer); };
+    return () => { cancelled = true; stop?.(); };
   }, [eligible, open, address]);
 
   // Signing out resets the visit; switching wallets closes it.
@@ -129,7 +122,7 @@ export function ReclaimPrompt() {
       setError(
         fe.kind === "rejected" ? (part ? `${part}Tap again to take back the rest.` : "")
           : e instanceof TxFailedError ? `${part}Some of these drops changed just now. Tap again and we'll take back what's left.`
-          : fe.kind === "network" || fe.kind === "gas" ? `${part}${fe.message}`
+          : fe.kind === "network" || isFeeShortfall(fe.kind) ? `${part}${fe.message}`
           : `${part}That didn't go through. Please try again.`,
       );
       // Show what's still waiting after a partial success.

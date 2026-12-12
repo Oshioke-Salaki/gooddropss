@@ -5,7 +5,7 @@ import { celo } from "viem/chains";
 import { parseUnits, type Address, type Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { useSponsoredWrite } from "@/lib/useSponsoredWrite";
-import { friendlyClaimError } from "@/lib/claimErrors";
+import { friendlyClaimError, isFeeShortfall } from "@/lib/claimErrors";
 import { ERC20_ABI, G_TOKEN_ADDRESS } from "@/lib/contracts";
 import { track } from "@/lib/analytics";
 import {
@@ -261,7 +261,7 @@ export function useCashOut() {
     if (!hash) {
       const fe = friendlyClaimError(sendErr);
       if (fe.kind === "rejected") { setPhase({ kind: "idle" }); return; } // closed the wallet: nothing sent
-      if (fe.kind === "gas") { setPhase({ kind: "error", message: fe.message }); return; }
+      if (isFeeShortfall(fe.kind)) { setPhase({ kind: "error", message: fe.message }); return; }
       // Unclear whether it went out. Look for it before saying anything.
       write(ACTIVE_KEY(wallet), cashOut.id);
       setPhase({ kind: "checking", id: cashOut.id });

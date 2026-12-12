@@ -5,7 +5,7 @@ import { useSponsoredWrite } from "@/lib/useSponsoredWrite";
 import { confirmTx } from "@/lib/txOutcome";
 import { toast } from "@/lib/toast";
 import { GOOD_DROPS_ADDRESS, GOOD_DROPS_ABI } from "@/lib/contracts";
-import { friendlyClaimError } from "@/lib/claimErrors";
+import { friendlyClaimError, isFeeShortfall } from "@/lib/claimErrors";
 import { formatG$ } from "@/lib/utils";
 import { track } from "@/lib/analytics";
 import { span } from "./format";
@@ -82,7 +82,7 @@ export function Leftovers({ eventId, address, now }: { eventId: string; address:
       window.setTimeout(load, 8000);
     } catch (e) {
       const fe = friendlyClaimError(e);
-      if (fe.kind !== "rejected") setError(fe.kind === "network" || fe.kind === "gas" ? fe.message : "Couldn't take them back. Try again.");
+      if (fe.kind !== "rejected") setError(fe.kind === "network" || isFeeShortfall(fe.kind) ? fe.message : "Couldn't take them back. Try again.");
       load(); // some may have come back before the failure: show what's left
     } finally {
       setBusy(false);

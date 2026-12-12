@@ -5,6 +5,7 @@ import { getRedis, keys } from "@/lib/redis";
 import { isVerifiedHuman, resolveIdentityRoot } from "@/lib/identityRoot";
 import { memo } from "@/lib/serverCache";
 import { decide, isCelo } from "@/lib/sponsorPolicy";
+import { SPONSOR_MAX_PER_DAY, SPONSOR_PER_PERSON, sponsorDay } from "@/lib/sponsorLimits";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,8 +24,8 @@ export const dynamic = "force-dynamic";
 // Alchemy may ask about the same operation more than once (estimate, then
 // send); each sender+nonce is counted once.
 
-const PER_PERSON  = Number(process.env.SPONSOR_PER_PERSON ?? 40);
-const MAX_PER_DAY = Number(process.env.SPONSOR_MAX_PER_DAY ?? 2000);
+const PER_PERSON  = SPONSOR_PER_PERSON;
+const MAX_PER_DAY = SPONSOR_MAX_PER_DAY;
 const DAY_S = 36 * 3600; // counters outlive the day they count, then expire
 
 const ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
     const first = await redis.set(keys.sponsorOp(sender, nonce), "1", { nx: true, ex: 3600 });
     if (first === null) return NextResponse.json({ approved: true });
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = sponsorDay();
     const who = (await memo(`sp:root:${sender}`, 60 * 60_000, () => resolveIdentityRoot(sender))).toLowerCase();
     const limits: [string, number][] = [
       [keys.sponsorDay(today), MAX_PER_DAY],

@@ -46,6 +46,34 @@ export class NotEnoughGasError extends Error {
   constructor() { super("not enough celo for gas"); this.name = "NotEnoughGasError"; }
 }
 
+/** Short on CELO because today's free transactions are used up ("dailyLimit"). */
+export class DailyFreeLimitError extends NotEnoughGasError {
+  constructor() { super(); this.message = "daily free transactions used"; this.name = "DailyFreeLimitError"; }
+}
+
+/** Free transactions this person has left today, or null if we can't tell. */
+async function freeLeftToday(address: `0x${string}`): Promise<number | null> {
+  try {
+    const res = await fetch(`/api/sponsor/left?address=${address}`, { cache: "no-store" });
+    const d = (await res.json()) as { left?: number | null };
+    return typeof d.left === "number" ? d.left : null;
+  } catch { return null; }
+}
+
+/**
+ * The gas check for when a sponsored send was refused. Same as
+ * ensureGasForClaim, but a wallet that's short because it used today's free
+ * transactions is told exactly that (one small read, only on this path).
+ */
+export async function ensureGasAfterSponsor(address: `0x${string}`): Promise<void> {
+  try {
+    await ensureGasForClaim(address);
+  } catch (e) {
+    if (e instanceof NotEnoughGasError && (await freeLeftToday(address)) === 0) throw new DailyFreeLimitError();
+    throw e;
+  }
+}
+
 /**
  * Check a wallet can pay gas BEFORE we ask it to sign, so a short wallet gets a
  * clear "ask for gas in the community" message instead of a failed transaction.

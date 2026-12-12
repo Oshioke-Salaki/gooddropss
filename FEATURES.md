@@ -895,6 +895,9 @@ queue without a wallet prompt per person. Covered by unit tests (`taskCode`,
 
 ## 27. Explorer avatars
 
+*Since December 2026 players build their own avatar (section 31). Explorers
+still draw for anyone who hasn't built one.*
+
 **What it is.** Every person is now a GoodDrops explorer: 12 illustrated
 characters (women and men, bucket hats, braids, headwraps, binoculars, maps),
 each in 4 skin tones, on 4 backgrounds (brand blue, orange, mint, lilac). The
@@ -1087,3 +1090,86 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   instead of stacking full-width rows. A returning partner user opens straight
   on their partner's email step. Only that partner's sign-in code is preloaded;
   the others load when tapped.
+
+## 31. Build your hunter: the avatar studio
+
+**What it is.** Players build their own avatar from parts instead of picking one
+of 12 explorers. There are two bodies (Male and Female) and five skin tones, from
+Fair to Deep. On top of those: expressions (smile, wink, "found it"), ten
+hairstyles in five colours, six beards in five colours, and eleven tops with
+their colourways (tees, the GoodDrops tee, field vest, bomber, hoodie, kaftan,
+denim, windbreaker, puffer). Also seven hats, five eyewear choices, eight pieces
+of hunting gear, twelve backdrop colours and six patterns. That's hundreds of
+millions of combinations.
+
+**The studio** (`components/avatar/`) is full screen on phones and a two-column
+card on desktop:
+- The big avatar is on top, with undo and redo, the Male/Female switch, and
+  shuffle (which keeps your body and skin).
+- Below it, icon tabs drawn from the kit's own art, with a sliding underline.
+  Swipe left or right to change category.
+- Each option is a tile showing the item on its own: on a grey mannequin head
+  for hair, hats, glasses and beards. Tapping it puts it on the avatar above.
+- A colour strip shows the chosen item in each of its colours (your hairstyle in
+  every hair colour, the hoodie in every colourway).
+- A beard that matches the hair keeps matching when the hair colour changes.
+- Switching to Female takes the beard off (undo brings it back).
+- A change lands in one frame: the avatar waits until the new images are
+  decoded, then the changed piece settles into place.
+
+**Earned items.** The G$ medallion (first find), gold binoculars (10 finds) and
+gold explorer hat (25 finds) can be tried on by anyone, but saving them needs
+that many drops found, counted across linked wallets. The studio and the save
+endpoint both check this.
+
+**Sharing.** Saving opens a share step showing the hunter card the server draws
+(`app/hunter/[address]/opengraph-image`):
+- The card has the avatar, "Hey, I'm …", a line that levels up with what they've
+  done, and their best numbers (`lib/hunterCard.ts`).
+- It's also the link preview X shows for a hunter link.
+- On phones the card goes through the share sheet; on computers X opens a ready
+  post.
+- "Save picture" gives a clean 1024px avatar for a profile photo.
+- The profile has "Flex on X" too.
+- Every post tags @gooddropss, @gooddollarorg and @Celo.
+
+**Existing players.** Anyone still wearing an explorer gets a "Build your
+hunter" invite, once the app is quiet (never over another dialog). "Later" asks
+again in three days, and saving a built look ends it. People without an avatar
+meet the studio in onboarding, which now also ends on the share step (Continue
+moves on). Explorer ids still draw exactly as before, so nothing changes for
+anyone until they build a look.
+
+**Storage.** A look is one id, `k1-` plus two base-36 characters per slot, saved
+through the existing signed avatar endpoint. New slots and options are only ever
+appended, so saved looks keep their meaning.
+
+**Art.** `scripts/avatar-kit-build.mjs` builds everything in
+`public/avatars/kit/` (about 7 MB, WebP) from the source art kept out of git in
+`gooddrops-brand-kit/avatar-kit/src`. Every item was drawn as an edit of one
+body, so a layer is just the pixels that changed:
+- Layers are cleaned, then feathered.
+- Skin under expressions is repainted for each tone with a colour fit learned
+  from the bodies.
+- Tall hair is trimmed under hats.
+- Colourways are recoloured from one drawing.
+- Thumbnails are cut separately, and each colourway reuses its plain item's
+  clean outline.
+
+Files come at 1024px (share images), 512px and 128px (avatars drawn at 64px or
+less).
+
+**Tests.** `lib/avatarKit.test.ts` checks every option in every combination
+that matters against the files on disk. `lib/hunterCard.test.ts` covers the
+card's words, numbers and tags.
+
+### Daily free actions, said plainly
+
+- Email and Google players' actions are free up to a daily limit per person
+  (`SPONSOR_PER_PERSON`, `lib/sponsorLimits.ts`). Past it, the app falls back to
+  their own wallet. If that's short, they used to see a plain "needs a top-up",
+  which read as broken. Now, when the app sees they have no free actions left
+  (`GET /api/sponsor/left`, read only), they're told: "You've used today's free
+  actions. More unlock tomorrow, or ask for a small top-up in the GoodDrops
+  Telegram community to keep going now." That covers drops, finds, sends,
+  take-backs and cash-outs.

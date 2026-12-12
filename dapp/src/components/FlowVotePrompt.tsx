@@ -10,7 +10,7 @@ import { useVerification } from "@/hooks/useVerification";
 import { useProfile } from "@/hooks/useProfile";
 import { useSponsoredWrite } from "@/lib/useSponsoredWrite";
 import { publicClient } from "@/lib/publicClient";
-import { friendlyClaimError } from "@/lib/claimErrors";
+import { friendlyClaimError, isFeeShortfall } from "@/lib/claimErrors";
 import { track } from "@/lib/analytics";
 import {
   FLOW_COUNCIL, FLOW_COUNCIL_ABI, FLOW_COUNCIL_URL,
@@ -231,7 +231,7 @@ export function FlowVotePrompt() {
       if (/UNAUTHORIZED/.test(msg)) {
         setError("Flow State hasn't finished adding you as a voter. Tap the button again in a moment.");
       } else {
-        setError(fe.kind === "gas" ? fe.message : "Your vote didn't go through. Please try again.");
+        setError(isFeeShortfall(fe.kind) ? fe.message : "Your vote didn't go through. Please try again.");
       }
       setPhase("ask");
     } finally {

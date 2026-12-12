@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Nav } from "@/components/Nav";
 import { useMyDrops } from "@/hooks/useMyDrops";
 import { confirmTx, StillPendingError } from "@/lib/txOutcome";
-import { friendlyClaimError } from "@/lib/claimErrors";
+import { friendlyClaimError, isFeeShortfall } from "@/lib/claimErrors";
 import { toast } from "@/lib/toast";
 import { GOOD_DROPS_ADDRESS, GOOD_DROPS_ABI } from "@/lib/contracts";
 import { formatG$ } from "@/lib/utils";
@@ -100,7 +100,7 @@ export default function MyDropsPage() {
         const fe = friendlyClaimError(e);
         if (fe.kind !== "rejected") {
           toast.error("That didn't go through", {
-            description: fe.kind === "network" || fe.kind === "gas" ? fe.message : "Nothing changed. Please try again.",
+            description: fe.kind === "network" || isFeeShortfall(fe.kind) ? fe.message : "Nothing changed. Please try again.",
           });
         }
         fetchDrops();
