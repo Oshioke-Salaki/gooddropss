@@ -29,6 +29,7 @@ interface Data {
   phase: Phase;
   stats: Stats;
   config: {
+    id?: string;
     startsAt: number; endsAt: number; potWei: string; tiers: number[]; minDropWei: string | null;
     downlineWeights: number[] | null; legacyDownlineWeights?: number[] | null;
     bigDropWei?: string | null; bigDropPoints?: number | null; referralBonusWeight: number | null;
@@ -36,6 +37,58 @@ interface Data {
   };
   participants: Participant[];
   you: (Participant & { rank: number | null }) | null;
+}
+
+/** A finished race's saved standings (GET /api/comp/final). */
+interface PastBoard {
+  id: string; startsAt: number; endsAt: number; savedAt: number; tiers: number[];
+  referralBonusWeight?: number | null;
+  participants: Participant[];
+}
+interface PastData { ok: boolean; board: PastBoard | null; you: Participant | null }
+
+function toEntries(participants: Participant[]): BoardEntry[] {
+  return participants.map((p) => ({
+    root: p.root,
+    username: p.username,
+    rank: p.rank,
+    sub: `${p.reach} reached · ${p.claims} claimed · ${p.gDropped.toLocaleString()} G$ moved`,
+    value: fmtScore(p.score),
+    unit: p.score === 1 ? "point" : "points",
+    tags: (p.refs > 0 || p.depth > 0) ? (
+      <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
+        {p.refs > 0 && (
+          <span title={`Referred ${p.refs} ${p.refs === 1 ? "person" : "people"}`}
+            className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-xs/none text-nav-muted">
+            <UserPlus className="w-3 h-3" strokeWidth={2} /> {p.refs}
+          </span>
+        )}
+        {p.depth > 0 && (
+          <span title={`+${fmtScore(p.depth)} network bonus from ${p.downline} downline`}
+            className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-xs/none text-nav-muted">
+            <Network className="w-3 h-3" strokeWidth={2} /> +{fmtScore(p.depth)}
+          </span>
+        )}
+      </span>
+    ) : undefined,
+  }));
+}
+
+/**
+ * The last finished race's final standings, once the config has moved on to the
+ * next race. Loaded once; a failure just leaves the switch out.
+ */
+function usePastBoard(address?: string) {
+  const [past, setPast] = useState<PastData | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/comp/final${address ? `?address=${address}` : ""}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: PastData | null) => { if (live) setPast(d); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [address]);
+  return past;
 }
 
 interface Props {
@@ -144,40 +197,29 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
   const addresses = useMemo(() => participants.map((p) => p.root), [participants]);
   useProfiles(addresses);
 
-  const entries: BoardEntry[] = useMemo(() => participants.map((p) => ({
-    root: p.root,
-    username: p.username,
-    rank: p.rank,
-    sub: `${p.reach} reached · ${p.claims} claimed · ${p.gDropped.toLocaleString()} G$ moved`,
-    value: fmtScore(p.score),
-    unit: p.score === 1 ? "point" : "points",
-    tags: (p.refs > 0 || p.depth > 0) ? (
-      <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
-        {p.refs > 0 && (
-          <span title={`Referred ${p.refs} ${p.refs === 1 ? "person" : "people"}`}
-            className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-xs/none text-nav-muted">
-            <UserPlus className="w-3 h-3" strokeWidth={2} /> {p.refs}
-          </span>
-        )}
-        {p.depth > 0 && (
-          <span title={`+${fmtScore(p.depth)} network bonus from ${p.downline} downline`}
-            className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-xs/none text-nav-muted">
-            <Network className="w-3 h-3" strokeWidth={2} /> +{fmtScore(p.depth)}
-          </span>
-        )}
-      </span>
-    ) : undefined,
-  })), [participants]);
+  const entries: BoardEntry[] = useMemo(() => toEntries(participants), [participants]);
 
   const byRoot = useMemo(() => new Map(participants.map((p) => [p.root, p])), [participants]);
   const loading = !data;
 
-  const details = (p: Participant) => (
+  // The previous race's final standings, shown with a switch on the board once
+  // the config has moved on to the next race (race 1 while race 2 runs).
+  const pastData = usePastBoard(address);
+  const past = pastData?.board && cfg?.id && pastData.board.id !== cfg.id ? pastData.board : null;
+  const pastRace = useMemo(() => (past ? pointsRaceFor(past.startsAt) : null), [past]);
+  const pastLabel = pastRace?.label ?? "Last race";
+  const [view, setView] = useState<"now" | "past">("now");
+  const showPast = view === "past" && !!past;
+  const pastEntries = useMemo(() => (past ? toEntries(past.participants) : []), [past]);
+  const pastByRoot = useMemo(() => new Map((past?.participants ?? []).map((p) => [p.root, p])), [past]);
+  const pastYou = past ? pastData?.you ?? null : null;
+
+  const details = (p: Participant, weight = refWeight) => (
     <>
       <div className="flex flex-wrap gap-2">
         <Chip tone="surface">{fmtScore(p.reachPts ?? p.reach)} drop pts{p.bigReach ? ` · ${p.bigReach} big` : ""}</Chip>
         <Chip tone="surface">{fmtScore(p.claimPts ?? p.claims)} claim pts</Chip>
-        <Chip tone="surface">{fmtScore(p.refs * refWeight)} referral pts</Chip>
+        <Chip tone="surface">{fmtScore(p.refs * weight)} referral pts</Chip>
         {(p.circleCut ?? 0) > 0 && <Chip tone="surface">−{fmtScore(p.circleCut!)} closed circle</Chip>}
         {p.depth > 0 && <Chip tone="surface">+{fmtScore(p.depth)} team · {p.downline}{p.depthFresh ? ` · ${fmtScore(p.depthFresh)} from this season` : ""}</Chip>}
         {p.prizeG > 0 && <Chip tone="brand" icon={<Gift strokeWidth={2} />}>In the money · {p.prizeG.toLocaleString()} G$</Chip>}
@@ -383,6 +425,63 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
         {/* ── Right: the board ─────────────────────────────────────────────── */}
         {/* overflow-clip, not hidden: hidden would stop your pinned row sticking. */}
         <section id="comp-board" className="scroll-mt-28 bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A] overflow-clip min-w-0">
+          {past && (
+            <div className="px-6 pt-6">
+              <div role="tablist" aria-label="Which race" className="bg-surface rounded-full p-1 flex w-full sm:w-fit">
+                {([["now", race ? race.label : "This race"], ["past", `${pastLabel} · final`]] as const).map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="tab"
+                    aria-selected={(v === "past") === showPast}
+                    onClick={() => setView(v)}
+                    className={`h-10 flex-1 sm:flex-none px-5 rounded-full text-sm/none whitespace-nowrap cursor-pointer motion-safe:transition-colors
+                      ${(v === "past") === showPast ? "bg-brand text-white" : "text-nav-muted hover:text-heading"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {showPast ? (
+            <>
+              <div className="px-6 pt-6 flex flex-col gap-y-3">
+                <h2 className="text-xl/none text-heading">{pastLabel} final standings</h2>
+                <p className="text-sm/[150%] text-nav-muted">
+                  The board as it stood when {pastLabel.toLowerCase()}{pastRace ? ` closed (${pastRace.dates})` : " closed"}.
+                  The top {past!.tiers.length} are checked for fair play before prizes are paid{pastRace?.paid ? `, on ${pastRace.paid}` : ""}.
+                </p>
+                {address && (
+                  <div className="flex flex-wrap gap-2">
+                    <Chip tone={pastYou ? "brand" : "surface"} icon={<Trophy strokeWidth={2} />}>
+                      {pastYou ? `You finished ${ordinal(pastYou.rank)}` : `You weren't on the ${pastLabel.toLowerCase()} board`}
+                    </Chip>
+                    {pastYou && <Chip>{fmtScore(pastYou.score)} pt{pastYou.score === 1 ? "" : "s"}</Chip>}
+                    {pastYou && pastYou.prizeG > 0 && (
+                      <Chip tone="brand" icon={<Gift strokeWidth={2} />}>{pastYou.prizeG.toLocaleString()} G$ prize</Chip>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className="pt-2">
+                {pastEntries.length === 0 ? (
+                  <BoardEmpty title={`No one scored in ${pastLabel.toLowerCase()}`} body="There are no final standings to show." />
+                ) : (
+                  <div className="pb-1">
+                    <BoardList
+                      key="past"
+                      entries={pastEntries}
+                      meRoot={pastYou?.root ?? null}
+                      details={(root) => details(pastByRoot.get(root)!, past!.referralBonusWeight ?? refWeight)}
+                      anchorId="comp-board"
+                    />
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+          <>
           <BoardHeader
             title="Leaderboard"
             count={participants.length}
@@ -404,12 +503,15 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
           ) : (
             <div className="pb-1">
               <BoardList
+                key="now"
                 entries={entries}
                 meRoot={you?.root ?? null}
                 details={(root) => details(byRoot.get(root)!)}
                 anchorId="comp-board"
               />
             </div>
+          )}
+          </>
           )}
         </section>
       </div>

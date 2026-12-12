@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRedis } from "@/lib/redis";
 import { isAdminAuthed } from "@/lib/adminAuth";
 import { getCompConfig, setCompConfig, type CompConfig } from "@/lib/competition";
+import { archiveIfDue } from "@/lib/compArchive";
 
 export const runtime = "nodejs";
+export const maxDuration = 60; // room to score and save the last race before moving on
 
 // GET  /api/comp/config          → current config (public; non-sensitive)
 // POST /api/comp/config (admin)  → update pot / dates / tiers / min-drop / bonus.
@@ -96,6 +98,20 @@ export async function POST(req: NextRequest) {
 
   if (patch.startsAt !== undefined && patch.endsAt !== undefined && patch.endsAt <= patch.startsAt) {
     return bad("endsAt (must be after startsAt)");
+  }
+
+  // Moving on to a new race (new id or start): save the finished race's final
+  // board first, or its standings disappear from the site with this change.
+  const newRace = (patch.id !== undefined && patch.id !== current.id) || (patch.startsAt !== undefined && patch.startsAt !== current.startsAt);
+  if (newRace) {
+    try {
+      await archiveIfDue(redis, current, Math.floor(Date.now() / 1000));
+    } catch (e) {
+      console.error("comp archive before config change failed", e);
+      return NextResponse.json({
+        error: "Couldn't save the final standings of the race that just ended, so nothing was changed. Try again in a minute.",
+      }, { status: 503 });
+    }
   }
 
   return NextResponse.json(await setCompConfig(redis, patch));

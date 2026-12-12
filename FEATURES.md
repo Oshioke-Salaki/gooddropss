@@ -1020,3 +1020,13 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   - swap in the closed notice if the window ends while the page is open;
   - check whether an entry went in before calling a lost reply a failure;
   - show busy buttons as "Sending".
+- **Past race standings stay on the board.** Each points race's final board is
+  saved once it has closed: by the first board load two minutes after the close
+  (late-indexed last-minute drops are in by then), or at the latest just before
+  the admin switches the config to a new race, which refuses the switch if the
+  save fails. Saved once and never changed (`gd:comp:final:<id>`, indexed in
+  `gd:comp:finals`), served by `GET /api/comp/final`. While race 2 runs, the
+  board has a "Race 2 | Race 1 · final" switch; the final view shows when race 1
+  closed, that the top 10 are checked before payment and the payday, and the
+  signed-in player's finishing place and prize. It shows the board as it stood
+  at the close, not any fair-play changes made afterwards.

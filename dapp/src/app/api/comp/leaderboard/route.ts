@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getRedis } from "@/lib/redis";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
 import { getCompConfig, compPhase, tierPrizeG } from "@/lib/competition";
 import { computeScores } from "@/lib/competitionV2";
 import { memo } from "@/lib/serverCache";
+import { archiveDue, archiveIfDue, rootsOf, usernamesFor } from "@/lib/compArchive";
 
 export const runtime = "nodejs";
 
@@ -32,17 +33,25 @@ export async function GET(req: NextRequest) {
   // instance and share it; once the window has closed the result is final, so
   // hold it longer. The config is part of the key, so an admin edit takes effect
   // on the next request.
-  const settled = phase === "ended";
+  // Final only a couple of minutes after the close, so late-indexed drops from
+  // the last minute are in. Its own cache slot: a board computed while the race
+  // was still running must never be served (or saved) as the final one.
+  const settled = archiveDue(cfg, now);
   const { entries, stats } = await memo(
     // Every scoring setting is in the key (not just the dates), so any admin edit
     // to weights or thresholds shows on the very next request.
-    `comp:scores:${JSON.stringify(cfg)}`,
+    `comp:scores:${settled ? "final" : "open"}:${JSON.stringify(cfg)}`,
     settled ? 10 * 60_000 : 60_000,
     () => computeScores(cfg),
   );
 
-  const allRoots = [...new Set(entries.flatMap((a) => [a.root, ...(a.aliases ?? []), ...a.claimers.map((c) => c.root)]))];
-  const nameOf = await usernames(redis, allRoots);
+  const nameOf = await usernamesFor(redis, rootsOf({ entries, stats }));
+  // Once the race has closed, keep its final board so it can still be shown
+  // after the config moves on to the next race. Once per race, after the reply.
+  if (settled) {
+    after(() => archiveIfDue(redis, cfg, now, { board: { entries, stats }, nameOf })
+      .catch((e) => console.error("comp archive failed", e)));
+  }
   // A row that folds in a person's newer identity shows the name they use now.
   const displayName = (a: { root: string; aliases?: string[] }) =>
     (a.aliases ?? []).map((r) => nameOf.get(r)).find((n) => !!n) ?? nameOf.get(a.root) ?? null;
@@ -90,7 +99,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true, mode: "tiered", phase, stats,
     config: {
-      startsAt: cfg.startsAt, endsAt: cfg.endsAt, potWei: cfg.potWei, tiers: cfg.tiers,
+      id: cfg.id, startsAt: cfg.startsAt, endsAt: cfg.endsAt, potWei: cfg.potWei, tiers: cfg.tiers,
       minDropWei: cfg.minDropWei ?? null, downlineWeights: cfg.downlineWeights ?? null,
       legacyDownlineWeights: cfg.legacyDownlineWeights ?? null,
       bigDropWei: cfg.bigDropWei ?? null, bigDropPoints: cfg.bigDropPoints ?? null,
@@ -99,13 +108,4 @@ export async function GET(req: NextRequest) {
     },
     participants, you,
   }, { headers: CDN });
-}
-
-// Batch-resolve @usernames for a set of identity roots.
-async function usernames(redis: NonNullable<ReturnType<typeof getRedis>>, roots: string[]): Promise<Map<string, string | null>> {
-  const nameOf = new Map<string, string | null>();
-  if (roots.length === 0) return nameOf;
-  const profiles = await redis.mget<({ username?: string } | null)[]>(...roots.map((r) => `gd:profile:${r}`));
-  roots.forEach((r, i) => nameOf.set(r, profiles[i]?.username ?? null));
-  return nameOf;
 }
