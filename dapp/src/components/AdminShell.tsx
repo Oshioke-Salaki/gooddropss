@@ -26,6 +26,7 @@ const NAV: { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey; ow
   { href: "/admin/suggestions", label: "Suggestions", Icon: Lightbulb,   badge: "suggestions" },
   { href: "/admin/reports",     label: "Reports",     Icon: Flag,        badge: "reports" },
   { href: "/admin/places",      label: "Places",      Icon: Tag },
+  { href: "/admin/coverage",    label: "Coverage",    Icon: Map },
   { href: "/admin/businesses",  label: "Businesses",  Icon: Store,       badge: "businesses" },
   { href: "/admin/events",      label: "Events",      Icon: CalendarDays, badge: "events" },
   { href: "/admin/badges",      label: "Badges",      Icon: Medal },

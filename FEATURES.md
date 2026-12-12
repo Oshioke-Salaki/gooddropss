@@ -1234,3 +1234,26 @@ They credit past play. Every badge has art: the eight illustrated pieces that
 were waiting for a badge, plus medallions from `scripts/badge-art.mjs` for the
 rest (struck-coin edge, tier stars along the rim). The badges API returns each
 badge's progress, and a celebration shows at most three badges at once.
+
+## 33. Admin: Coverage (where players are, where drops aren't)
+
+`/admin/coverage` (password-gated, read only) compares where players are with
+where drops are, in areas about 2 km across (`lib/coverage.ts`, tested).
+
+- **Demand** comes from two signals:
+  - players who turned on drop alerts, seen this week (counts only, never who);
+  - finds in the last 30 days, and how fast they happened.
+- **Supply** is drops live now, plus drops that expired unfound.
+- **Each area gets a status**: needs drops (demand, nothing live), running low,
+  too many (drops keep expiring unfound) or healthy. The list leads with the
+  biggest gap.
+- **Area names** come from the nearest named place within 3 km; the coordinates
+  are always shown too.
+- **The map** draws every area as a circle, coloured by status and sized by
+  demand. It opens on the region of the biggest need, re-frames when the filter
+  changes, and flies to an area picked from the list.
+- **Each area** can be copied as coordinates or opened in Maps, for placing
+  drops in person.
+- It has loading, empty and error states.
+
+The data behind it: `GET /api/admin/coverage`.
