@@ -26,6 +26,9 @@ import { getStreak, peekStreak } from "@/lib/streakCache";
 import { useRouter } from "next/navigation";
 import { formatG$ } from "@/lib/utils";
 import { useUbiClaim } from "@/hooks/useUbiClaim";
+import { useIdentityStatus } from "@/hooks/useIdentityStatus";
+import { verificationCopy } from "@/lib/verificationCopy";
+import { WalletProgressRow } from "@/components/wallet/WalletProgressRow";
 
 interface Props {
   address: `0x${string}`;
@@ -105,6 +108,9 @@ export function WalletModal({
   // ── UBI claim ─────────────────────────────────────────────────────────────
   // Shared with the load-time prompt (UbiPrompt): claiming in either updates both.
   const ubi = useUbiClaim();
+  // Verification wording shared with every screen (lib/verificationCopy).
+  const identity = useIdentityStatus();
+  const vCopy = !identity.isLoading && !identity.checkFailed ? verificationCopy(identity.status) : null;
   const ubiStatus = ubi.status === "error" ? "not_whitelisted" : ubi.status; // hide the row on a failed read
   const ubiEntitlement = ubi.claimed ?? ubi.entitlement;
   const ubiClaiming = ubi.claiming;
@@ -478,21 +484,29 @@ export function WalletModal({
 
           {/* ── Details: hairline rows, no boxes ─────────────────────────────── */}
           <div className="border-t border-line divide-y divide-line -mb-2">
-            {!isVerified && (
+            {/* Next badge and race place; opens the full panel on the profile. */}
+            <WalletProgressRow address={address} onOpen={() => { onClose(); router.push("/me"); }} />
+
+            {/* Verification, in the same words as every other screen. Shown when
+                there's something to do: never verified, ended, a first
+                verification about to end, or paused (no button: it wouldn't help). */}
+            {vCopy && (vCopy.cta || vCopy.tone === "danger") && (
               <div className="flex items-center gap-3 py-3.5">
-                <span className="w-9 h-9 rounded-full bg-streak-bg flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-[18px] h-[18px] text-streak" />
+                <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${vCopy.tone === "danger" ? "bg-[#FFF1F1] text-danger" : "bg-streak-bg text-streak"}`}>
+                  <ShieldCheck className="w-[18px] h-[18px]" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[15px]/[130%] text-heading">Verify your account</div>
-                  <div className="text-xs/[140%] text-nav-muted">Needed to claim drops</div>
+                  <div className="text-[15px]/[130%] text-heading">{vCopy.title}</div>
+                  <div className="text-xs/[140%] text-nav-muted">{vCopy.body}</div>
                 </div>
-                <button
-                  onClick={() => { onOpenVerify(); onClose(); }}
-                  className="shrink-0 h-9 px-4 rounded-full bg-streak-bg text-streak text-sm/none cursor-pointer hover:opacity-90 transition-[opacity,transform] duration-150 active:scale-[0.96]"
-                >
-                  Verify
-                </button>
+                {vCopy.cta && (
+                  <button
+                    onClick={() => { onOpenVerify(); onClose(); }}
+                    className="shrink-0 h-9 px-4 rounded-full bg-streak-bg text-streak text-sm/none cursor-pointer hover:opacity-90 transition-[opacity,transform] duration-150 active:scale-[0.96] whitespace-nowrap"
+                  >
+                    {vCopy.cta}
+                  </button>
+                )}
               </div>
             )}
 

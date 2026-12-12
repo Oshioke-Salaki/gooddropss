@@ -1,9 +1,9 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { m, useReducedMotion } from "framer-motion";
 import { ArrowRight, ChevronRight, Coins, Flame, RotateCw, ShieldCheck, Trophy } from "lucide-react";
 import { useIdentityStatus } from "@/hooks/useIdentityStatus";
+import { useMyRace } from "@/hooks/useMyRace";
 import { verificationCopy, verificationDate } from "@/lib/verificationCopy";
 import { pickNextBadge, nextStreakGoal, count } from "@/lib/progress";
 import { formatG$ } from "@/lib/utils";
@@ -14,24 +14,6 @@ import type { HunterStreak } from "@/types";
 // "Your progress": verification, streak, this race and what you've found, at a
 // glance, then the badge you're closest to. Each tile owns its loading, empty
 // and error look, so one slow source never blanks the others.
-
-type Race = { phase: "upcoming" | "live" | "ended"; rank: number | null; score: number };
-
-/** Your standing in the current race (compact answer from the leaderboard). */
-function useMyRace(address: string) {
-  const [race, setRace] = useState<Race | null | "error">(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setRace(null);
-    fetch(`/api/comp/leaderboard?address=${address.toLowerCase()}&me=1`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d) => { if (live) setRace({ phase: d.phase ?? "upcoming", rank: d.rank ?? null, score: Number(d.score ?? 0) }); })
-      .catch(() => { if (live) setRace("error"); });
-    return () => { live = false; };
-  }, [address, attempt]);
-  return { race, retry: useCallback(() => setAttempt((n) => n + 1), []) };
-}
 
 const TONE = {
   ok:      "bg-[#E7F7EF] text-[#13995E]",

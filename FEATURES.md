@@ -1221,6 +1221,17 @@ profile:
 Every tile has its own loading, empty and error state, so one slow source never
 blanks the rest. Locked badges show the same progress in their detail sheet.
 
+**In the wallet sheet** (`components/wallet/WalletProgressRow.tsx`), one slim
+row: the badge you're closest to with its bar ("Next: Centurion, 37 of 100")
+and your race place (#12; greyed for a race that has ended). Tapping it opens
+your profile. While loading it shows a skeleton row, and if there's nothing to
+show or the read fails, the row is left out. The wallet's verify row uses the
+same verification copy ("Verify" or "Verify again", with the end date). It
+appears only when there's something to do: you've never verified, your
+verification has ended, a first verification is about to end, or the account
+is paused. Both data hooks (`useMyRace`, `useNextBadge`) are shared with the
+profile panel.
+
 **More badges** (`lib/badges.ts`): 16 new, 27 in all.
 - New ladder steps: Centurion (100 finds) and Legendary Hunter (250); Patron
   (50 hidden) and Philanthropist (100); Gold Rush (5,000 G$ found) and Mother
