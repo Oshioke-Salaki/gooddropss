@@ -17,6 +17,7 @@ import { BadgeGrid } from "./BadgeGrid";
 import { BadgeViewer } from "./BadgeViewer";
 import { EditProfileModal } from "./EditProfileModal";
 import { InviteQrSheet } from "./InviteQrSheet";
+import { FlexOnX } from "./FlexOnX";
 import { InvitedBySheet } from "@/components/referral/InviteSheets";
 import { WaitingNote, MyInviteNote } from "./ReferralNotes";
 import { useReferral } from "@/hooks/useReferral";
@@ -138,7 +139,10 @@ export function OwnProfile({ address }: { address: string }) {
             <Pencil className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
-        {shareButton("hidden lg:flex")}
+        <div className="hidden lg:flex items-center gap-2.5">
+          <FlexOnX address={address} />
+          {shareButton("")}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.16fr] gap-6 lg:gap-12 items-start">
@@ -353,7 +357,10 @@ export function OwnProfile({ address }: { address: string }) {
         </section>
       </div>
 
-      <div className="lg:hidden flex justify-center mt-6">{shareButton("")}</div>
+      <div className="lg:hidden flex flex-wrap justify-center gap-2.5 mt-6">
+        <FlexOnX address={address} />
+        {shareButton("")}
+      </div>
 
       {editing && <EditProfileModal address={address} onClose={() => setEditing(false)} />}
 

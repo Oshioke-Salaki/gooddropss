@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { useAccount, useSignMessage } from "wagmi";
 import { AtSign, Check, Loader2 } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
-import { AvatarStudio } from "@/components/avatar/AvatarStudio";
-import { avatarId, isValidAvatarId, resolveAvatar, type AvatarChoice } from "@/lib/avatars";
+import { AvatarFlow } from "@/components/avatar/AvatarFlow";
+import { isValidAvatarId } from "@/lib/avatars";
 import { useProfile, invalidateProfile, refreshProfile } from "@/hooks/useProfile";
 import { useAuth } from "@/hooks/useAuth";
 import { track } from "@/lib/analytics";
@@ -114,93 +114,14 @@ export function ProfileSetup() {
 export function AvatarStep({
   address, onDone, onSkip,
 }: { address: string; onDone: () => void; onSkip: () => void }) {
-  const { signMessageAsync } = useSignMessage();
-  // Starts on the explorer they already have (their address default), so
-  // "Next" works straight away and any tweak is just a tap.
-  const [picked, setPicked] = useState<AvatarChoice>(() => resolveAvatar(null, address));
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
-
-  const save = useCallback(async () => {
-    if (saving) return;
-    const avatar = avatarId(picked);
-    setSaving(true);
-    setError("");
-    try {
-      const timestamp = Date.now();
-      const message = `GoodDrops: set avatar "${avatar}" at ${timestamp}`;
-      const signature = await signMessageAsync({ message });
-      const res = await fetch("/api/profile/avatar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ address, avatar, signature, timestamp }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { setError(data.error ?? "Couldn't save your avatar. Try again."); return; }
-      refreshProfile(address);
-      track("onboarding_avatar_saved");
-      setSaved(true);
-      // A beat to see the confirmation before the next step slides in.
-      setTimeout(onDone, 700);
-    } catch (e: unknown) {
-      const err = e as { shortMessage?: string; message?: string };
-      const msg = err.shortMessage ?? err.message ?? "";
-      setError(/reject|denied|cancel/i.test(msg) ? "" : (msg || "Something went wrong."));
-    } finally {
-      setSaving(false);
-    }
-  }, [picked, saving, address, signMessageAsync, onDone]);
-
-  const busy = saving || saved;
-
+  // Opens on a hunter made from their explorer, so "Next" works straight away.
   return (
-    <Sheet
-      title="Pick your explorer"
+    <AvatarFlow
+      address={address}
+      mode="onboarding"
       onClose={onSkip}
-      dismissible={!busy}
-      zIndex={1600}
-      headerAction={
-        <button
-          type="button"
-          onClick={onSkip}
-          disabled={busy}
-          className="shrink-0 h-8 px-4 rounded-full bg-surface text-sm/none text-heading cursor-pointer
-            motion-safe:transition-colors hover:bg-nav-controls disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          Skip
-        </button>
-      }
-    >
-      <div className="pt-6">
-        <AvatarStudio value={picked} onChange={setPicked} disabled={busy} />
-      </div>
-
-      <p
-        role="status"
-        aria-live="polite"
-        className={`h-4 mt-4 text-sm/none text-center truncate ${error ? "text-danger" : "text-nav-muted"}`}
-      >
-        {error}
-      </p>
-
-      <button
-        type="button"
-        onClick={save}
-        disabled={busy}
-        className="mt-3 w-full h-12 rounded-full bg-brand text-white text-base/none cursor-pointer
-          flex items-center justify-center gap-2 motion-safe:transition-colors hover:bg-brand/90
-          disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:hover:bg-[#A4A4A4]"
-      >
-        {saved ? <><Check className="w-5 h-5" /> Saved</>
-          : saving ? <><Loader2 className="w-5 h-5 animate-spin" /> Saving…</>
-          : "Next"}
-      </button>
-
-      <p className="mt-4 text-xs/[140%] text-nav-muted text-center">
-        You can always change your avatar within your profile page.
-      </p>
-    </Sheet>
+      onSaved={() => { track("onboarding_avatar_saved"); onDone(); }}
+    />
   );
 }
 

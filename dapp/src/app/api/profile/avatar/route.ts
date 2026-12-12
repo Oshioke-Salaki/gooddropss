@@ -3,6 +3,8 @@ import { Redis } from "@upstash/redis";
 import { verifyMessage } from "viem";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
 import { isValidAvatarId } from "@/lib/avatars";
+import { lockedIn, parseKitId, unlockLabel } from "@/lib/avatarKit";
+import { fetchHunterProfile } from "@/lib/subgraph";
 
 const redis = Redis.fromEnv({ retry: { retries: 1, backoff: () => 300 } });
 const SIG_WINDOW = 24 * 60 * 60 * 1000; // 24h — cosmetic, anti-replay only
@@ -41,6 +43,20 @@ export async function POST(req: NextRequest) {
     if (!valid) return NextResponse.json({ error: "Couldn't confirm it's you. Please try again." }, { status: 401 });
   } catch {
     return NextResponse.json({ error: "Couldn't confirm it's you. Please try again." }, { status: 401 });
+  }
+
+  // Earned items (G$ medallion, gold gear…) need that many drops found, counted
+  // across every wallet the person has linked. Checked after the signature, so
+  // only the owner's own count is ever looked up.
+  const look = parseKitId(avatar);
+  if (look && lockedIn(look, 0).length > 0) {
+    const hunter = await fetchHunterProfile(address.toLowerCase(), { fresh: true });
+    if (!hunter) return NextResponse.json({ error: "Couldn't check your finds. Try again." }, { status: 503 });
+    const missing = lockedIn(look, hunter.dropsClaimed.length);
+    if (missing.length) {
+      const [, o] = missing[0];
+      return NextResponse.json({ error: `${unlockLabel(o)} to wear the ${o.name}.` }, { status: 403 });
+    }
   }
 
   try {

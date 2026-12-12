@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Prevents react-leaflet's "Map container is already initialized" in dev
   reactStrictMode: false,
+  // The hunter card reads its fonts from disk; make sure they ship with it.
+  outputFileTracingIncludes: {
+    "/hunter/[address]/opengraph-image": ["./assets/fonts/**"],
+  },
   // Baseline hardening. Deliberately no X-Frame-Options / frame-ancestors: the
   // app runs inside wallet browsers (MiniPay, Valora) that embed it.
   async headers() {

@@ -5,8 +5,6 @@ import { AtSign } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { Sheet } from "@/components/ui/Sheet";
 import { Avatar } from "@/components/Avatar";
-import { AvatarStudio } from "@/components/avatar/AvatarStudio";
-import { avatarId, resolveAvatar } from "@/lib/avatars";
 import { useProfile, invalidateProfile, refreshProfile } from "@/hooks/useProfile";
 
 const USERNAME_RE = /^[a-zA-Z0-9_-]{3,24}$/;
@@ -27,12 +25,11 @@ interface Props {
 }
 
 /**
- * Edit your profile: avatar + username, one Save.
+ * Edit your profile: your avatar and username.
  *
- * "Change avatar" swaps the big avatar for the picker grid in place; picking
- * only marks a choice. Nothing is written until Save, which commits whichever
- * of the two actually changed — each through its existing signed endpoint, so
- * the server-side rules (and the onboarding steps) stay the single source of truth.
+ * "Change avatar" opens the avatar studio on top (it saves on its own, and the
+ * avatar here updates when it does); Save here is for the name, through its
+ * signed endpoint, so the server-side rules stay the single source of truth.
  */
 export function EditProfileModal({ address, onClose }: Props) {
   const profile = useProfile(address);
@@ -43,8 +40,6 @@ export function EditProfileModal({ address, onClose }: Props) {
   const [input, setInput] = useState(currentName);
   const [touched, setTouched] = useState(false);
   const [check, setCheck] = useState<Check>("idle");
-  const [picking, setPicking] = useState(false);
-  const [avatar, setAvatar] = useState<string | null>(null); // null = untouched
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -80,27 +75,13 @@ export function EditProfileModal({ address, onClose }: Props) {
 
   const nameChanged   = check === "available" || check === "unknown";
   const nameBlocking  = check === "invalid" || check === "taken" || check === "checking";
-  const avatarChanged = avatar !== null && avatar !== currentAvatar;
-  const canSave = (nameChanged || avatarChanged) && !nameBlocking && !saving;
+  const canSave = nameChanged && !nameBlocking && !saving;
 
   const save = useCallback(async () => {
     if (!canSave) return;
     setSaving(true);
     setError("");
     try {
-      if (avatarChanged && avatar !== null) {
-        const timestamp = Date.now();
-        const message   = `GoodDrops: set avatar "${avatar}" at ${timestamp}`;
-        const signature = await signMessageAsync({ message });
-        const res  = await fetch("/api/profile/avatar", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ address, avatar, signature, timestamp }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) { setError(plainSaveError(data.error, "Couldn't save your avatar. Try again.")); return; }
-      }
-
       if (nameChanged) {
         const username  = input.trim();
         const timestamp = Date.now();
@@ -113,8 +94,6 @@ export function EditProfileModal({ address, onClose }: Props) {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          // The avatar (if any) is already saved — reflect that before bailing.
-          refreshProfile(address);
           setError(plainSaveError(data.error, "Couldn't save that name. Try another."));
           return;
         }
@@ -133,7 +112,7 @@ export function EditProfileModal({ address, onClose }: Props) {
     } finally {
       setSaving(false);
     }
-  }, [canSave, avatarChanged, avatar, nameChanged, input, address, signMessageAsync, onClose]);
+  }, [canSave, nameChanged, input, address, signMessageAsync, onClose]);
 
   const hint: { text: string; tone: "muted" | "ok" | "bad" } | null = error
     ? { text: error, tone: "bad" }
@@ -144,39 +123,27 @@ export function EditProfileModal({ address, onClose }: Props) {
     : check === "unknown"   ? { text: "Couldn't check this name right now. You can still try saving.", tone: "muted" }
     : null;
 
-  const selected = avatar ?? currentAvatar;
-
   return (
     <Sheet title="Edit your profile" onClose={onClose} dismissible={!saving}>
       {/* ── Avatar ─────────────────────────────────────────────────────────── */}
-      {picking ? (
-        <div className="pt-6 pb-6">
-          <AvatarStudio
-            value={resolveAvatar(selected, address)}
-            onChange={(c) => setAvatar(avatarId(c))}
-            disabled={saving}
-          />
-        </div>
-      ) : (
-        <div className="flex flex-col items-center pt-6 pb-6">
-          <Avatar
-            address={address}
-            username={profile?.username}
-            preset={selected}
-            size={100}
-            ringColor="transparent"
-          />
-          <button
-            type="button"
-            onClick={() => setPicking(true)}
-            disabled={saving}
-            className="mt-4 h-8 px-4 rounded-full border border-nav-muted/50 text-sm/none text-heading
-              cursor-pointer motion-safe:transition-colors hover:bg-surface disabled:opacity-50"
-          >
-            Change avatar
-          </button>
-        </div>
-      )}
+      <div className="flex flex-col items-center pt-6 pb-6">
+        <Avatar
+          address={address}
+          username={profile?.username}
+          preset={currentAvatar}
+          size={100}
+          ringColor="transparent"
+        />
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("gd:editAvatar"))}
+          disabled={saving}
+          className="mt-4 h-8 px-4 rounded-full border border-nav-muted/50 text-sm/none text-heading
+            cursor-pointer motion-safe:transition-colors hover:bg-surface disabled:opacity-50"
+        >
+          Change avatar
+        </button>
+      </div>
 
       <div className="border-t border-line -mx-6" />
 

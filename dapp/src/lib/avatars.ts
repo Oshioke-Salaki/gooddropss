@@ -1,3 +1,5 @@
+import { isKitId } from "@/lib/avatarKit";
+
 // The GoodDrops explorer avatars: 12 characters x 4 skin tones x 4 backgrounds.
 //
 // A choice is one short string stored on the profile, `ex-c07-t3-b2`
@@ -63,8 +65,9 @@ export function parseAvatarId(id?: string | null): AvatarChoice | null {
   return { character: m[1], tone: m[2], background: m[3] };
 }
 
+/** A storable avatar: an explorer (`ex-…`) or a built look from the kit (`k1-…`). */
 export function isValidAvatarId(id: string): boolean {
-  return parseAvatarId(id) !== null;
+  return parseAvatarId(id) !== null || isKitId(id);
 }
 
 function hash(s: string): number {

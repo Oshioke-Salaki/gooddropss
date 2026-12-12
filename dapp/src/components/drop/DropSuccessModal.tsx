@@ -5,6 +5,7 @@ import { Check, Copy, LockKeyhole, MapPinCheck, Navigation, Share2 } from "lucid
 import { Sheet } from "@/components/ui/Sheet";
 import { shareOrCopy } from "@/lib/share";
 import { FirstDropEarned } from "@/components/FirstDropNudge";
+import { XLogo } from "@/components/ui/XLogo";
 
 interface Props {
   /** Whole-G$ amount of a single drop, as typed. */
@@ -30,14 +31,6 @@ interface Props {
   firstDropBonus?: { bonusG: number; sent: boolean };
 }
 
-/** X (formerly Twitter) mark. Inlined — it's one path, and it inherits colour. */
-function XLogo({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden className={className} fill="currentColor">
-      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-    </svg>
-  );
-}
 
 function humanDuration(s: number): string {
   if (s < 3600 * 1.5) return "1 hour";
