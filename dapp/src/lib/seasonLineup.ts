@@ -50,7 +50,7 @@ export const LINEUP: LineupItem[] = [
   },
   {
     id: "streak", title: "Hunt streak", prize: "67,000 G$ a week",
-    blurb: "Find drops on 3 different days in a week and share about 67,000 G$. No sign-up needed.",
+    blurb: "Find drops on 3 different days in a week and share about 67,000 G$. Counts by itself once you're verified.",
     windows: [{ opens: wat(2026, 12, 13), closes: wat(2027, 1, 3) - 1, label: "" }],
     to: null,
   },

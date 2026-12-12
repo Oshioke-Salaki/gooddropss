@@ -1030,3 +1030,12 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   closed, that the top 10 are checked before payment and the payday, and the
   signed-in player's finishing place and prize. It shows the board as it stood
   at the close, not any fair-play changes made afterwards.
+- **Hunt streak counting.** `GET /api/comp/streak?week=1|2|3[&address=]` (public,
+  read-only) counts each week (Sun to Sat, Nigeria time): finds of drops worth
+  100 G$ or more hidden by another person, one row per person (wallets and
+  re-verified identities folded together, as on the points board), qualified at
+  3 different days, paused players excluded. Each qualifier gets the 67,000 G$
+  pot shared equally, capped at 2,000 G$, in whole G$ (`lib/huntStreak`).
+  `node scripts/hunt-streak-week.mjs <week>` writes the week's payout list once
+  it is final (2 minutes after it ends) and flags anyone whose finds all came
+  from one hider; `--preview` shows the week so far. It sends nothing.
