@@ -37,6 +37,37 @@ function subscribe(l: () => void) {
 }
 
 /**
+ * The UBI claim is GoodDollar's own transaction, so our gas sponsorship never
+ * covers it: the wallet pays the fee in CELO. GoodDollar's kit tries to top a
+ * low wallet up itself, but its first route needs CELO to call the faucet and
+ * its fallback often refuses, so email/Google wallets (which hold no CELO) got
+ * stuck on "needs a small top-up". Ask our own top-up route first: it has
+ * GoodDollar's faucet send the CELO, and pays the tiny cost of asking.
+ * Best effort: on any failure the kit's own attempt still runs.
+ */
+async function topUpForUbi(
+  s: ReturnType<typeof makeClaimSDK>,
+  publicClient: NonNullable<ReturnType<typeof usePublicClient>>,
+  address: `0x${string}`,
+) {
+  try {
+    const { minTopping, toppingAmount } = await s.getFaucetParameters();
+    // The same "enough" the kit checks before it claims.
+    const need = (toppingAmount * (100n - BigInt(minTopping))) / 100n;
+    if ((await publicClient.getBalance({ address })) >= need) return;
+    const res = await fetch("/api/gas-topup", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address, forClaim: true }),
+    }).then((r) => r.json()).catch(() => ({}));
+    if (!res?.ok) return;
+    for (let i = 0; i < 15; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if ((await publicClient.getBalance({ address })) >= need) return;
+    }
+  } catch { /* the kit's own top-up still gets its turn */ }
+}
+
+/**
  * Daily GoodDollar UBI for the connected wallet: whether today's G$ is waiting,
  * how much, and a claim action with its own pending / success / error state.
  */
@@ -73,6 +104,7 @@ export function useUbiClaim() {
     if (!key || !s || get(key).claiming) return false;
     set(key, { claiming: true, error: "" });
     try {
+      if (publicClient && address) await topUpForUbi(s, publicClient, address);
       await s.claim();
       set(key, { claiming: false, status: "already_claimed", claimed: get(key).entitlement });
       // Anyone can follow up on a claim (the first-drop nudge listens for this).
@@ -84,7 +116,7 @@ export function useUbiClaim() {
       set(key, { claiming: false, error: friendlyUbiError(e) });
       return false;
     }
-  }, [key, sdk, queryClient]);
+  }, [key, sdk, queryClient, publicClient, address]);
 
   return { ...state, claim };
 }
