@@ -33,6 +33,9 @@ function useReadyLook(look: KitLook, px: number, enabled: boolean): KitLook {
  * A built avatar: the background colour, then each layer stacked on top.
  * `live` is for the studio: changes wait for their images, and the piece that
  * changed fades and settles into place. Lists use the plain version.
+ *
+ * `isolate` keeps the layers' stacking order inside the avatar, so anything
+ * drawn over it (a rank badge, a verified tick) stays on top.
  */
 export function KitAvatar({
   look, size, live = false, shape = "circle", className = "", style,
@@ -53,7 +56,7 @@ export function KitAvatar({
 
   return (
     <div
-      className={`relative overflow-hidden ${round} ${live ? "motion-safe:transition-colors motion-safe:duration-300" : ""} ${className}`}
+      className={`relative isolate overflow-hidden ${round} ${live ? "motion-safe:transition-colors motion-safe:duration-300" : ""} ${className}`}
       style={{ background: kitColor(paint), ...style }}
     >
       {live ? (
