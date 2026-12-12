@@ -6,6 +6,7 @@ import type { Address, Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { ensureGasForClaim } from "@/lib/ensureGas";
 import { track } from "@/lib/analytics";
+import { isMagicConnector } from "@/lib/partner";
 import {
   canSponsor, policyAllows, sendSponsored, toCall, SponsorUnavailableError, type WriteParams,
 } from "@/lib/sponsor";
@@ -36,7 +37,7 @@ export function useSponsoredWrite() {
   // Warm Magic's iframe and session lookup as soon as a Magic wallet is
   // connected, so the first claim tap doesn't pay for loading it.
   useEffect(() => {
-    if ((connectorId !== "magic" && connectorId !== "magic-partner") || !address) return;
+    if (!isMagicConnector(connectorId) || !address) return;
     const t = setTimeout(() => { void canSponsor(address, connectorId); }, 1500);
     return () => clearTimeout(t);
   }, [address, connectorId]);

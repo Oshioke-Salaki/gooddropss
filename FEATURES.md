@@ -1072,3 +1072,18 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   confirmation however many drops someone has. A slow
   confirmation says so and never offers a second send. Email and Google players'
   gas is covered by sponsorship like any other take-back.
+
+### Continue with GoodCash
+
+- **GoodCash users sign in with their GoodCash email** and get the same wallet
+  they use there, the same way Moonshard players already do. Partners are now a
+  list (`lib/partner.ts`): Moonshard still comes from the `NEXT_PUBLIC_PARTNER_*`
+  env vars and keeps its connector id, so nobody signed in through it is signed
+  out; GoodCash is built in with its publishable key and can be hidden with
+  `NEXT_PUBLIC_GOODCASH_SIGNIN=0`. Gas sponsorship stays off for GoodCash wallets
+  until `NEXT_PUBLIC_GOODCASH_SPONSOR=1`, after a real sponsored send is tested.
+- **A calmer sign-in sheet.** With more than one partner, they sit side by side
+  under "Already have an account with one of these?" below Google and email,
+  instead of stacking full-width rows. A returning partner user opens straight
+  on their partner's email step. Only that partner's sign-in code is preloaded;
+  the others load when tapped.

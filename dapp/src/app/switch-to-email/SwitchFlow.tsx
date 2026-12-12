@@ -20,7 +20,7 @@ import { DROP_STATUS, type Drop } from "@/types";
 import { confirmTx, StillPendingError, TxFailedError } from "@/lib/txOutcome";
 import { weiNeeded } from "@/lib/gasNeeds";
 import { magicOf } from "@/lib/lazyMagicConnector";
-import { PARTNER_CONNECTOR_ID, rememberLogin } from "@/lib/partner";
+import { isMagicConnector, rememberLogin } from "@/lib/partner";
 import { toast } from "@/lib/toast";
 
 // ── The switch, in plain terms ───────────────────────────────────────────────
@@ -108,10 +108,10 @@ export function SwitchFlow() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
   const magicConnector = connectors.find((c) => c.id === "magic");
-  const walletConnectors = connectors.filter((c) => c.id !== "magic" && c.id !== PARTNER_CONNECTOR_ID);
+  const walletConnectors = connectors.filter((c) => !isMagicConnector(c.id));
 
   // The wallet they use now: any connected wallet that isn't an email account.
-  const onEmail = isConnected && (connector?.id === "magic" || connector?.id === PARTNER_CONNECTOR_ID);
+  const onEmail = isConnected && isMagicConnector(connector?.id);
   const oldAddr = isConnected && !onEmail && address ? address.toLowerCase() : null;
 
   // Already switched and here to renew (an old "come back to this page" note,

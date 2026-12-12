@@ -6,7 +6,7 @@
 // This file is shared by the browser and the server; the server-only ledger
 // (pending invites, crediting, the referrer's account) is lib/referralLedger.
 
-import { PARTNER_CONNECTOR_ID } from "@/lib/partner";
+import { isMagicConnector } from "@/lib/partner";
 
 export const REF_PARAM = "ref";              // ?ref=<address> on invite links
 export const REF_STORAGE_KEY = "gd_ref";     // pending referrer captured on landing
@@ -97,13 +97,12 @@ export function clearCapturedRef(): void {
 }
 
 // ── Wallets ──────────────────────────────────────────────────────────────────
-// Magic's embedded wallets (ours and the partner's) confirm a message without
+// Magic's embedded wallets (ours and partners') confirm a message without
 // showing anything, so an invite can be accepted in the background. Every other
 // wallet (MiniPay, Valora, MetaMask, WalletConnect…) shows the person a prompt,
 // so they get a card explaining what they're confirming first.
-const SILENT_CONNECTORS = new Set(["magic", PARTNER_CONNECTOR_ID]);
 export function confirmsSilently(connectorId: string | undefined | null): boolean {
-  return !!connectorId && SILENT_CONNECTORS.has(connectorId);
+  return isMagicConnector(connectorId);
 }
 
 // ── What the server says about an invite ─────────────────────────────────────

@@ -12,7 +12,7 @@ import { publicClient } from "@/lib/publicClient";
 import { readIdentityStatus, type IdentityStatus } from "@/lib/identity";
 import { readLinkedRoot, isUserCancel } from "@/lib/walletLink";
 import { magicOf } from "@/lib/lazyMagicConnector";
-import { PARTNER_CONNECTOR_ID, rememberLogin } from "@/lib/partner";
+import { isMagicConnector, rememberLogin } from "@/lib/partner";
 import { toast } from "@/lib/toast";
 import { Card, Step, Row, Note, Loading, Retry, short, walletName } from "@/app/switch-to-email/SwitchFlow";
 
@@ -41,8 +41,8 @@ export function RenewFlow() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
   const magicConnector = connectors.find((c) => c.id === "magic");
-  const walletConnectors = connectors.filter((c) => c.id !== "magic" && c.id !== PARTNER_CONNECTOR_ID);
-  const onEmail = isConnected && (connector?.id === "magic" || connector?.id === PARTNER_CONNECTOR_ID);
+  const walletConnectors = connectors.filter((c) => !isMagicConnector(c.id));
+  const onEmail = isConnected && isMagicConnector(connector?.id);
   const oldAddr = isConnected && !onEmail && address ? address.toLowerCase() : null;
 
   // ── The email account being renewed ────────────────────────────────────────

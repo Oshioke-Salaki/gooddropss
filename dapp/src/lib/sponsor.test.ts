@@ -117,6 +117,15 @@ describe("partner wallets (Continue with <partner>)", () => {
     expect(await s.canSponsor(USER, "magic-partner")).toBe(false); // partner breaker open
     expect(await s.canSponsor(USER, "magic")).toBe(true);          // ours untouched
   });
+
+  it("GoodCash wallets are not sponsored unless their own switch is on", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOODCASH_SPONSOR", "");
+    let s = await load();
+    expect(await s.canSponsor(USER, "magic-partner-goodcash")).toBe(false);
+    vi.stubEnv("NEXT_PUBLIC_GOODCASH_SPONSOR", "1");
+    s = await load();
+    expect(await s.canSponsor(USER, "magic-partner-goodcash")).toBe(true);
+  });
 });
 
 describe("canSponsor", () => {

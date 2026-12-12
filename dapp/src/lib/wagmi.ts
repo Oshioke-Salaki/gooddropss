@@ -3,7 +3,7 @@ import { celo } from "viem/chains";
 import { injected, walletConnect } from "wagmi/connectors";
 import { lazyMagicConnector } from "@/lib/lazyMagicConnector";
 import { VALORA_WC_ID, isValoraBrowser } from "@/lib/valora";
-import { PARTNER, PARTNER_CONNECTOR_ID } from "@/lib/partner";
+import { PARTNERS } from "@/lib/partner";
 
 const CELO_RPC = "https://forno.celo.org";
 
@@ -38,24 +38,25 @@ if (typeof window !== "undefined") {
     }),
   );
 
-  // Partner sign-in — a SECOND Magic connector built with the partner's
-  // publishable key, so their users get their existing (verified) wallet here.
+  // Partner sign-in: one more Magic connector per partner, built with that
+  // partner's publishable key, so their users get their existing wallet here.
   // magic-sdk keys its iframe + session on {API_KEY, origin, network}, so a
   // different key is a fully separate SDK instance; its own id keeps wagmi's
-  // lookups and `recentConnectorId` apart from ours. Also loaded lazily.
-  if (PARTNER) {
-    connectors.splice(1, 0, lazyMagicConnector({
-      id: PARTNER_CONNECTOR_ID,
-      name: PARTNER.name,
+  // lookups and `recentConnectorId` apart from ours. Also loaded lazily, so a
+  // partner's SDK is only downloaded when someone opens its sign-in.
+  PARTNERS.forEach((partner, i) => {
+    connectors.splice(1 + i, 0, lazyMagicConnector({
+      id: partner.connectorId,
+      name: partner.name,
       options: {
-        apiKey: PARTNER.key,
+        apiKey: partner.key,
         magicSdkConfiguration: { network: { rpcUrl: CELO_RPC, chainId: celo.id } },
         enableEmailLogin: true,
         // Email OTP only. Google via the partner's key would need our callback
         // URL on THEIR redirect allowlist and their OAuth provider enabled.
       },
     }));
-  }
+  });
 
   // WalletConnect — lets mobile users connect an existing wallet (Valora, MiniPay,
   // MetaMask, …) straight from a normal browser: it deep-links into the wallet app

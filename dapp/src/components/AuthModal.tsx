@@ -6,7 +6,7 @@ import { celo } from "viem/chains";
 import { Link2, Loader2, Mail } from "lucide-react";
 import { isValoraBrowser } from "@/lib/valora";
 import { clearValoraPairingLink, useValoraPairingLink } from "@/components/ValoraDeepLink";
-import { PARTNER, PARTNER_CONNECTOR_ID, lastLogin, rememberLogin } from "@/lib/partner";
+import { PARTNERS, isMagicConnector, lastPartner, rememberLogin, type PartnerConfig } from "@/lib/partner";
 import { track } from "@/lib/analytics";
 import { magicOf, type LazyMagicExtras } from "@/lib/lazyMagicConnector";
 import { AuthSheet } from "@/components/auth/AuthSheet";
@@ -76,6 +76,8 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
   const [googleBusy, setGoogleBusy] = useState(false);
   const [emailBusy, setEmailBusy] = useState(false);
   const [partnerBusy, setPartnerBusy] = useState(false);
+  // Which partner's door is open in the "partner" view.
+  const [partnerId, setPartnerId] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   // Set when someone leaves the partner step to sign up with GoodDrops' own email
   // instead: the email they typed comes along and the field is focused.
@@ -91,22 +93,33 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
   const valoraLink = useValoraPairingLink();
 
   const magic = connectors.find((c) => c.id === "magic");
-  // Present only when NEXT_PUBLIC_PARTNER_MAGIC_KEY is set (see lib/partner.ts).
-  const partner = PARTNER ? connectors.find((c) => c.id === PARTNER_CONNECTOR_ID) : undefined;
+  // Partner doors whose connector exists (see lib/partner.ts).
+  const partners: { p: PartnerConfig; c: Connector }[] = PARTNERS.flatMap((p) => {
+    const c = connectors.find((x) => x.id === p.connectorId);
+    return c ? [{ p, c }] : [];
+  });
+  const active = partners.find((x) => x.p.id === partnerId);
+  const chosen = active?.p;
+  const partner = active?.c;
   const emailOk = EMAIL_RE.test(email.trim());
   const busy = isPending || googleBusy || emailBusy || partnerBusy;
 
   // The sheet is open, so sign-in is likely: load Magic and preload its sign-in
   // frame now (Magic's documented preload()), so tapping email or Google is instant.
+  // Partners: only the one this person used last (or just tapped), so nobody
+  // downloads every partner's sign-in code to use ours.
   useEffect(() => {
     if (!open) return;
     (magic as unknown as Partial<LazyMagicExtras> | undefined)?.warm?.();
-    (partner as unknown as Partial<LazyMagicExtras> | undefined)?.warm?.();
-  }, [open, magic, partner]);
+  }, [open, magic]);
+  useEffect(() => {
+    if (!open || !partner) return;
+    (partner as unknown as Partial<LazyMagicExtras>).warm?.();
+  }, [open, partner]);
 
   // Wallet connectors = everything except the Magic ones. EIP-6963 discovery adds
   // named wallets (id = rdns); prefer those and drop the generic `injected` fallback.
-  const nonMagic = connectors.filter((c) => c.id !== "magic" && c.id !== PARTNER_CONNECTOR_ID);
+  const nonMagic = connectors.filter((c) => !isMagicConnector(c.id));
   const wc = nonMagic.find((c) => c.id === "walletConnect");
   // EIP-6963-discovered wallets carry rdns ids (io.metamask, …) — i.e. everything
   // that is neither our generic `injected` connector nor WalletConnect. These, plus
@@ -142,13 +155,14 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
   useEffect(() => {
     if (!open) {
       setView("main"); setPendingId(null); setErr("");
-      setGoogleBusy(false); setEmailBusy(false); setPartnerBusy(false); setEmail("");
+      setGoogleBusy(false); setEmailBusy(false); setPartnerBusy(false); setEmail(""); setPartnerId(null);
       setValoraBusy(false); clearValoraPairingLink();
       return;
     }
     track("sign_in_opened");
     // A returning partner user lands on their own door, not a menu.
-    if (PARTNER && lastLogin() === "partner") setView("partner");
+    const last = lastPartner();
+    if (last) { setPartnerId(last.id); setView("partner"); }
   }, [open]);
   useEffect(() => { if (!isPending) setPendingId(null); }, [isPending]);
   // Valora should open within a few seconds. If it hasn't, say so instead of
@@ -301,25 +315,25 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     }
   }
 
-  // Partner sign-in. Same shape as email sign-in, against the PARTNER connector's
+  // Partner sign-in. Same shape as email sign-in, against the chosen partner's connector
   // own Magic instance — a different publishable key, so the OTP, the session and
   // the wallet all belong to the partner's app. The user gets the wallet they
   // already have there, verified status included; nothing is created or linked.
   async function loginWithPartner() {
-    if (!partner || !PARTNER || busy || !emailOk) return;
+    if (!partner || !chosen || busy || !emailOk) return;
     setPartnerBusy(true);
     setErr("");
     const sdk = await magicOf<MagicSdk>(partner);
     if (!sdk?.auth?.loginWithEmailOTP) {
       setPartnerBusy(false);
-      setErr(`${PARTNER.name} sign-in is unavailable right now. Please use Google or email.`);
+      setErr(`${chosen.name} sign-in is unavailable right now. Please use Google or email.`);
       return;
     }
     try {
       await sdk.auth.loginWithEmailOTP({ email: email.trim(), showUI: true });
       await connectAsync({ connector: partner, chainId: celo.id });
       track("sign_in_completed", { method: "partner" });
-      rememberLogin("partner");
+      rememberLogin(`partner:${chosen.id}`);
       onClose();
     } catch (e) {
       if (!isUserCancel(e)) {
@@ -329,6 +343,12 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     } finally {
       setPartnerBusy(false);
     }
+  }
+
+  function openPartner(id: string) {
+    setErr("");
+    setPartnerId(id);
+    setView("partner");
   }
 
   // Valora's in-app browser injects no provider, so we pair over WalletConnect and
@@ -348,10 +368,10 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     <AuthSheet
       title={
         view === "wallets" ? "Choose a wallet"
-        : view === "partner" && PARTNER ? `${PARTNER.name} sign-in`
+        : view === "partner" && chosen ? `${chosen.name} sign-in`
         : "Sign in to GoodDrops"
       }
-      onBack={view !== "main" ? () => { setView("main"); setErr(""); } : undefined}
+      onBack={view !== "main" ? () => { setView("main"); setErr(""); setPartnerId(null); } : undefined}
       onClose={onClose}
       dismissible={!busy}
     >
@@ -362,11 +382,11 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
           busy={busy}
           onPick={pick}
         />
-      ) : view === "partner" && PARTNER && partner ? (
+      ) : view === "partner" && chosen && partner ? (
         <>
           <p className="px-5 mt-1.5 text-sm/[145%] text-nav-muted">
-            Only for people who already play {PARTNER.name}. Enter the email you signed up
-            with and you&rsquo;ll use the same wallet here, with everything already in it.
+            Only for people who already {chosen.verb} {chosen.name}. Enter the email you signed
+            up with and you&rsquo;ll use the same wallet here, with everything already in it.
           </p>
 
           {err && <ErrorNote>{err}</ErrorNote>}
@@ -376,7 +396,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
             className="px-5 pt-4 space-y-2"
           >
             <EmailField
-              placeholder={`Your ${PARTNER.name} email`}
+              placeholder={`Your ${chosen.name} email`}
               value={email}
               onChange={(v) => { setEmail(v); if (err) setErr(""); }}
               disabled={busy}
@@ -388,21 +408,21 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
               className={`${PRIMARY} ${emailOk && !busy ? "bg-nav-active cursor-pointer" : "bg-[#1B1B1B66] cursor-not-allowed"}`}
             >
               {partnerBusy && <Loader2 className="w-4 h-4 animate-spin" />}
-              {partnerBusy ? "Check your email…" : `Continue with ${PARTNER.name}`}
+              {partnerBusy ? "Check your email…" : `Continue with ${chosen.name}`}
             </button>
           </form>
 
           <p className="px-5 pt-3 text-xs/[150%] text-nav-muted">
-            We&rsquo;ll email you a one-time code from {PARTNER.name}. It&rsquo;s your existing
+            We&rsquo;ll email you a one-time code from {chosen.name}. It&rsquo;s your existing
             account, used here. Nothing is linked.
           </p>
 
           {/* New people belong in a GoodDrops account, not a fresh partner one: an
-              unknown email here would quietly create a {PARTNER.name} account. */}
+              unknown email here would quietly create a {chosen.name} account. */}
           <div className="px-5 pt-4">
             <button
               type="button"
-              onClick={() => { setErr(""); setFocusMainEmail(true); setView("main"); }}
+              onClick={() => { setErr(""); setFocusMainEmail(true); setView("main"); setPartnerId(null); }}
               disabled={busy}
               className="w-full h-11 rounded-full border border-line bg-white text-sm/none text-heading cursor-pointer
                 motion-safe:transition-colors hover:bg-surface disabled:opacity-50"
@@ -502,21 +522,32 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
             </button>
           </form>
 
-          {/* The rest: the partner door (once its key is configured) and, outside
-              Valora, wallets. Inside Valora the wallet is the Valora button above. */}
-          {((PARTNER && partner) || !inValora) && (
+          {/* The rest: partner doors and, outside Valora, wallets. Inside Valora
+              the wallet is the Valora button above. */}
+          {(partners.length > 0 || !inValora) && (
             <>
               <div className="h-px bg-line mx-5 my-4" />
               <div className="px-5 space-y-2">
-                {PARTNER && partner && (
+                {partners.length === 1 ? (
                   <OptionRow
-                    label={`Continue with ${PARTNER.name}`}
-                    hint={`If you already play ${PARTNER.name}`}
-                    iconSrc={PARTNER.logo || undefined}
+                    label={`Continue with ${partners[0].p.name}`}
+                    hint={`If you already ${partners[0].p.verb} ${partners[0].p.name}`}
+                    iconSrc={partners[0].p.logo || undefined}
                     iconFallback={<Link2 className="w-4 h-4 text-heading" />}
-                    onClick={() => { setErr(""); setView("partner"); }}
+                    onClick={() => openPartner(partners[0].p.id)}
                     disabled={busy}
                   />
+                ) : partners.length > 1 && (
+                  <div role="group" aria-labelledby="partner-doors" className="pb-1">
+                    <p id="partner-doors" className="pb-2 text-xs/[140%] text-nav-muted">
+                      Already have an account with one of these?
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {partners.map(({ p }) => (
+                        <PartnerTile key={p.id} partner={p} onClick={() => openPartner(p.id)} disabled={busy} />
+                      ))}
+                    </div>
+                  </div>
                 )}
                 {inValora ? null : injectedOnly ? (
                   /* MiniPay / MetaMask in-app browser: one-tap native connect, plus a
@@ -562,6 +593,29 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
         </>
       )}
     </AuthSheet>
+  );
+}
+
+/** A compact partner door, two to a row, when there's more than one partner. */
+function PartnerTile({ partner, onClick, disabled }: { partner: PartnerConfig; onClick: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={`Continue with ${partner.name}`}
+      className={`group min-w-0 h-12 border border-line rounded-full flex items-center gap-2 pl-1.5 pr-2.5 min-[380px]:gap-2.5 min-[380px]:pr-3
+        motion-safe:transition-[background-color,border-color] hover:bg-surface hover:border-nav-controls
+        ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+    >
+      <span className="w-8 h-8 min-[380px]:w-9 min-[380px]:h-9 shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-surface motion-safe:transition-transform motion-safe:duration-200 group-hover:motion-safe:scale-105">
+        {partner.logo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={partner.logo} alt="" width={36} height={36} className="w-full h-full object-cover" />
+          : <Link2 className="w-4 h-4 text-heading" />}
+      </span>
+      <span className="min-w-0 truncate text-sm/none min-[380px]:text-[15px]/none text-heading">{partner.name}</span>
+    </button>
   );
 }
 

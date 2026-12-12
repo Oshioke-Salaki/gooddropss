@@ -6,11 +6,11 @@
 // claim history are untouched) and sends calls through Alchemy's bundler, which
 // pays the gas under our Gas Manager policy. Verified on Celo mainnet, Oct 2026.
 //
-// Who it covers: wallets created through OUR Magic key, and (when switched on
-// with NEXT_PUBLIC_PARTNER_SPONSOR=1) wallets from the partner's Magic app that
-// people use here through "Continue with <partner>". The Alchemy side is the
-// same for both: one policy, approved per verified person. Only the signing
-// differs, because each wallet lives in its own Magic app. MetaMask, MiniPay and
+// Who it covers: wallets created through OUR Magic key, and (when that partner's
+// switch is on, see lib/partner) wallets from a partner's Magic app that people
+// use here through "Continue with <partner>". The Alchemy side is the same for
+// all: one policy, approved per verified person. Only the signing differs,
+// because each wallet lives in its own Magic app. MetaMask, MiniPay and
 // other injected wallets cannot delegate to Alchemy's account contract, so they
 // keep the normal path (their own CELO, or the faucet in ensureGas).
 //
@@ -34,22 +34,22 @@ import {
 import { publicClient } from "@/lib/publicClient";
 import { GOOD_DROPS_ABI, ERC20_ABI } from "@/lib/contracts";
 import { decideCalls, classify } from "@/lib/sponsorPolicy";
+import { partnerByConnector } from "@/lib/partner";
 
 const CELO_CHAIN_ID = 42220;
 const API_KEY   = process.env.NEXT_PUBLIC_ALCHEMY_API_KEY ?? "";
 const POLICY_ID = process.env.NEXT_PUBLIC_ALCHEMY_POLICY_ID ?? "";
 const MAGIC_KEY = process.env.NEXT_PUBLIC_MAGIC_KEY ?? "";
-// The partner's Magic app (lib/partner). Off until a real partner account has
-// done a sponsored send: a partner app without Magic's smart-account support
-// could hang rather than refuse, and a hang deliberately shows an error rather
-// than risk sending twice.
-const PARTNER_KEY = process.env.NEXT_PUBLIC_PARTNER_SPONSOR === "1" ? (process.env.NEXT_PUBLIC_PARTNER_MAGIC_KEY ?? "") : "";
-
-/** Which Magic app a connector's wallets belong to, if that app is sponsored. */
+/**
+ * Which Magic app a connector's wallets belong to, if that app is sponsored.
+ * A partner is off until a real account of theirs has done a sponsored send: a
+ * partner app without Magic's smart-account support could hang rather than
+ * refuse, and a hang deliberately shows an error rather than risk sending twice.
+ */
 function keyFor(connectorId: string | undefined): string | null {
   if (connectorId === "magic") return MAGIC_KEY || null;
-  if (connectorId === "magic-partner") return PARTNER_KEY || null;
-  return null;
+  const p = partnerByConnector(connectorId);
+  return p?.sponsor ? p.key : null;
 }
 
 /** Build-time switch: all three keys present and not explicitly disabled. */
