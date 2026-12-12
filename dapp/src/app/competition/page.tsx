@@ -12,6 +12,7 @@ import { PhasePill, type Phase } from "./shared";
 import { OffSeasonCard, OffSeasonSkeleton, SeasonLoadFailed, useSeasonStatus } from "./OffSeason";
 import { SeasonRunUp } from "./SeasonRunUp";
 import { AllCompetitions } from "./AllCompetitions";
+import { StreakProgress } from "./StreakProgress";
 import { compPhase, inRefCompWindow } from "@/lib/competition";
 import { inInviteBonusWindow, inviteBonusG } from "@/lib/inviteBonus";
 
@@ -141,6 +142,9 @@ export default function CompetitionPage() {
             pick(t);
             document.getElementById("comp-boards")?.scrollIntoView({ behavior: "smooth", block: "start" });
           }} />
+
+          {/* Its own request and its own states; hides itself outside the streak weeks. */}
+          <StreakProgress address={address} onSignIn={login} />
 
           <div id="comp-boards" className="scroll-mt-28">
           {seasonStatus === "error" ? (

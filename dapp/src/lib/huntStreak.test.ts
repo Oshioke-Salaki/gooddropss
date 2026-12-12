@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  STREAK_WEEKS, STREAK_CAP_G, STREAK_WEEK_POT_G, countStreakWeek, streakShare, streakWeekAt, watDay, type StreakClaim,
+  STREAK_WEEKS, STREAK_CAP_G, STREAK_WEEK_POT_G, countStreakWeek, streakProgress, streakShare, streakWeekAt, watDay, type StreakClaim,
 } from "./huntStreak";
 
 const G = 10n ** 18n;
@@ -58,5 +58,33 @@ describe("hunt streak", () => {
     expect(streakShare(34)).toBe(Math.floor(STREAK_WEEK_POT_G / 34)); // 1,970
     expect(streakShare(100)).toBe(670);
     for (const n of [1, 7, 34, 99, 1000]) expect(streakShare(n) * n).toBeLessThanOrEqual(STREAK_WEEK_POT_G);
+  });
+});
+
+describe("streak progress", () => {
+  const day = (d: number) => watDay(at(d));
+  it("before the week: upcoming, seven days Sunday first", () => {
+    const p = streakProgress(w1, [], w1.startsAt - 60);
+    expect(p.state).toBe("upcoming");
+    expect(p.cells.map((c) => `${c.weekday} ${c.dayOfMonth}`)).toEqual(["Sun 13", "Mon 14", "Tue 15", "Wed 16", "Thu 17", "Fri 18", "Sat 19"]);
+  });
+  it("counts today as open until you find a drop today", () => {
+    const p = streakProgress(w1, [day(0)], at(1, 9));
+    expect(p).toMatchObject({ state: "on_track", need: 2, daysLeft: 6, foundToday: false });
+    expect(p.cells[0]).toMatchObject({ found: true, past: true });
+    expect(p.cells[1]).toMatchObject({ today: true, found: false });
+    expect(streakProgress(w1, [day(0), day(1)], at(1, 20))).toMatchObject({ need: 1, daysLeft: 5, foundToday: true });
+  });
+  it("says when there aren't enough days left", () => {
+    // Friday with no finds: only Friday and Saturday are left, 3 days are needed.
+    expect(streakProgress(w1, [], at(5, 10))).toMatchObject({ state: "out_of_days", need: 3, daysLeft: 2 });
+    // Thursday with one find: Thu, Fri, Sat left, 2 needed.
+    expect(streakProgress(w1, [day(0)], at(4, 10))).toMatchObject({ state: "on_track", need: 2, daysLeft: 3 });
+  });
+  it("qualified mid-week, then the result after the week", () => {
+    const three = [day(0), day(2), day(3)];
+    expect(streakProgress(w1, three, at(3, 22)).state).toBe("qualified");
+    expect(streakProgress(w1, three, w1.endsAt + 5).state).toBe("ended_qualified");
+    expect(streakProgress(w1, three.slice(0, 2), w1.endsAt + 5)).toMatchObject({ state: "ended_short", daysLeft: 0 });
   });
 });

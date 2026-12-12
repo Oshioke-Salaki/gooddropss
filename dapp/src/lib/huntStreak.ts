@@ -95,3 +95,39 @@ export function countStreakWeek(claims: StreakClaim[], week: StreakWeek, paused:
   const shareG = streakShare(qualified.length);
   return { week, players, qualified, shareG, totalG: shareG * qualified.length };
 }
+
+export type StreakState = "upcoming" | "on_track" | "qualified" | "out_of_days" | "ended_qualified" | "ended_short";
+
+export interface StreakProgress {
+  state: StreakState;
+  /** More days with a find needed to qualify (0 once qualified). */
+  need: number;
+  /** Days still open this week on which a new day could be added (today counts if no find yet). */
+  daysLeft: number;
+  foundToday: boolean;
+  /** The week's seven days, Sunday first. */
+  cells: { date: string; weekday: string; dayOfMonth: number; found: boolean; today: boolean; past: boolean }[];
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** Where a player stands in a week, from the days they've found on. Pure. */
+export function streakProgress(week: StreakWeek, days: string[], now: number): StreakProgress {
+  const today = watDay(now);
+  const found = new Set(days);
+  const cells = Array.from({ length: 7 }, (_, i) => {
+    const date = watDay(week.startsAt + i * 86400);
+    return { date, weekday: WEEKDAYS[i], dayOfMonth: Number(date.slice(8)), found: found.has(date), today: date === today, past: date < today };
+  });
+  const have = cells.filter((c) => c.found).length;
+  const need = Math.max(0, STREAK_DAYS_NEEDED - have);
+  const live = now >= week.startsAt && now < week.endsAt;
+  const daysLeft = live ? cells.filter((c) => c.date > today || (c.date === today && !c.found)).length : 0;
+  const state: StreakState =
+    now < week.startsAt ? "upcoming"
+    : !live ? (need === 0 ? "ended_qualified" : "ended_short")
+    : need === 0 ? "qualified"
+    : need > daysLeft ? "out_of_days"
+    : "on_track";
+  return { state, need, daysLeft, foundToday: found.has(today) && live, cells };
+}

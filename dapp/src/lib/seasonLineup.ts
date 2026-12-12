@@ -5,7 +5,7 @@ import { CONTENT_CLOSES, FEEDBACK_CLOSES, SEASON_FORMS_OPEN } from "@/lib/season
 
 const wat = (y: number, m: number, d: number, h = 0, min = 0) => Date.UTC(y, m - 1, d, h - 1, min) / 1000;
 
-export type LineupId = "points" | "referrals" | "content" | "feedback" | "streak";
+export type LineupId = "points" | "referrals" | "content" | "feedback" | "streak" | "welcome";
 
 export interface LineupItem {
   id: LineupId;
@@ -14,8 +14,10 @@ export interface LineupItem {
   blurb: string;
   /** Windows it runs in; a gap between them is a break (points race 1 and 2). */
   windows: { opens: number; closes: number; label: string; paid?: string }[];
-  /** Where the card goes: a board tab on this page, a form page, or nowhere (automatic). */
-  to: { tab: "points" | "referrals" } | { href: string } | null;
+  /** Runs all the time, outside the season's dates (the welcome chest). */
+  always?: boolean;
+  /** Where the card goes: a board tab on this page, a form page, or a section on this page. */
+  to: { tab: "points" | "referrals" } | { href: string } | { scroll: string } | null;
 }
 
 const OPEN = SEASON_FORMS_OPEN; // Sat 12 Dec, 10:00 WAT
@@ -52,7 +54,13 @@ export const LINEUP: LineupItem[] = [
     id: "streak", title: "Hunt streak", prize: "67,000 G$ a week",
     blurb: "Find drops on 3 different days in a week and share about 67,000 G$. Counts by itself once you're verified.",
     windows: [{ opens: wat(2026, 12, 13), closes: wat(2027, 1, 3) - 1, label: "" }],
-    to: null,
+    to: { scroll: "hunt-streak" },
+  },
+  {
+    id: "welcome", title: "Welcome chest", prize: "150 to 1,500 G$",
+    blurb: "For new players: get verified and open a chest hidden right where you're standing.",
+    windows: [], always: true,
+    to: { href: "/" },
   },
 ];
 
@@ -65,6 +73,7 @@ export type LineupState = "soon" | "live" | "break" | "ended";
 
 /** Where a competition stands right now, and a short line saying so. */
 export function lineupStatus(item: LineupItem, now: number): { state: LineupState; text: string } {
+  if (item.always) return { state: "live", text: "Always on" };
   const w = item.windows;
   const live = w.find((x) => now >= x.opens && now <= x.closes);
   if (live) return { state: "live", text: `${live.label ? `${live.label} · ` : ""}until ${day(live.closes)}` };

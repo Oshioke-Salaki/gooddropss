@@ -267,12 +267,12 @@ export function CrossLink({ label, standing, detail, onSwitch, icon }: {
   );
 }
 
-// Shared polling: refresh every 60s while the contest is still relevant, and
-// immediately when the tab regains focus.
+// Shared polling: refresh every 60s while the contest is still relevant and the
+// tab is on screen (a background tab costs nothing), and at once when it comes back.
 export function usePoll(load: () => void, active: boolean) {
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(load, 60_000);
+    const id = setInterval(() => { if (document.visibilityState === "visible") load(); }, 60_000);
     const onVis = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LINEUP, lineupStatus, pointsRaceFor } from "./seasonLineup";
+import { LINEUP, SEASON_ENDS, lineupStatus, pointsRaceFor } from "./seasonLineup";
 
 const item = (id: string) => LINEUP.find((i) => i.id === id)!;
 const at = (iso: string) => Date.parse(iso) / 1000;
@@ -27,6 +27,15 @@ describe("lineupStatus", () => {
     expect(lineupStatus(item("feedback"), at("2026-12-19T23:00:00Z"))).toEqual({ state: "ended", text: "Ended" });
     expect(lineupStatus(item("points"), at("2027-01-03T22:59:59Z")).state).toBe("live");
     expect(lineupStatus(item("points"), at("2027-01-03T23:00:00Z")).state).toBe("ended");
+  });
+});
+
+describe("the welcome chest", () => {
+  it("is always on, and doesn't move the season's end", () => {
+    expect(lineupStatus(item("welcome"), at("2026-12-01T00:00:00Z"))).toEqual({ state: "live", text: "Always on" });
+    expect(lineupStatus(item("welcome"), at("2027-03-01T00:00:00Z")).state).toBe("live");
+    expect(SEASON_ENDS).toBe(at("2027-01-03T23:00:00Z") - 1);
+    expect(LINEUP).toHaveLength(6);
   });
 });
 

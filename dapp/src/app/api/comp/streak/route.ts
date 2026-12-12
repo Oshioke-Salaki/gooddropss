@@ -19,11 +19,14 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 /** A finished week is counted once it's this far past its end, so late-indexed finds are in. */
 const SETTLE_SEC = 120;
 const CDN = { "Cache-Control": "public, s-maxage=110, stale-while-revalidate=300" };
+// A finished week's count never changes: let the edge hold it longer.
+const CDN_FINAL = { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600" };
 
 // GET /api/comp/streak[?week=1|2|3][&address=0x…] — public, read-only.
 // Who has found drops on how many days in a hunt-streak week, who qualified and
 // each qualifier's share. Defaults to the week running now (or the last one).
-// With an address, `you` is that player's progress this week.
+// With an address, `you` is that player's progress this week. `brief=1` leaves out
+// the full player list (the page's card only needs the counts and `you`).
 export async function GET(req: NextRequest) {
   const redis = getRedis();
   if (!redis) return NextResponse.json({ ok: false, error: "Storage unavailable" }, { status: 503 });
@@ -40,15 +43,21 @@ export async function GET(req: NextRequest) {
     ? countStreakWeek([], week)
     : await memo(`streak:${week.n}:${final ? "final" : "open"}`, final ? 10 * 60_000 : 60_000, () => count(redis, week));
 
-  const nameOf = await usernamesFor(redis, result.players.map((p) => p.root));
+  const brief = !!req.nextUrl.searchParams.get("brief");
+  const nameOf = brief ? new Map<string, string | null>() : await usernamesFor(redis, result.players.map((p) => p.root));
   const row = (p: (typeof result.players)[number]) => ({ ...p, username: nameOf.get(p.root) ?? null });
 
   let you = null;
   const address = req.nextUrl.searchParams.get("address");
   if (address && ADDR_RE.test(address)) {
     const root = await resolveIdentityRoot(address.toLowerCase());
-    const acct = (await redis.get<string>(keys.refAccount(root)))?.toLowerCase();
-    const mine = result.players.find((p) => p.root === root || (acct && p.root === acct));
+    // A re-verified identity is folded into its bound account; only look that up
+    // when the identity itself isn't on the list.
+    let mine = result.players.find((p) => p.root === root);
+    if (!mine && result.players.length) {
+      const acct = (await redis.get<string>(keys.refAccount(root)))?.toLowerCase();
+      if (acct) mine = result.players.find((p) => p.root === acct);
+    }
     you = mine ? row(mine) : { root, days: [], finds: 0, hiders: 0, qualified: false, username: null };
   }
 
@@ -60,9 +69,9 @@ export async function GET(req: NextRequest) {
     shareG: result.shareG,
     totalG: result.totalG,
     qualifiedCount: result.qualified.length,
-    players: result.players.map(row),
+    ...(req.nextUrl.searchParams.get("brief") ? {} : { players: result.players.map(row) }),
     you,
-  }, { headers: CDN });
+  }, { headers: final ? CDN_FINAL : CDN });
 }
 
 // One person, one row: wallets collapse to their GoodDollar identity, and an

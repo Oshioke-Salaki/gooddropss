@@ -1039,3 +1039,14 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   `node scripts/hunt-streak-week.mjs <week>` writes the week's payout list once
   it is final (2 minutes after it ends) and flags anyone whose finds all came
   from one hider; `--preview` shows the week so far. It sends nothing.
+- **Hunt streak progress on /competition.** A card under the lineup shows the
+  week's seven days (found days ticked, today outlined), "2 of 3 days" with what
+  to do next, "not enough days left" with when the next week starts, "You're in"
+  with the payday, last week's result, how many have qualified and the share
+  right now. Signed out: the rules and a sign-in button. It has its own loading,
+  error (Try again; finds still count) and stale states, shows from 11 Dec to
+  6 Jan only, and uses `brief=1` so it never downloads the full player list.
+- **All six ways to win are on the lineup**, including the always-on welcome
+  chest. Two rows of three from laptop width, a sideways scroller below it.
+- **Background tabs don't poll.** Every board's 60-second refresh pauses while
+  the tab is hidden and refreshes once when it comes back.
