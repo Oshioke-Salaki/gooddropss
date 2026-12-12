@@ -1067,7 +1067,8 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
 - **Safe to send.** The contract's batch take-back fails as a whole if any drop
   in it changed, so the list is re-read from the chain right before sending.
   Drops only count once they expired a minute ago (block time can trail the
-  phone). Large lists go in batches of 40 with "(2 of 3)" progress; a partial
-  success says how much is already back and the next tap takes the rest. A slow
+  phone). Everything goes back in one transaction (up to 400 drops, about 4.2M
+  gas; each drop adds only ~10k on top of ~240k fixed), so it's one
+  confirmation however many drops someone has. A slow
   confirmation says so and never offers a second send. Email and Google players'
   gas is covered by sponsorship like any other take-back.

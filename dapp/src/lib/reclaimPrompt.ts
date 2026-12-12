@@ -8,14 +8,16 @@ import { DROP_STATUS, type Drop } from "@/types";
 /** Below this the prompt stays quiet (My Drops still lists them). */
 export const PROMPT_MIN_WEI = 50n * 10n ** 18n;
 
-/**
- * Drops per transaction. The contract's batch take-back is all or nothing and
- * costs roughly 10k gas a drop, so 40 keeps each send small and quick.
- */
-export const RECLAIM_BATCH = 40;
-
 /** Most drops one prompt handles; anyone above this can run it again. */
 export const RECLAIM_MAX = 400;
+
+/**
+ * Drops per transaction: all of them, in one send. Measured on Celo (Dec 2026):
+ * a take-back costs ~240k gas fixed (mostly the G$ transfer) plus ~10k a drop,
+ * so 400 drops is ~4.2M gas against a 30M block. Splitting only adds the fixed
+ * cost and another wallet confirmation per part. Batching stays as a guard.
+ */
+export const RECLAIM_BATCH = RECLAIM_MAX;
 
 /**
  * Block time can trail the phone's clock a little, and the contract refuses a
