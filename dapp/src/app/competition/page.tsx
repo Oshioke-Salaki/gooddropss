@@ -11,6 +11,7 @@ import { InviteBonusBoard } from "./InviteBonusBoard";
 import { PhasePill, type Phase } from "./shared";
 import { OffSeasonCard, OffSeasonSkeleton, useSeasonStatus } from "./OffSeason";
 import { SeasonRunUp } from "./SeasonRunUp";
+import { MoreWays } from "./MoreWays";
 import { compPhase, inRefCompWindow } from "@/lib/competition";
 import { inInviteBonusWindow, inviteBonusG } from "@/lib/inviteBonus";
 
@@ -152,6 +153,8 @@ export default function CompetitionPage() {
                 </>
               )}
           </div>
+
+          <MoreWays now={now} />
         </div>
       </div>
     </div>

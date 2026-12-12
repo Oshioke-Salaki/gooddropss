@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Lightbulb, Flag, Tag, Store, Medal, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX,
+  Lightbulb, Flag, Tag, Store, Medal, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX, ClipboardList,
   type LucideIcon,
 } from "lucide-react";
 import clsx from "clsx";
@@ -30,6 +30,7 @@ const NAV: { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey; ow
   { href: "/admin/events",      label: "Events",      Icon: CalendarDays, badge: "events" },
   { href: "/admin/badges",      label: "Badges",      Icon: Medal },
   { href: "/admin/competition", label: "Competition", Icon: Gift },
+  { href: "/admin/season",      label: "Season forms", Icon: ClipboardList },
   { href: "/admin/paused",      label: "Paused",      Icon: UserX },
   { href: "/admin/health",      label: "Health",      Icon: HeartPulse },
 ];

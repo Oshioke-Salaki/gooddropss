@@ -89,6 +89,13 @@ export const keys = {
   spotLock:         (id: string)      => `gd:spot:lock:${id}`,                  // NX lock around a read-modify-write
   spotRegisterRl:   (ip: string)      => `gd:spots:regrl:${ip}`,                // per-IP registrations per day (TTL'd)
 
+  // ── December season forms (lib/seasonForms) ──
+  seasonFeedback:   (kind: string)    => `gd:season:dec26:fb:${kind}`,          // Hash person → FeedbackEntry
+  seasonContentMine: (person: string) => `gd:season:dec26:content:p:${person}`, // List of ContentEntry JSON, oldest first
+  seasonContentPeople: ()             => `gd:season:dec26:content:people`,      // Set of people who entered
+  seasonContentCounts: ()             => `gd:season:dec26:content:counts`,      // Hash "person:category" → entries (HINCRBY)
+  seasonContentUrls: ()               => `gd:season:dec26:content:urls`,        // Set of entered post links
+
   // ── Wallet sessions + one-time signatures (lib/walletSession, lib/walletSig) ──
   walletSession:    (tokenHash: string) => `gd:wsess:${tokenHash}`,             // → lowercase address (TTL'd)
   sigUsed:          (sigHash: string)   => `gd:sig:${sigHash}`,                 // NX marker: signature already used (TTL'd)

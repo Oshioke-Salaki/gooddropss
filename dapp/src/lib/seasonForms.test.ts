@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import {
+  checkAnswers, cleanHandle, cleanText, formWindow, normalizePostUrl, parseContentEntries, parseFeedbackEntry,
+  CONTENT_CLOSES, FEEDBACK_CLOSES, SEASON_FORMS_OPEN,
+} from "./seasonForms";
+
+describe("formWindow", () => {
+  it("is soon before 10 am on 12 Dec, open until the close, then closed", () => {
+    expect(formWindow(FEEDBACK_CLOSES, SEASON_FORMS_OPEN - 1)).toBe("soon");
+    expect(formWindow(FEEDBACK_CLOSES, SEASON_FORMS_OPEN)).toBe("open");
+    expect(formWindow(FEEDBACK_CLOSES, FEEDBACK_CLOSES)).toBe("open");
+    expect(formWindow(FEEDBACK_CLOSES, FEEDBACK_CLOSES + 1)).toBe("closed");
+  });
+  it("closes feedback at 23:59:59 WAT on 19 Dec and content on 30 Dec", () => {
+    expect(new Date(FEEDBACK_CLOSES * 1000).toISOString()).toBe("2026-12-19T22:59:59.000Z");
+    expect(new Date(CONTENT_CLOSES * 1000).toISOString()).toBe("2026-12-30T22:59:59.000Z");
+    expect(new Date(SEASON_FORMS_OPEN * 1000).toISOString()).toBe("2026-12-12T09:00:00.000Z");
+  });
+});
+
+describe("cleanText", () => {
+  it("trims, collapses spaces, drops control characters and caps length", () => {
+    expect(cleanText("  hi \u0007 there  ")).toBe("hi there");
+    expect(cleanText("a\n\n\n\nb")).toBe("a\n\nb");
+    expect(cleanText("x".repeat(700)).length).toBe(600);
+    expect(cleanText(42)).toBe("");
+  });
+});
+
+describe("checkAnswers", () => {
+  const good = { why: "It's fun", stop: "Drops too far", add: "More drops", withdrawn: "yes", heard: "friend" };
+  it("accepts a full player answer and drops unknown fields", () => {
+    const r = checkAnswers("player", { ...good, junk: "x" });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.answers).toEqual(good);
+  });
+  it("rejects a missing required answer", () => {
+    const r = checkAnswers("player", { ...good, why: " " });
+    expect(r.ok).toBe(false);
+  });
+  it("rejects a choice that isn't on the list", () => {
+    expect(checkAnswers("player", { ...good, withdrawn: "maybe" }).ok).toBe(false);
+  });
+  it("rejects answers that are too short", () => {
+    expect(checkAnswers("player", { ...good, add: "ok" }).ok).toBe(false);
+  });
+  it("lets optional questions be skipped", () => {
+    const r = checkAnswers("stuck", { where: "face_failed", what: "It kept failing" });
+    expect(r.ok).toBe(true);
+  });
+  it("handles a body that isn't an object", () => {
+    expect(checkAnswers("stuck", null).ok).toBe(false);
+  });
+});
+
+describe("normalizePostUrl", () => {
+  it("makes X and Twitter links the same, without tracking", () => {
+    expect(normalizePostUrl("https://twitter.com/a/status/123?s=20")).toBe("https://x.com/a/status/123");
+    expect(normalizePostUrl("x.com/a/status/123/")).toBe("https://x.com/a/status/123");
+    expect(normalizePostUrl("https://mobile.twitter.com/a/status/123#x")).toBe("https://x.com/a/status/123");
+  });
+  it("accepts TikTok and Instagram posts", () => {
+    expect(normalizePostUrl("https://www.tiktok.com/@me/video/7451")).toBe("https://tiktok.com/@me/video/7451");
+    expect(normalizePostUrl("https://vm.tiktok.com/ZMabc/")).toBe("https://vm.tiktok.com/ZMabc");
+    expect(normalizePostUrl("https://www.instagram.com/reel/Cxyz/?igsh=1")).toBe("https://instagram.com/reel/Cxyz");
+  });
+  it("rejects profiles, other sites and junk", () => {
+    expect(normalizePostUrl("https://x.com/gooddropss")).toBeNull();
+    expect(normalizePostUrl("https://instagram.com/someone")).toBeNull();
+    expect(normalizePostUrl("https://evil.com/x.com/a/status/1")).toBeNull();
+    expect(normalizePostUrl("not a link")).toBeNull();
+    expect(normalizePostUrl(5)).toBeNull();
+  });
+});
+
+describe("cleanHandle", () => {
+  it("accepts @name, name and profile links", () => {
+    expect(cleanHandle("@gooddropss")).toBe("gooddropss");
+    expect(cleanHandle(" gooddropss ")).toBe("gooddropss");
+    expect(cleanHandle("https://x.com/gooddropss")).toBe("gooddropss");
+  });
+  it("rejects invalid handles", () => {
+    expect(cleanHandle("has space")).toBeNull();
+    expect(cleanHandle("a".repeat(16))).toBeNull();
+    expect(cleanHandle("")).toBeNull();
+  });
+});
+
+describe("stored entries", () => {
+  it("parses strings and objects, skipping bad rows", () => {
+    const e = { id: "a1", category: "video", url: "https://x.com/a/status/1", handle: "a", wallet: "0x", username: "a", ts: 1 };
+    expect(parseContentEntries([JSON.stringify(e), e, "{bad", { id: 1 }])).toHaveLength(2);
+    expect(parseContentEntries(null)).toEqual([]);
+  });
+  it("parses a feedback entry or returns null", () => {
+    expect(parseFeedbackEntry({ kind: "player", answers: {} })).not.toBeNull();
+    expect(parseFeedbackEntry("{bad")).toBeNull();
+    expect(parseFeedbackEntry({ kind: "other", answers: {} })).toBeNull();
+  });
+});

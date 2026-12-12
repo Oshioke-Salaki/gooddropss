@@ -50,6 +50,8 @@ type Events = {
   placesfix_shown: { count: number };
   placesfix_opened: { count: number };
   placesfix_done: { renamed: number; removed: number; skipped: number };
+  season_feedback_sent: { kind: string };
+  season_content_sent: { category: string };
 };
 
 export type ClaimFailReason =
