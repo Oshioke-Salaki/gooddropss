@@ -6,6 +6,7 @@ const RAW = {
   drops: "10", claims: "6", reclaims: "1", activeCount: "3",
   droppedWei: (1000n * E18).toString(), claimedWei: (600n * E18).toString(),
   reclaimedWei: (100n * E18).toString(), activeWei: (300n * E18).toString(),
+  transactions: "8",
   updatedAt: "1795426932",
 };
 
@@ -14,6 +15,7 @@ describe("parseTotals", () => {
     expect(parseTotals(RAW)).toEqual({
       drops: 10, claims: 6, reclaims: 1, active: 3,
       droppedWei: 1000n * E18, claimedWei: 600n * E18, reclaimedWei: 100n * E18, activeWei: 300n * E18,
+      transactions: 8,
       updatedAt: 1795426932,
     });
   });
@@ -24,6 +26,7 @@ describe("parseTotals", () => {
     expect(parseTotals({ ...RAW, droppedWei: "12.5" })).toBeNull();
     expect(parseTotals({ ...RAW, activeCount: "-1" })).toBeNull();
     expect(parseTotals({ ...RAW, drops: 10 })).toBeNull();     // numbers arrive as strings
+    expect(parseTotals({ ...RAW, transactions: undefined })).toBeNull(); // an older version without the count
   });
 
   it("rejects totals that don't add up, rather than showing them", () => {

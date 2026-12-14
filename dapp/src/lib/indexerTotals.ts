@@ -1,5 +1,5 @@
 // Server-only. The subgraph's running totals (GlobalStats + DailyStats, subgraph
-// v1.1.0): whole-app counts and G$ amounts, kept up to date by the indexer as
+// v1.2.0): whole-app counts and G$ amounts, kept up to date by the indexer as
 // each drop is created, claimed or reclaimed. One small query instead of
 // adding up every drop.
 //
@@ -23,6 +23,9 @@ export interface IndexerTotals {
   claimedWei: bigint;
   reclaimedWei: bigint;
   activeWei: bigint;
+  /** On-chain transactions that hid, claimed or took back drops, each counted
+   *  once: a transaction that hides 20 drops is one (subgraph v1.2.0). */
+  transactions: number;
   /** Unix seconds of the last change. */
   updatedAt: number;
 }
@@ -62,7 +65,7 @@ export function parseTotals(raw: unknown): IndexerTotals | null {
   const t = {
     drops: num(r.drops), claims: num(r.claims), reclaims: num(r.reclaims), active: num(r.activeCount),
     droppedWei: big(r.droppedWei), claimedWei: big(r.claimedWei), reclaimedWei: big(r.reclaimedWei),
-    activeWei: big(r.activeWei), updatedAt: num(r.updatedAt),
+    activeWei: big(r.activeWei), transactions: num(r.transactions), updatedAt: num(r.updatedAt),
   };
   if (Object.values(t).some((v) => v === null)) return null;
   const ok = t as { [K in keyof typeof t]: NonNullable<(typeof t)[K]> };
@@ -90,7 +93,7 @@ export function parseDays(raw: unknown): Map<string, DayTotals> {
 
 const QUERY = `query Totals($from: Int!) {
   globalStats(id: "global") {
-    drops claims reclaims droppedWei claimedWei reclaimedWei activeCount activeWei updatedAt
+    drops claims reclaims droppedWei claimedWei reclaimedWei activeCount activeWei transactions updatedAt
   }
   dailyStats_collection(where: { day_gte: $from }, orderBy: day, orderDirection: asc, first: 100) {
     day drops claims droppedWei claimedWei

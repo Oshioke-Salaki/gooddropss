@@ -1,11 +1,11 @@
-import { BigInt, Address } from "@graphprotocol/graph-ts";
+import { BigInt, Address, Bytes } from "@graphprotocol/graph-ts";
 import {
   DropCreated,
   DropClaimed,
   DropReclaimed,
   DropExtended,
 } from "../generated/GoodDrops/GoodDrops";
-import { Drop, GlobalStats, DailyStats, Account } from "../generated/schema";
+import { Drop, GlobalStats, DailyStats, Account, Tx } from "../generated/schema";
 
 const ZERO = BigInt.fromI32(0);
 const ONE = BigInt.fromI32(1);
@@ -21,6 +21,7 @@ function globalStats(): GlobalStats {
     g.droppedWei = ZERO; g.claimedWei = ZERO; g.reclaimedWei = ZERO;
     g.activeCount = ZERO; g.activeWei = ZERO;
     g.droppers = ZERO; g.hunters = ZERO;
+    g.transactions = ZERO;
     g.updatedAt = ZERO;
   }
   return g;
@@ -36,8 +37,17 @@ function dailyStats(timestamp: BigInt): DailyStats {
     d.date = BigInt.fromI32(day * SECONDS_PER_DAY);
     d.drops = ZERO; d.claims = ZERO; d.reclaims = ZERO;
     d.droppedWei = ZERO; d.claimedWei = ZERO; d.reclaimedWei = ZERO;
+    d.transactions = ZERO;
   }
   return d;
+}
+
+// True the first time a transaction is seen. One transaction can hide up to 20
+// drops or take back many, and should still count as one.
+function firstSighting(hash: Bytes): bool {
+  if (Tx.load(hash) != null) return false;
+  new Tx(hash).save();
+  return true;
 }
 
 function account(address: Address, timestamp: BigInt): Account {
@@ -85,6 +95,8 @@ export function handleDropCreated(event: DropCreated): void {
   a.droppedWei = a.droppedWei.plus(amount);
   a.save();
 
+  const newTx = firstSighting(event.transaction.hash);
+  if (newTx) g.transactions = g.transactions.plus(ONE);
   g.drops = g.drops.plus(ONE);
   g.droppedWei = g.droppedWei.plus(amount);
   g.activeCount = g.activeCount.plus(ONE);
@@ -93,6 +105,7 @@ export function handleDropCreated(event: DropCreated): void {
   g.save();
 
   const d = dailyStats(ts);
+  if (newTx) d.transactions = d.transactions.plus(ONE);
   d.drops = d.drops.plus(ONE);
   d.droppedWei = d.droppedWei.plus(amount);
   d.save();
@@ -122,6 +135,8 @@ export function handleDropClaimed(event: DropClaimed): void {
   if (amount.gt(a.biggestClaimWei)) a.biggestClaimWei = amount;
   a.save();
 
+  const newTx = firstSighting(event.transaction.hash);
+  if (newTx) g.transactions = g.transactions.plus(ONE);
   g.claims = g.claims.plus(ONE);
   g.claimedWei = g.claimedWei.plus(amount);
   g.activeCount = g.activeCount.minus(ONE);
@@ -130,6 +145,7 @@ export function handleDropClaimed(event: DropClaimed): void {
   g.save();
 
   const d = dailyStats(ts);
+  if (newTx) d.transactions = d.transactions.plus(ONE);
   d.claims = d.claims.plus(ONE);
   d.claimedWei = d.claimedWei.plus(amount);
   d.save();
@@ -149,6 +165,8 @@ export function handleDropReclaimed(event: DropReclaimed): void {
   const amount = drop.amount;
 
   const g = globalStats();
+  const newTx = firstSighting(event.transaction.hash);
+  if (newTx) g.transactions = g.transactions.plus(ONE);
   g.reclaims = g.reclaims.plus(ONE);
   g.reclaimedWei = g.reclaimedWei.plus(amount);
   g.activeCount = g.activeCount.minus(ONE);
@@ -157,6 +175,7 @@ export function handleDropReclaimed(event: DropReclaimed): void {
   g.save();
 
   const d = dailyStats(ts);
+  if (newTx) d.transactions = d.transactions.plus(ONE);
   d.reclaims = d.reclaims.plus(ONE);
   d.reclaimedWei = d.reclaimedWei.plus(amount);
   d.save();

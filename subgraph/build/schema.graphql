@@ -33,6 +33,7 @@ type GlobalStats @entity {
   activeWei:    BigInt!
   droppers:     BigInt!   # wallets that created at least one drop
   hunters:      BigInt!   # wallets that claimed at least one drop
+  transactions: BigInt!   # on-chain transactions that hid, claimed or took back drops, each counted once
   updatedAt:    BigInt!
 }
 
@@ -47,6 +48,14 @@ type DailyStats @entity {
   droppedWei:   BigInt!
   claimedWei:   BigInt!
   reclaimedWei: BigInt!
+  transactions: BigInt!   # as GlobalStats.transactions, for this day
+}
+
+# One row per transaction that hid, claimed or took back drops. Lets the totals
+# count a transaction once even when it holds many drops (createManyDrops and
+# reclaimManyExpired). id = transaction hash.
+type Tx @entity(immutable: true) {
+  id: Bytes!
 }
 
 # Totals per wallet. id = lowercase address. Identity-root grouping stays in the

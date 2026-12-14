@@ -121,12 +121,13 @@ export function StatsClient({ initial }: { initial: PublicStats | null }) {
                     : <Skeleton className="h-12 w-56 bg-white/20" />}
                   <p className="text-sm/none text-white/80 mt-3">G$ circulated</p>
                 </div>
-                {/* Every drop hidden, claimed or reclaimed is one transaction. */}
-                <div className="sm:text-right">
-                  {s ? <p className="font-anta text-[28px]/none lg:text-[32px]/none">{fmt(s.transactions)}</p>
+                {/* On-chain transactions, each counted once however many drops it holds.
+                    Hidden when the indexer can't be read. */}
+                {(!s || s.transactions !== null) && <div className="sm:text-right">
+                  {s && s.transactions !== null ? <p className="font-anta text-[28px]/none lg:text-[32px]/none">{fmt(s.transactions)}</p>
                     : <Skeleton className="h-8 w-28 bg-white/20 sm:ml-auto" />}
                   <p className="text-sm/none text-white/80 mt-3">Transactions</p>
-                </div>
+                </div>}
               </div>
             </div>
             {/* Eight cells, two even rows: Total users sits up top beside the

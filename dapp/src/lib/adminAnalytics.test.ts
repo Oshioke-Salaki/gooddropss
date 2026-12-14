@@ -29,7 +29,7 @@ describe("computeAdminAnalytics", () => {
   const a = computeAdminAnalytics(drops, roots, NOW);
 
   it("counts drops by state", () => {
-    expect(a).toMatchObject({ total: 5, active: 2, claimed: 2, reclaimed: 1, expiredUnclaimed: 1, transactions: 8 });
+    expect(a).toMatchObject({ total: 5, active: 2, claimed: 2, reclaimed: 1, expiredUnclaimed: 1, transactions: null }); // only the indexer can tell which drops shared a transaction
     expect(a.claimRate).toBe(67); // 2 of 3 settled
   });
 
@@ -79,6 +79,7 @@ describe("withIndexerTotals", () => {
     totals: {
       drops: 100, claims: 70, reclaims: 10, active: 20,
       droppedWei: 10_000n * G, claimedWei: 7_000n * G, reclaimedWei: 1_000n * G, activeWei: 2_000n * G,
+      transactions: 120, // 100 drops in fewer transactions, plus claims and take-backs
       updatedAt: s("2026-11-22T11:59:00Z"),
     },
     days: new Map([
@@ -90,7 +91,7 @@ describe("withIndexerTotals", () => {
   const a = withIndexerTotals(base, idx, NOW);
 
   it("takes counts, G$ amounts and the claim rate from the indexer", () => {
-    expect(a).toMatchObject({ total: 100, active: 20, claimed: 70, reclaimed: 10, transactions: 180 });
+    expect(a).toMatchObject({ total: 100, active: 20, claimed: 70, reclaimed: 10, transactions: 120 });
     expect(a.claimedWei).toBe(7_000n * G);
     expect(a.reclaimedWei).toBe(1_000n * G);
     expect(a.activeWei).toBe(2_000n * G);

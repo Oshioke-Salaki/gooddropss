@@ -118,7 +118,7 @@ export function AnalyticsBody() {
           sub="all drops + rewards"
           value={m ? (Number(m.circulatedWei) / 1e18).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}
         />
-        <Stat loading={loading} label="Transactions" sub="drops hidden, claimed, reclaimed" value={m ? m.transactions.toLocaleString("en-US") : ""} />
+        <Stat loading={loading} label="Transactions" sub="on-chain, each counted once" value={m ? (m.transactions === null ? "—" : m.transactions.toLocaleString("en-US")) : ""} />
         <Stat loading={loading} label="Unique humans" sub="deduped by identity" value={m ? String(m.humans) : ""} />
         <Stat loading={loading} label="Hunters" sub="claimed ≥ 1 drop" value={m ? String(m.hunters) : ""} />
         <Stat loading={loading} label="Droppers" sub="created ≥ 1 drop" value={m ? String(m.droppers) : ""} />

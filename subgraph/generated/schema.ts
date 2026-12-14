@@ -378,6 +378,19 @@ export class GlobalStats extends Entity {
     this.set("hunters", Value.fromBigInt(value));
   }
 
+  get transactions(): BigInt {
+    let value = this.get("transactions");
+    if (!value || value.kind == ValueKind.NULL) {
+      throw new Error("Cannot return null for a required field.");
+    } else {
+      return value.toBigInt();
+    }
+  }
+
+  set transactions(value: BigInt) {
+    this.set("transactions", Value.fromBigInt(value));
+  }
+
   get updatedAt(): BigInt {
     let value = this.get("updatedAt");
     if (!value || value.kind == ValueKind.NULL) {
@@ -533,6 +546,59 @@ export class DailyStats extends Entity {
 
   set reclaimedWei(value: BigInt) {
     this.set("reclaimedWei", Value.fromBigInt(value));
+  }
+
+  get transactions(): BigInt {
+    let value = this.get("transactions");
+    if (!value || value.kind == ValueKind.NULL) {
+      throw new Error("Cannot return null for a required field.");
+    } else {
+      return value.toBigInt();
+    }
+  }
+
+  set transactions(value: BigInt) {
+    this.set("transactions", Value.fromBigInt(value));
+  }
+}
+
+export class Tx extends Entity {
+  constructor(id: Bytes) {
+    super();
+    this.set("id", Value.fromBytes(id));
+  }
+
+  save(): void {
+    let id = this.get("id");
+    assert(id != null, "Cannot save Tx entity without an ID");
+    if (id) {
+      assert(
+        id.kind == ValueKind.BYTES,
+        `Entities of type Tx must have an ID of type Bytes but the id '${id.displayData()}' is of type ${id.displayKind()}`,
+      );
+      store.set("Tx", id.toBytes().toHexString(), this);
+    }
+  }
+
+  static loadInBlock(id: Bytes): Tx | null {
+    return changetype<Tx | null>(store.get_in_block("Tx", id.toHexString()));
+  }
+
+  static load(id: Bytes): Tx | null {
+    return changetype<Tx | null>(store.get("Tx", id.toHexString()));
+  }
+
+  get id(): Bytes {
+    let value = this.get("id");
+    if (!value || value.kind == ValueKind.NULL) {
+      throw new Error("Cannot return null for a required field.");
+    } else {
+      return value.toBytes();
+    }
+  }
+
+  set id(value: Bytes) {
+    this.set("id", Value.fromBytes(value));
   }
 }
 

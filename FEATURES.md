@@ -839,7 +839,7 @@ keeps working. It deploys as a separate version (`npm run deploy` in
 total against a full count of drops before anyone switches the app to it.
 
 **Live since Nov 2026.** The app reads the indexer through the Goldsky tag
-`gooddrops/prod` (now 1.1.0), so future upgrades only move the tag: no env change
+`gooddrops/prod` (now 1.2.0), so future upgrades only move the tag: no env change
 or redeploy. The public **/stats** page (and its share image) and **Admin →
 Analytics** take drop counts, G$ amounts, the claim rate and the 14-day charts
 from these totals (`lib/indexerTotals`): exact for the whole chain, in one small
@@ -848,6 +848,18 @@ the top lists still come from the drop mirror grouped by GoodDollar identity,
 because the indexer counts wallets, not people. If the totals can't be read
 (indexer down, or pointed at an older version), both pages quietly use the
 mirror for everything, as before. Totals that don't add up are rejected, not shown.
+
+**Transactions counted once (1.2.0, Dec 2026).** "Transactions" used to be
+drops + claims + take-backs, so one transaction that hid 20 drops counted as 20
+(about 37,100 shown against about 24,100 real on 14 Dec). Version 1.2.0 keeps a
+`Tx` row per transaction hash and a `transactions` total on `GlobalStats` and
+`DailyStats` that goes up only the first time a transaction is seen, across
+hiding (`createManyDrops`), claiming and taking back (`reclaimManyExpired`).
+`npm run verify` checks it against the distinct drop transactions plus claims,
+with take-backs giving a range because drops don't record their take-back
+transaction. /stats, `/api/stats` and Admin → Analytics show this number. The
+drop mirror can't tell which drops shared a transaction, so without the indexer
+the count is left out (hidden on /stats, "—" in Admin) instead of overstated.
 
 ---
 
