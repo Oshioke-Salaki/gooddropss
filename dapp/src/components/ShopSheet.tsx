@@ -16,6 +16,7 @@ import { Celebration } from "@/components/Celebration";
 import { Sheet } from "@/components/ui/Sheet";
 import { ShopReceipt } from "@/components/ShopReceipt";
 import { ShopReward } from "@/components/ShopReward";
+import { ShopCashback, type Earned } from "@/components/ShopCashback";
 import type { Spot, LatLng } from "@/types";
 import { track } from "@/lib/analytics";
 import { isSpotActive } from "@/lib/spotStatus";
@@ -71,6 +72,8 @@ function ShopSheetBody({
   const [errMsg, setErrMsg] = useState("");
   const [paidTx, setPaidTx] = useState("");
   const [paidAt, setPaidAt] = useState(0);
+  // What this payment earned back; undefined while it's being recorded.
+  const [earned, setEarned] = useState<Earned | undefined>(undefined);
 
   const distance = userLocation
     ? Math.round(haversineDistance(userLocation.lat, userLocation.lng, spot.lat, spot.lng))
@@ -125,11 +128,15 @@ function ShopSheetBody({
         track("shop_payment_succeeded", { amountG: Math.floor(Number(amountWei / 10n ** 18n)) });
         // Record it for the merchant's dashboard. The server reads the payment
         // from the chain itself, so only the tx hash is sent.
+        // Its answer says what the payment earned back, if the shop offers cashback.
         fetch(`/api/spots/${spot.id}/payments`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ tx }),
-        }).catch(() => {});
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => setEarned(d?.cashback ?? null))
+          .catch(() => setEarned(null));
         return;
       } catch (e) {
         if (!(e instanceof WaitForTransactionReceiptTimeoutError)) {
@@ -146,6 +153,7 @@ function ShopSheetBody({
     setStatus("idle");
     setErrMsg("");
     setPaidTx("");
+    setEarned(undefined);
     onClose();
   }
 
@@ -184,6 +192,7 @@ function ShopSheetBody({
         <>
           <Celebration active count={30} />
           <ShopReceipt amount={amount} shop={spot.name} tx={paidTx} paidAt={paidAt} onDone={close}>
+            <ShopCashback spot={spot} userLocation={userLocation} surface="receipt" earned={earned} />
             {/* Paying is usually the task: the reward code is right here. */}
             <ShopReward spotId={spot.id} userLocation={userLocation} open surface="receipt" />
           </ShopReceipt>
@@ -220,6 +229,9 @@ function ShopSheetBody({
               </span>
             )}
           </div>
+
+          {/* The shop's cashback, and the customer's own cashback here (not in the owner's preview). */}
+          {accepting && !preview && <ShopCashback spot={spot} userLocation={userLocation} surface="sheet" />}
 
           {/* The shop's reward, one tap away (never in the owner's own preview). */}
           {accepting && !preview && (

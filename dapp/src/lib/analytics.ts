@@ -4,7 +4,7 @@ import { track as vercelTrack } from "@vercel/analytics";
 // first drop -> invited. Event names are fixed here so a typo can't silently
 // create a new, never-graphed series in the dashboard.
 /** Where a claim was started: the drop sheet, the drop page, hunt mode, or a shop's sheet/receipt. */
-export type ClaimSurface = "sheet" | "page" | "hunt" | "shop";
+export type ClaimSurface = "sheet" | "page" | "hunt" | "shop" | "cashback";
 
 type Events = {
   sign_in_opened: Record<string, never>;
@@ -35,6 +35,10 @@ type Events = {
   aon_report_opened: { surface: "portal" | "shared" | "admin" };
   aon_report_link_copied: Record<string, never>;
   aon_approved: { amountG: number };
+  // Shop cashback (lib/cashback)
+  cashback_action: { action: "save" | "pause" | "resume" | "end"; ok: boolean };
+  cashback_approved: { amountG: number };
+  cashback_earned_shown: { amountG: number };
   invite_link_copied: Record<string, never>;
   invite_qr_opened: Record<string, never>;
   event_submitted: { category: string };

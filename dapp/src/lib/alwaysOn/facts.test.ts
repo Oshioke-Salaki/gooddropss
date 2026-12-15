@@ -43,4 +43,12 @@ describe("always-on map facts", () => {
     const s = seederDropsFrom(list, SEED);
     expect(s.map((x) => [x.campaignId, x.active])).toEqual([["aon1", true], ["aon2", false]]);
   });
+
+  it("finds the seeding wallet's cashback drops under the shop's account, with the cashback they pay", () => {
+    const list = [
+      drop({ dropper: SEED as `0x${string}`, lat: 0, lng: 0, hint: "[P:][K:shop1.7]Cashback at Mama Put" }),
+      drop({ lat: 0, lng: 0, hint: "[P:][K:shop1.8]someone else's" }),
+    ];
+    expect(seederDropsFrom(list, SEED).map((x) => [x.campaignId, x.ref])).toEqual([["cb-shop1", "shop1.7"]]);
+  });
 });

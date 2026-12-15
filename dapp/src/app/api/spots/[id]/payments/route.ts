@@ -1,17 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Hex } from "viem";
+import type { Redis } from "@upstash/redis";
 import { getRedis, keys } from "@/lib/redis";
 import { publicClient } from "@/lib/publicClient";
 import { G_TOKEN_ADDRESS } from "@/lib/contracts";
 import { getSpot } from "@/lib/spotStore";
-import { milliToWei, sumTokenTransfersTo } from "@/lib/spotPayments";
-import { ensurePayStats, isPersonPayer, isSelfTransfer, recordPayment, syncSpotPayments } from "@/lib/spotPaymentStore";
+import { sumTokenTransfersTo } from "@/lib/spotPayments";
+import { isPersonPayer, isSelfTransfer, readSpotPayments, recordPayment, syncSpotPayments } from "@/lib/spotPaymentStore";
 import type { SpotPayment } from "@/types";
+import { cashbackAfterPayment, cashbackForPayment, receiptCashback } from "@/lib/cashback/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const TX_RE = /^0x[0-9a-fA-F]{64}$/;
+
+/** A payment that's already recorded (often by the shop's till first) still says what it earned. */
+async function alreadyRecorded(redis: Redis, tx: string) {
+  return NextResponse.json({ ok: true, duplicate: true, cashback: await cashbackForPayment(redis, tx) });
+}
 
 // POST /api/spots/[id]/payments  Body: { tx }
 // Records a G$ payment made at this shop, for the merchant's dashboard. Nothing
@@ -30,7 +37,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const spot = await getSpot(redis, id);
     if (!spot) return NextResponse.json({ error: "Spot not found" }, { status: 404 });
-    if (await redis.get(keys.spotPayTx(tx))) return NextResponse.json({ ok: true, duplicate: true });
+    if (await redis.get(keys.spotPayTx(tx))) return alreadyRecorded(redis, tx);
 
     // The client posts right after its receipt; a load-balanced RPC node can lag
     // a few seconds behind, so retry briefly before calling it missing.
@@ -55,7 +62,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const payment: SpotPayment = { payer: paid.payer, amount: paid.amount.toString(), tx, ts, verified: true };
     const fresh = await recordPayment(redis, id, payment);
-    return NextResponse.json(fresh ? { ok: true, payment } : { ok: true, duplicate: true });
+    if (!fresh) return alreadyRecorded(redis, tx);
+    // Cashback for the customer, if the shop offers it (never fails the payment).
+    const cashback = receiptCashback(await cashbackAfterPayment(redis, spot, payment));
+    return NextResponse.json({ ok: true, payment, cashback });
   } catch (e) {
     console.error("[spots/payments/post]", e);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
@@ -81,14 +91,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       await syncSpotPayments(redis, spot).catch((e) => console.error("[spots/payments/sync]", e));
     }
 
-    await ensurePayStats(redis, id);
-    const [raw, stats] = await Promise.all([
-      redis.lrange<string | SpotPayment>(keys.spotPayments(id), 0, 49),
-      redis.hgetall<Record<string, string | number>>(keys.spotPayStats(id)),
-    ]);
-    const payments: SpotPayment[] = (raw ?? []).map((p) => (typeof p === "string" ? (JSON.parse(p) as SpotPayment) : p));
+    const { payments, count, totalWei } = await readSpotPayments(redis, id, 50);
     return NextResponse.json(
-      { payments, count: Number(stats?.count ?? 0), totalWei: milliToWei(stats?.milli ?? 0).toString(), at: Date.now() },
+      { payments, count, totalWei: totalWei.toString(), at: Date.now() },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (e) {

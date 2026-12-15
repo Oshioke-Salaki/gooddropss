@@ -7,6 +7,7 @@ import { gpsToDeg, parseDropHint } from "@/lib/utils";
 import { coverage, type AreaStatus, type CoverageHunter, type CoveragePlace } from "@/lib/coverage";
 import type { Candidate } from "@/lib/alwaysOn/placement";
 import type { SeederDrop } from "@/lib/alwaysOn/engine";
+import { accountId, parseCashbackHint } from "@/lib/cashback/config";
 
 /** Found-before spots older than this are not used: places change. */
 export const FOUND_WITHIN_S = 120 * 86_400;
@@ -47,12 +48,17 @@ export function cellStatusFrom(hunters: CoverageHunter[], drops: Drop[], places:
   return new Map(areas.map((a) => [a.key, a.status]));
 }
 
-/** Drops the seeding wallet made with a campaign tag. */
+/** Drops the seeding wallet made with a campaign tag or a shop cashback tag. */
 export function seederDropsFrom(drops: Drop[], seeder: string): SeederDrop[] {
   const s = seeder.toLowerCase();
   const out: SeederDrop[] = [];
   for (const d of drops) {
     if (d.dropper.toLowerCase() !== s) continue;
+    const cb = parseCashbackHint(d.hint);
+    if (cb) {
+      out.push({ id: d.id.toString(), campaignId: accountId(cb.spotId), amount: d.amount, expiry: Number(d.expiry), active: d.status === 0, ref: cb.key });
+      continue;
+    }
     const cid = parseDropHint(d.hint).campaignId;
     if (!cid) continue;
     out.push({ id: d.id.toString(), campaignId: cid, amount: d.amount, expiry: Number(d.expiry), active: d.status === 0 });

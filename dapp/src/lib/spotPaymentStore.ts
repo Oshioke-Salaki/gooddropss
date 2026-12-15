@@ -3,8 +3,9 @@ import { parseAbiItem, type Hex } from "viem";
 import { keys } from "@/lib/redis";
 import { publicClient } from "@/lib/publicClient";
 import { G_TOKEN_ADDRESS } from "@/lib/contracts";
-import { weiToMilli } from "@/lib/spotPayments";
+import { milliToWei, weiToMilli } from "@/lib/spotPayments";
 import type { Spot, SpotPayment } from "@/types";
+import { cashbackAfterPayment } from "@/lib/cashback/server";
 
 // Server-only. Records verified G$ payments to a shop, from two sources that
 // may race: the customer's app reporting its own payment, and the till reading
@@ -77,6 +78,20 @@ export async function ensurePayStats(redis: Redis, id: string): Promise<void> {
   }
 }
 
+/** A shop's newest payments (up to `limit`) and its all-time totals from the running counters. */
+export async function readSpotPayments(redis: Redis, id: string, limit: number): Promise<{ payments: SpotPayment[]; count: number; totalWei: bigint }> {
+  await ensurePayStats(redis, id);
+  const [raw, stats] = await Promise.all([
+    redis.lrange<string | SpotPayment>(keys.spotPayments(id), 0, limit - 1),
+    redis.hgetall<Record<string, string | number>>(keys.spotPayStats(id)),
+  ]);
+  const payments: SpotPayment[] = [];
+  for (const r of raw ?? []) {
+    try { payments.push(typeof r === "string" ? (JSON.parse(r) as SpotPayment) : r); } catch { /* skip a malformed legacy row */ }
+  }
+  return { payments, count: Number(stats?.count ?? 0), totalWei: milliToWei(stats?.milli ?? 0) };
+}
+
 // Celo makes a block about every second; look back at most this far on a sync.
 const MAX_LOOKBACK = 1_800n;
 
@@ -131,7 +146,11 @@ export async function syncSpotPayments(redis: Redis, spot: Spot): Promise<number
     }
     const ts = blockTimes.get(t.block)!;
     if (ts < (spot.createdAt ?? 0) - 300) continue;
-    if (await recordPayment(redis, spot.id, { payer: t.payer, amount: t.amount.toString(), tx, ts, verified: true })) added++;
+    const payment: SpotPayment = { payer: t.payer, amount: t.amount.toString(), tx, ts, verified: true };
+    if (await recordPayment(redis, spot.id, payment)) {
+      added++;
+      await cashbackAfterPayment(redis, spot, payment);
+    }
   }
   await redis.set(keys.spotPaySyncBlock(spot.id), latest.toString());
   return added;

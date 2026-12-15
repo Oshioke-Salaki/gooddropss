@@ -1416,3 +1416,94 @@ in the output, the drop filter) and share/unshare in `actions.test.ts`.
 
 **Measured.** `aon_report_opened` (surface: portal, shared, admin) and
 `aon_report_link_copied`.
+
+## 37. Shop cashback and the merchant dashboard
+
+**What it is.** A shop can give part of each payment back. The customer pays at
+the counter, and the cashback waits at that shop for them to collect on their
+next visit. That gives them a reason to come back. The shop owner also gets a
+dashboard of sales and customers on `/merchant`.
+
+**How cashback works.**
+- **Amount.** A percent of the payment (1 to 20%, default 5%), capped per payment
+  (1 to 500 G$, default 50). Payments under the shop's smallest payment (default
+  50 G$) earn nothing. Amounts are whole G$, rounded down. A shop can't save
+  settings where the smallest payment would earn less than 1 G$.
+- **Who earns.** Only verified people, once per person per shop per Nigeria
+  day. The once-a-day limit counts the person, not the wallet, so a second
+  wallet earns nothing extra. The shop's owner and its own wallets never earn.
+  Cashback is earned when the payment is first recorded, from the customer's
+  report or the till sync, whichever comes first.
+- **Monthly budget.** The shop sets a budget for each Nigeria month (default
+  5,000 G$). Each cashback holds its amount against the budget when it's
+  earned. Once the budget is used, nothing more is earned that month, and the
+  receipt says so.
+- **Collecting.** From the next Nigeria midnight, for 7 days, a private drop
+  waits at the shop for that customer only. It doesn't show on the map, in push
+  notifications or in the live feed. The customer sees it on the shop's sheet
+  ("Collect"), within the usual 100 m. If they don't collect it, the drop
+  expires and the G$ goes back to the shop's cashback, ready for the next
+  customer, with no new pull from the shop.
+- **What customers see.** The receipt after paying says "You earned X G$ back"
+  and when it's ready ("from tomorrow", or a date). It also explains when no
+  cashback was earned (already earned today, not verified, budget used up). The
+  shop's sheet shows the offer, cashback that's ready, and cashback coming later.
+
+**Money safety.** The shop approves a spending limit to the seeding wallet.
+That's the same wallet always-on drops use, and a new approval replaces the
+old limit. The engine pulls only what the queued cashback is owed, capped by
+the limit and the shop's balance, and only one money step runs at a time,
+inside the always-on run lock. If the shop can't cover a cashback within 3
+days, the cashback is let go and its budget returned. Pausing stops new
+cashback. Turning off refunds what the seeding wallet holds for the shop and
+lets queued cashback go. Each cashback is linked to its drop in the same write
+as the ledger record, so a crash can't send it twice. An admin pause can only
+be lifted by an admin.
+
+**The claim gate.** `/api/claim-proof` recognises the `[P:][K:<spot>.<n>]` tag
+on-chain, so a cashback claim fails closed when Redis is down. It signs only
+when all of these hold: the drop came from the seeding wallet; the cashback
+record exists and points at this drop; the claimer's wallet or identity
+matches the customer who paid; the collect window has opened. Distance is
+checked against the shop's location.
+
+**The merchant dashboard.** Shown to a shop's owner on a live shop: today, the
+last 30 days, customers in the last 30 days (and how many came back), all-time
+sales, average sale, sales for each of the last 14 Nigeria days, new customers
+this week, and a cashback row that opens the cashback settings. Customers are
+counted as people, not wallets. The breakdowns use the newest 500 payments, and
+all-time totals use the running totals. "New customers this week" is hidden when
+the list is capped. The cashback settings show the offer, an example for a
+1,000 G$ payment, this month's spending, collected, waiting and returned
+cashback, and warnings for a low limit, a low wallet or an admin pause.
+
+**Owner actions** (save, pause, resume, turn off) are signed messages, good for
+10 minutes and only once. Starting needs a verified owner and a live shop.
+
+**Admin.** `/admin/always-on` lists every shop's cashback with Pause, Resume and
+Turn off.
+
+**Routes.** `GET/POST /api/cashback` (owner view and signed actions), `GET
+/api/cashback/shop?spotId[&address]` (the offer and the customer's own
+cashback), `GET /api/spots/[id]/dashboard?owner`, `GET/POST
+/api/admin/cashback`. The payments POST returns what the payment earned, even
+when the shop's till recorded it first.
+
+**How it's built.** `lib/cashback/config.ts` (rules, amounts, windows, tags,
+signed message; client safe), `store.ts` (keys, earning, item states),
+`actions.ts` (owner and admin actions), `server.ts` (after-payment hook, views).
+Payouts run inside the always-on engine (`lib/alwaysOn/engine.ts`
+`cashbackAll`) as account `cb-<spotId>`. The dashboard is a pure
+`lib/merchantDashboard.ts`.
+
+**Cost.** One transaction per cashback drop, plus one pull per run per shop
+that owes cashback.
+
+**Tests.** `cashback.test.ts` (rules, once a day across wallets, budget,
+refusals, the payment link, one pull and one private drop per cashback, collect, reuse of returned
+cashback, turn-off refund, unfunded let-go, crash recovery without duplicates,
+actions and signatures), `merchantDashboard.test.ts`, and cashback tags in
+`facts.test.ts`.
+
+**Measured.** `cashback_earned_shown`, `cashback_action` (action, ok),
+`cashback_approved`, and claims with surface `cashback`.

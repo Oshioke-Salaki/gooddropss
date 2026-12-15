@@ -9,6 +9,9 @@ import { GOOD_DROPS_ADDRESS, GOOD_DROPS_ABI } from "@/lib/contracts";
 import { getRedis, keys } from "@/lib/redis";
 import { parseDropHint, isWelcomeHint } from "@/lib/utils";
 import type { WelcomeDropRecord } from "@/lib/welcome";
+import { parseCashbackHint, type CashbackItem } from "@/lib/cashback/config";
+import { cbKeys } from "@/lib/cashback/store";
+import { AON_SEEDER } from "@/lib/alwaysOn/address";
 import { normalizePk } from "@/lib/pk";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
 import { antispoofMode, connectionIsFarAway, evaluateSpoofSignals, FAR_CONNECTION_MESSAGE, travelIsPlausible, type SpoofFlag } from "@/lib/antispoof";
@@ -120,10 +123,38 @@ export async function POST(req: NextRequest) {
     let dropLng: number;
 
     const isPrivateDrop = drop.lat === 0 && drop.lng === 0;
-    // ── 2a. Welcome chest ────────────────────────────────────────────────────
-    // Hidden by the reward wallet for ONE new player. The [W] tag is on-chain, so
-    // a chest is recognised even with Redis down, and then we refuse (fail closed).
-    if (isWelcomeHint(drop.hint)) {
+    // ── 2a. Shop cashback ────────────────────────────────────────────────────
+    // Hidden by the seeding wallet for the ONE person who paid the shop. The
+    // [P:][K:…] tag is on-chain, so a cashback drop is recognised even with Redis
+    // down, and then we refuse (fail closed). Collectable at the shop, from the
+    // next day (lib/cashback).
+    const cashback = parseCashbackHint(drop.hint);
+    if (cashback) {
+      if (!AON_SEEDER || drop.dropper.toLowerCase() !== AON_SEEDER) {
+        return NextResponse.json({ error: "This cashback can't be collected." }, { status: 409 });
+      }
+      const r = getRedis();
+      if (!r) return NextResponse.json({ error: "Couldn't check this cashback right now. Try again in a moment." }, { status: 503 });
+      const [item, linked] = await Promise.all([
+        r.get<CashbackItem>(cbKeys.item(cashback.key)),
+        r.get<string | number>(cbKeys.byDrop(BigInt(dropId).toString())),
+      ]);
+      if (!item || String(linked ?? "") !== cashback.key) {
+        return NextResponse.json({ error: "This cashback can't be collected." }, { status: 409 });
+      }
+      const meRoot = (await resolveIdentityRoot(claimer.toLowerCase())).toLowerCase();
+      if (claimer.toLowerCase() !== item.wallet && meRoot !== item.root) {
+        return NextResponse.json({ error: "This cashback is for the customer who paid." }, { status: 403 });
+      }
+      if (Date.now() / 1000 < item.availableAt) {
+        return NextResponse.json(
+          { error: "Your cashback is ready from tomorrow. Come back to the shop to collect it.", code: "cashback-early", availableAt: item.availableAt },
+          { status: 403 },
+        );
+      }
+      dropLat = item.lat;
+      dropLng = item.lng;
+    } else if (isWelcomeHint(drop.hint)) {
       const r = getRedis();
       if (!r) return NextResponse.json({ error: "Couldn't check this chest right now. Try again in a moment." }, { status: 503 });
       const chest = await r.get<WelcomeDropRecord>(keys.welcomeDrop(BigInt(dropId).toString()));

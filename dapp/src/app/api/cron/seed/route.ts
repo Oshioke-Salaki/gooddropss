@@ -15,7 +15,7 @@ function authorized(req: NextRequest): boolean {
 
 /**
  * GET /api/cron/seed: every 10 minutes. Settles, takes back, refunds and places
- * always-on sponsored drops (lib/alwaysOn/engine). Does nothing until the
+ * always-on sponsored drops and shop cashback (lib/alwaysOn/engine, lib/cashback). Does nothing until the
  * seeding wallet is configured. The health record (gd:aon:health) says what
  * each run did and, if money movements are stopped, why.
  */

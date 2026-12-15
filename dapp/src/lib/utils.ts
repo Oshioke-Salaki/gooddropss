@@ -194,6 +194,8 @@ export function formatDegrees(raw: number): string {
 //                   get scanned/approved by the merchant before the claim signs.
 // [P:][W]hint     — WELCOME CHEST: a private drop the reward wallet hides for one
 //                   new player (lib/welcome). Only that person's claim signs.
+// [P:][K:spot.n]hint — SHOP CASHBACK: a private drop the seeding wallet leaves at
+//                   a shop for the customer who earned it (lib/cashback).
 //
 // [R] / [T:] are deliberately recorded ON-CHAIN rather than only in Redis. The
 // riddle answer / task record live server-side, but the *existence* of the gate
@@ -208,6 +210,7 @@ const RIDDLE_RE = /^\[R\]([\s\S]*)/;
 const TASK_RE = /^\[T:([^\]]+)\]([\s\S]*)/;
 const EVENT_RE = /^\[E:([a-z0-9]{6,20})\]([\s\S]*)/;
 const WELCOME_RE = /^\[W\]([\s\S]*)/;
+const CASHBACK_KEY_RE = /^\[K:[A-Za-z0-9_.-]{1,80}\]([\s\S]*)/;
 const WELCOME_PREFIX = "[P:][W]";
 
 /** A welcome chest's on-chain clue. Private, so it never shows on the public map. */
@@ -264,6 +267,9 @@ export function parseDropHint(raw: string): {
     // A welcome chest's [W] marker is a gate, not clue text.
     const welcome = rest.match(WELCOME_RE);
     if (welcome) rest = welcome[1];
+    // So is a cashback drop's [K:…] key.
+    const cashback = rest.match(CASHBACK_KEY_RE);
+    if (cashback) rest = cashback[1];
   }
 
   takeRiddle();

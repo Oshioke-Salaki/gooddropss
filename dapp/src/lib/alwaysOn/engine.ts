@@ -24,6 +24,8 @@ import { pickSpots, type Candidate, type Pick } from "@/lib/alwaysOn/placement";
 import { aonKeys, listCampaigns, logMember, LOG_KEEP_S, type CampaignHealth, type Health, type Kv, type LogEntry, type PendingOp } from "@/lib/alwaysOn/store";
 import type { Chain, TxResult } from "@/lib/alwaysOn/chain";
 import type { AreaStatus } from "@/lib/coverage";
+import { accountId, cashbackHint, FUND_WITHIN_S, lagosMonth, type CashbackItem, type CashbackOffer } from "@/lib/cashback/config";
+import { cbKeys, getItems, ITEM_KEEP_S, listOffers } from "@/lib/cashback/store";
 
 export const LOCK_S = 290;
 /** An expired drop is taken back once it has been expired this long (clock drift between us and the chain). */
@@ -47,7 +49,17 @@ const DAY_TTL_S = 3 * 86_400;
 /** Look for drops the records missed this often even when nothing seems wrong. */
 const ADOPT_EVERY_S = 3600;
 
-export interface SeederDrop { id: string; campaignId: string; amount: bigint; expiry: number; active: boolean }
+export interface SeederDrop {
+  id: string;
+  /** An always-on campaign id, or a shop's cashback account (cb-<spotId>). */
+  campaignId: string;
+  amount: bigint; expiry: number; active: boolean;
+  /** Shop cashback only: the cashback this drop pays. */
+  ref?: string;
+}
+
+/** Cashbacks sent per run at most (one transaction each). */
+export const CASHBACK_MAX = 15;
 
 /** What the engine reads about the map. Each is called at most once per run, and only when needed. */
 export interface Facts {
@@ -106,6 +118,8 @@ class Run {
 
   private now = 0;
   private campaigns = new Map<string, AonCampaign>();
+  /** Shop cashback offers, keyed by their account id (cb-<spotId>). */
+  private offers = new Map<string, CashbackOffer>();
   private totals = new Map<string, Totals>();
   private tracked = new Map<string, Tracked[]>();
   private placed = new Map<string, number>();
@@ -130,15 +144,16 @@ class Run {
   private note(id: string, plan: string, placed?: number) { this.health[id] = { plan, at: this.now, ...(placed ? { placed } : {}) }; }
 
   async go(): Promise<Health> {
-    const list = await listCampaigns(this.kv);
+    const [list, offers] = await Promise.all([listCampaigns(this.kv), listOffers(this.kv)]);
     const pending = await this.kv.get<PendingOp>(aonKeys.pending());
     for (const c of list) this.campaigns.set(c.id, c);
+    for (const o of offers) this.offers.set(accountId(o.spotId), o);
     this.open = pending;
 
-    if (!list.length && !pending) return this.finish(null, null);
+    if (!list.length && !offers.length && !pending) return this.finish(null, null);
 
     this.now = await this.chain.now();
-    await this.load([...this.campaigns.keys()]);
+    await this.load([...this.campaigns.keys(), ...this.offers.keys()]);
 
     // 1. Finish whatever the last run left half done.
     let adoptFor: string | null = null;
@@ -168,8 +183,10 @@ class Run {
       await this.reclaimAll(toReclaim);
       await this.refunds();
       await this.seedAll();
+      await this.cashbackAll();
     }
     for (const c of this.campaigns.values()) if (!this.health[c.id]) this.note(c.id, this.blocked ? "stopped" : c.status);
+    for (const [id, o] of this.offers) if (!this.health[id]) this.note(id, this.blocked ? "stopped" : o.status);
 
     const finalBal = this.sentAny ? await this.chain.gBalance() : gBal;
     return this.finish(celo, finalBal);
@@ -265,6 +282,7 @@ class Run {
           const dk = p.dayKey ?? this.dayKey();
           pipe.incrby(aonKeys.day(p.campaignId, dk), g).expire(aonKeys.day(p.campaignId, dk), DAY_TTL_S);
           if (dk === this.dayKey()) this.placed.set(p.campaignId, (this.placed.get(p.campaignId) ?? 0) + g);
+          if (p.ref) this.link(pipe, p.ref, fresh[0]);
           logs.push([p.campaignId, { at: this.now, kind: "create", g, tx, count: fresh.length }]);
         }
       } else {
@@ -281,6 +299,13 @@ class Run {
     pipe.del(aonKeys.pending());
     await pipe.exec();
     this.open = null;
+  }
+
+  /** A shop cashback's drop, written with the money records so the cashback is never sent twice. */
+  private link(pipe: ReturnType<Kv["pipeline"]>, ref: string, dropId: string) {
+    pipe.set(cbKeys.drop(ref), dropId, { ex: ITEM_KEEP_S + 30 * 86_400 });
+    pipe.set(cbKeys.byDrop(dropId), ref, { ex: ITEM_KEEP_S + 30 * 86_400 });
+    pipe.zrem(cbKeys.queue(), ref);
   }
 
   /** Apply one ledger movement in memory and queue the totals write. Throws before queueing if it breaks an invariant. */
@@ -324,7 +349,9 @@ class Run {
   private async adopt(): Promise<number> {
     const all = await this.d.facts.seederDrops();
     const byC = new Map<string, typeof all>();
-    for (const s of all) if (s.active && this.campaigns.has(s.campaignId)) byC.set(s.campaignId, [...(byC.get(s.campaignId) ?? []), s]);
+    for (const s of all) {
+      if (s.active && (this.campaigns.has(s.campaignId) || this.offers.has(s.campaignId))) byC.set(s.campaignId, [...(byC.get(s.campaignId) ?? []), s]);
+    }
     let n = 0;
     for (const [c, drops] of byC) {
       const known = await this.kv.smismember(aonKeys.known(c), drops.map((x) => x.id));
@@ -338,7 +365,10 @@ class Run {
         return n;
       }
       pipe.sadd(aonKeys.known(c), ...fresh.map((x) => x.id));
-      for (const x of fresh) pipe.zadd(aonKeys.drops(c), { score: x.expiry, member: x.id });
+      for (const x of fresh) {
+        pipe.zadd(aonKeys.drops(c), { score: x.expiry, member: x.id });
+        if (x.ref) this.link(pipe, x.ref, x.id);
+      }
       this.tracked.get(c)?.push(...fresh.map((x) => ({ id: x.id, expiry: x.expiry })));
       this.log(pipe, c, { at: this.now, kind: "adopted", g: toG(fresh.reduce((s, x) => s + x.amount, 0n)), count: fresh.length });
       await pipe.exec();
@@ -423,6 +453,15 @@ class Run {
       const ok = await this.send({ kind: "refund", campaignId: c.id, wei: String(h) }, (sent) => this.chain.refund(c.sponsor, h, sent));
       if (ok) this.note(c.id, "refunded");
     }
+    // A shop that turned cashback off gets back whatever is held for it.
+    for (const [id, o] of this.offers) {
+      if (this.blocked || !this.timeLeft()) return;
+      if (o.status !== "ended") continue;
+      const h = held(this.totals.get(id)!);
+      if (h <= 0n) continue;
+      const ok = await this.send({ kind: "refund", campaignId: id, wei: String(h) }, (sent) => this.chain.refund(o.owner, h, sent));
+      if (ok) this.note(id, "refunded");
+    }
   }
 
   // ── Placing drops ───────────────────────────────────────────────────────────
@@ -504,6 +543,84 @@ class Run {
       }
       this.note(c.id, placed ? "seed" : this.blocked ? "stopped" : "send-failed", placed);
     }
+  }
+
+  // ── Shop cashback ───────────────────────────────────────────────────────────
+
+  /**
+   * Pay out earned cashback, oldest first: one hidden drop per cashback, waiting
+   * at the shop for the person who paid. Each shop's owed G$ is pulled in one
+   * transaction, never more than the queued cashback needs.
+   */
+  private async cashbackAll() {
+    if (this.blocked || !this.timeLeft()) return;
+    const keys = await this.kv.zrange<string[]>(cbKeys.queue(), 0, CASHBACK_MAX * 4 - 1);
+    if (!keys.length) return;
+    const items = await getItems(this.kv, keys);
+    const found = new Set(items.map((i) => i.key));
+    const missing = keys.filter((k) => !found.has(k));
+    if (missing.length) await this.kv.zrem(cbKeys.queue(), ...missing);
+
+    const bySpot = new Map<string, CashbackItem[]>();
+    for (const it of items) bySpot.set(it.spotId, [...(bySpot.get(it.spotId) ?? []), it]);
+
+    const owners = [...new Set([...bySpot.keys()].map((s) => this.offers.get(accountId(s))?.owner).filter((x): x is string => !!x))];
+    const funds = owners.length ? await this.chain.funds(owners) : new Map<string, { balance: bigint; allowance: bigint }>();
+    let sentCount = 0;
+
+    for (const [spotId, list] of bySpot) {
+      const acct = accountId(spotId);
+      const o = this.offers.get(acct);
+      const stale = list.filter((it) => this.now - it.earnedAt > FUND_WITHIN_S || this.now >= it.expiry - 3600);
+      if (!o || o.status === "ended") { await this.letGo(list, "ended"); continue; }
+      if (stale.length) await this.letGo(stale, o.status === "paused" ? "paused" : "no-funds");
+      const todo = list.filter((it) => !stale.includes(it));
+      if (o.status !== "active" || !todo.length) { if (todo.length) this.note(acct, "paused"); continue; }
+
+      await this.ensureLoaded(acct);
+      let sent = 0;
+      for (const it of todo) {
+        if (this.blocked || !this.timeLeft() || sentCount >= CASHBACK_MAX) break;
+        const need = toWei(it.amountG);
+        const h = held(this.totals.get(acct)!);
+        if (h < need) {
+          // Pull for everything this shop still owes this run, within what it allows and holds.
+          const owed = todo.slice(todo.indexOf(it)).reduce((s, x) => s + toWei(x.amountG), 0n);
+          const f = funds.get(o.owner) ?? { balance: 0n, allowance: 0n };
+          const reach = f.allowance < f.balance ? f.allowance : f.balance;
+          const short = (owed - h < reach ? owed - h : reach);
+          if (h + short < need) { this.note(acct, "no-funds"); break; }
+          const ok = await this.send({ kind: "pull", campaignId: acct, wei: String(short) }, (s2) => this.chain.pull(o.owner, short, s2));
+          if (!ok) { this.note(acct, this.blocked ? "stopped" : "no-funds"); break; }
+          funds.set(o.owner, { balance: f.balance - short, allowance: f.allowance - short });
+        }
+        if (!this.prepared) { await this.chain.prepare(); this.prepared = true; }
+        const n = Number(it.key.slice(spotId.length + 1));
+        const ok = await this.send(
+          { kind: "create", campaignId: acct, wei: String(need), expiry: it.expiry, dayKey: this.dayKey(), ref: it.key },
+          (s2) => this.chain.createMany([{ lat: 0, lng: 0 }], need, it.expiry, cashbackHint(spotId, n, o.shopName || "the shop"), s2),
+        );
+        if (!ok) { if (!this.health[acct]) this.note(acct, this.blocked ? "stopped" : "send-failed"); break; }
+        sent++; sentCount++;
+      }
+      if (sent) this.note(acct, "cashback", sent);
+    }
+  }
+
+  /** Cashback that won't be sent: say why, take it off the queue, and give its G$ back to the month's budget. */
+  private async letGo(items: CashbackItem[], why: string) {
+    if (!items.length) return;
+    const pipe = this.kv.pipeline();
+    for (const it of items) {
+      pipe.set(cbKeys.done(it.key), why, { ex: ITEM_KEEP_S });
+      pipe.zrem(cbKeys.queue(), it.key);
+      pipe.incrby(cbKeys.month(it.spotId, lagosMonth(it.earnedAt)), -it.amountG);
+    }
+    await pipe.exec();
+    const spot = items[0].spotId;
+    const pipe2 = this.kv.pipeline();
+    this.log(pipe2, accountId(spot), { at: this.now, kind: "note", g: items.reduce((s, x) => s + x.amountG, 0), count: items.length, text: `cashback not sent: ${why}` });
+    await pipe2.exec();
   }
 
   // ── Health ─────────────────────────────────────────────────────────────────

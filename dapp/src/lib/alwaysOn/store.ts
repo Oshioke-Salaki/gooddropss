@@ -87,6 +87,8 @@ export interface PendingOp {
   ids?: string[];
   amounts?: string[];
   cids?: string[];
+  /** create for one shop cashback: the cashback it pays (lib/cashback). */
+  ref?: string;
 }
 
 export interface LogEntry {

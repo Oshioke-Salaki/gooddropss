@@ -13,9 +13,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSignMessage } from "wagmi";
 import {
-  AlertCircle, ArrowLeft, BarChart3, Check, CheckCircle2, ChevronRight, Clock, Copy, Info, Link2, Loader2, LocateFixed, MapPin, Pause, Play, Plus, RotateCw, ShieldCheck, Trash2, Wallet, X,
+  ArrowLeft, BarChart3, Check, ChevronRight, Clock, Copy, Link2, Loader2, LocateFixed, MapPin, Pause, Play, Plus, ShieldCheck, Trash2, Wallet, X,
 } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
+import { Notice, RetryLink, walletErrorWords as wordsFor, type Msg } from "@/components/ui/Notice";
+import { CARD, FIELD, PRIMARY, SECONDARY } from "@/components/ui/styles";
 import { CampaignDisc } from "@/components/CampaignDisc";
 import { Skeleton } from "@/app/leaderboard/components/Skeleton";
 import { publicClient } from "@/lib/publicClient";
@@ -33,16 +35,6 @@ import type { AonReport } from "@/lib/alwaysOn/report";
 import { ImpactReport } from "@/components/alwaysOn/ImpactReport";
 import type { Campaign } from "@/types";
 
-const CARD = "bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A]";
-const PRIMARY =
-  "h-12 px-5 rounded-full bg-brand text-white text-sm/none flex items-center justify-center gap-2 cursor-pointer " +
-  "motion-safe:transition-colors hover:bg-brand/90 disabled:bg-[#A4A4A4] disabled:cursor-not-allowed whitespace-nowrap";
-const SECONDARY =
-  "h-11 px-4 rounded-full border border-line bg-white text-sm/none text-heading flex items-center justify-center gap-2 " +
-  "cursor-pointer motion-safe:transition-colors hover:bg-surface whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed";
-const FIELD =
-  "w-full h-12 rounded-full bg-surface px-5 text-base/none text-heading placeholder:text-nav-muted " +
-  "border border-transparent outline-none focus:border-brand motion-safe:transition-colors";
 const COLORS = ["#2727E2", "#BFFD00", "#FF6400", "#00CFFF", "#FFD700", "#FF3B6B"];
 const DAY_LABELS = [
   { v: 1, s: "Mon" }, { v: 2, s: "Tue" }, { v: 3, s: "Wed" }, { v: 4, s: "Thu" }, { v: 5, s: "Fri" }, { v: 6, s: "Sat" }, { v: 0, s: "Sun" },
@@ -64,38 +56,6 @@ function ago(s: number): string {
 }
 /** What still has to come from the sponsor's wallet for a campaign: budget not yet used or already moved in. */
 const stillNeededG = (v: AonView) => (["pending", "active", "paused"].includes(v.campaign.status) ? Math.max(0, v.money.leftG - v.money.heldG) : 0);
-const wordsFor = (e: unknown) => {
-  const m = (e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? "";
-  return /reject|denied|cancel/i.test(m) ? "You cancelled in your wallet. Nothing changed." : "That didn't go through. Please try again.";
-};
-
-type Tone = "ok" | "err" | "warn" | "info";
-interface Msg { tone: Tone; text: string }
-const TONE: Record<Tone, string> = {
-  ok: "bg-[#E7F7EF] text-[#0E6B43]",
-  err: "bg-danger/10 text-[#B3261E]",
-  warn: "bg-[#FFF4E5] text-[#8A4B00]",
-  info: "bg-brand-soft text-brand",
-};
-/** One look for every message: success, failure, warning or a heads-up. Errors interrupt screen readers; the rest wait. */
-function Notice({ tone, children, action, className = "" }: { tone: Tone; children: React.ReactNode; action?: React.ReactNode; className?: string }) {
-  const Icon = tone === "ok" ? CheckCircle2 : tone === "info" ? Info : AlertCircle;
-  return (
-    <div role={tone === "err" ? "alert" : "status"} className={`flex items-start gap-3 rounded-2xl px-4 py-3 text-sm/[140%] ${TONE[tone]} ${className}`}>
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-      <div className="min-w-0 flex-1">{children}</div>
-      {action}
-    </div>
-  );
-}
-function RetryLink({ onClick, busy }: { onClick: () => void; busy?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} disabled={busy} className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm/[140%] underline underline-offset-2 disabled:opacity-60">
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" strokeWidth={2} />} Try again
-    </button>
-  );
-}
-
 // ── Data ──────────────────────────────────────────────────────────────────────
 
 interface Funds { allowanceG: number; balanceG: number }

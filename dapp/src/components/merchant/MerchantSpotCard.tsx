@@ -16,6 +16,7 @@ import { spotStatus, isSpotActive, merchantCanReactivate, SPOT_STATUS_META } fro
 import type { Spot, SpotPayment, SpotStatus } from "@/types";
 import { TaskDropCreator } from "@/components/merchant/TaskDropCreator";
 import { ShopTill } from "@/components/merchant/ShopTill";
+import { MerchantDashboard } from "@/components/merchant/MerchantDashboard";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { LocationPickerSheet } from "@/components/LocationPickerSheet";
 import { ShopSheet } from "@/components/ShopSheet";
@@ -89,6 +90,8 @@ export function MerchantSpotCard({ spot, onChanged }: { spot: Spot; onChanged: (
   const [wallet, setWallet]     = useState(spot.wallet);
   const [contact, setContact]   = useState(spot.contact ?? "");
   const [showTill, setShowTill] = useState(false);
+  // Bumped when the till closes, so the dashboard picks up new payments.
+  const [statsVersion, setStatsVersion] = useState(0);
   const push = usePushSubscription();
 
   // Re-pin location (edit form) + customer preview.
@@ -297,7 +300,11 @@ export function MerchantSpotCard({ spot, onChanged }: { spot: Spot; onChanged: (
         </div>
       )}
 
-      {/* ── Analytics ────────────────────────────────────────────────────── */}
+      {/* ── Numbers: the owner's dashboard (sales, customers, cashback) ─── */}
+      {isOwner && active && <MerchantDashboard spot={spot} owner={address!.toLowerCase()} refreshKey={statsVersion} />}
+
+      {/* Others (and shops not live yet) see the two totals. */}
+      {!(isOwner && active) && (<>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-surface p-4 flex flex-col gap-y-2 min-w-0">
           {stats ? (
@@ -328,6 +335,7 @@ export function MerchantSpotCard({ spot, onChanged }: { spot: Spot; onChanged: (
           <button type="button" onClick={loadStats} className="text-brand cursor-pointer hover:underline">Try again</button>
         </p>
       )}
+      </>)}
 
       {stats && stats.payments.length > 0 && (
         <div className="flex flex-col gap-y-3">
@@ -557,6 +565,7 @@ export function MerchantSpotCard({ spot, onChanged }: { spot: Spot; onChanged: (
         <ShopTill spot={spot} onClose={() => {
           setShowTill(false);
           loadStats();
+          setStatsVersion((v) => v + 1);
         }} />
       )}
       {showTask && (

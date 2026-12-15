@@ -11,6 +11,7 @@ import { shortAddr } from "@/lib/utils";
 import { resolveArea, type AonCampaign } from "@/lib/alwaysOn/config";
 import { statusLine, type AonView } from "@/lib/alwaysOn/view";
 import type { Health } from "@/lib/alwaysOn/store";
+import { CashbackAdminSection } from "@/components/admin/CashbackAdminSection";
 
 // Always-on sponsored drops: review new campaigns, watch the running ones, and
 // see the engine's last health record (why it stopped, if it did).
@@ -184,6 +185,7 @@ export function AonAdminBody() {
           </div>
         </>
       )}
+      <CashbackAdminSection />
     </AdminPage>
   );
 }

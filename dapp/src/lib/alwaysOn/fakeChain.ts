@@ -56,8 +56,11 @@ export class FakeChain implements Chain {
   seederDrops(): SeederDrop[] {
     const out: SeederDrop[] = [];
     for (const [id, d] of this.drops) {
+      if (d.dropper !== this.seeder) continue;
+      const k = /^\[P:\]\[K:([A-Za-z0-9_-]+)\.(\d+)\]/.exec(d.hint);
+      if (k) { out.push({ id, campaignId: `cb-${k[1]}`, amount: d.amount, expiry: d.expiry, active: d.status === 0, ref: `${k[1]}.${k[2]}` }); continue; }
       const m = /^\[C:([^\]]+)\]/.exec(d.hint);
-      if (d.dropper === this.seeder && m) out.push({ id, campaignId: m[1], amount: d.amount, expiry: d.expiry, active: d.status === 0 });
+      if (m) out.push({ id, campaignId: m[1], amount: d.amount, expiry: d.expiry, active: d.status === 0 });
     }
     return out;
   }
