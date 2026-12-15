@@ -1,4 +1,5 @@
 "use client";
+import { SpendNearby } from "@/components/SpendNearby";
 import { useState, useEffect, useRef } from "react";
 import { m } from "framer-motion";
 import { useAccount } from "wagmi";
@@ -30,6 +31,8 @@ interface Props {
   userLocation: LatLng | null;
   onClose: () => void;
   onSuccess: () => void;
+  /** Opens a shop's pay sheet from "Spend it nearby" on the win screen. */
+  onOpenShop?: (spotId: string) => void;
   privateToken?: string;
   dropCoords?: { lat: number; lng: number };
   /** Riddle and shop-task drops are claimed on the full claim screen (answer
@@ -45,7 +48,7 @@ type ClaimStatus = "idle" | "gassing" | "claiming" | "done" | "error" | "gone";
 const MAX_RANGE = 800;
 const BRAND = "#2727E2";
 
-export function HuntingMode({ drop, userLocation, onClose, onSuccess, privateToken, dropCoords, onHandOff, chest }: Props) {
+export function HuntingMode({ drop, userLocation, onClose, onSuccess, privateToken, dropCoords, onHandOff, chest, onOpenShop }: Props) {
   const { address } = useAccount();
   const { writeContractAsync, sponsored } = useSponsoredWrite();
   // Only a chest's win screen offers the first-drop bonus, so only then is it read.
@@ -250,7 +253,10 @@ export function HuntingMode({ drop, userLocation, onClose, onSuccess, privateTok
 
       {/* ── Main ────────────────────────────────────────────────────────────── */}
       {claimStatus === "done" ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-6 px-6 text-center">
+        <div
+          className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center-safe gap-6 px-6 py-6 text-center"
+          style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 24px)" }}
+        >
           <m.div
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
@@ -291,6 +297,14 @@ export function HuntingMode({ drop, userLocation, onClose, onSuccess, privateTok
               <div className="flex flex-col gap-y-3">
                 <p className="text-[32px]/none text-heading">You got it</p>
                 <p className="text-base/[140%] text-nav-muted">{formatG$(drop.amount)} G$ is in your wallet.</p>
+              </div>
+              <div className="w-full max-w-[400px]">
+                <SpendNearby
+                  from={{ lat: dropLat, lng: dropLng }}
+                  surface="hunt"
+                  onGrey
+                  onOpenShop={onOpenShop ? (id) => { onSuccess(); onOpenShop(id); } : undefined}
+                />
               </div>
               <button
                 type="button"

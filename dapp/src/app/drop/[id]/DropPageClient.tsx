@@ -29,6 +29,7 @@ import { useRiddle } from "@/hooks/useRiddle";
 import { useIdentityStatus } from "@/hooks/useIdentityStatus";
 import { VerificationModal } from "@/components/VerificationModal";
 import { HuntingMode } from "@/components/HuntingMode";
+import { SpendNearby } from "@/components/SpendNearby";
 import { Celebration } from "@/components/Celebration";
 import { ShareableClaimCard } from "@/components/ShareableClaimCard";
 import { UserHandle } from "@/components/UserHandle";
@@ -660,6 +661,11 @@ export default function DropPageClient({ dropId }: { dropId: string }) {
               handle={address ? shortAddr(address) : "a hunter"}
               dropId={drop.id.toString()}
             />
+          </div>
+
+          {/* Spend it nearby: the closest shops that take G$, from the drop's spot. */}
+          <div className="w-full mt-6">
+            <SpendNearby from={{ lat: dropLat, lng: dropLng }} surface="page" />
           </div>
 
           <Link href="/" className={`${PRIMARY} mt-6`}>

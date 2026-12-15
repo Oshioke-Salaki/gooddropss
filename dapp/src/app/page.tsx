@@ -367,6 +367,7 @@ export default function HomePage() {
           onClose={() => setHuntingDrop(null)}
           onHandOff={() => { const d = huntingDrop; setHuntingDrop(null); setSelectedDrop(d); }}
           onSuccess={() => { markClaimed(huntingDrop.id); setHuntingDrop(null); fetchDrops(); checkBadgesAfterClaim(address); }}
+          onOpenShop={openShop}
         />
       )}
 

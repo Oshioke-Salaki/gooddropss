@@ -5,11 +5,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { parseUnits, WaitForTransactionReceiptTimeoutError, type Hex } from "viem";
 import {
   Store, Gift, MapPin, Eye, ExternalLink, Loader2, UtensilsCrossed, ShoppingBag,
-  Wrench, Bus, Clock, PauseCircle, type LucideIcon,
+  Wrench, Bus, Clock, PauseCircle, Navigation, type LucideIcon,
 } from "lucide-react";
 import { publicClient } from "@/lib/publicClient";
 import { G_TOKEN_ADDRESS, ERC20_ABI } from "@/lib/contracts";
-import { haversineDistance, formatG$, formatUsdApprox } from "@/lib/utils";
+import { haversineDistance, formatG$, formatUsdApprox, openGoogleMapsWalking } from "@/lib/utils";
 import { useSignedInAccount } from "@/hooks/useSignedInAccount";
 import { useGoodDollarProfile } from "@/hooks/useGoodDollarProfile";
 import { Celebration } from "@/components/Celebration";
@@ -19,10 +19,9 @@ import { ShopReward } from "@/components/ShopReward";
 import type { Spot, LatLng } from "@/types";
 import { track } from "@/lib/analytics";
 import { isSpotActive } from "@/lib/spotStatus";
+// How close a customer must be to pay (shared with "Spend it nearby").
+import { PAY_RADIUS_M } from "@/lib/spendNearby";
 
-// How close a customer must be to pay — generous enough for GPS drift indoors,
-// tight enough that payment still guarantees the merchant real foot traffic.
-const PAY_RADIUS_M = 150;
 
 /** "2685" → "2.7km", "640" → "640m" — distances read better at a glance. */
 function fmtDistance(m: number): string {
@@ -273,9 +272,19 @@ function ShopSheetBody({
                     : `${fmtDistance(distance!)} away`}
                 </p>
                 <p className={`text-sm/[140%] ${inRange ? "text-brand/70" : "text-nav-muted"}`}>
-                  {inRange ? "Payment unlocked — pay in person with G$" : `Get within ${PAY_RADIUS_M}m to unlock payment`}
+                  {inRange ? "Payment unlocked. Pay in person with G$" : `Get within ${PAY_RADIUS_M}m to pay`}
                 </p>
               </div>
+              {!inRange && !preview && (
+                <button
+                  type="button"
+                  onClick={() => openGoogleMapsWalking(spot.lat, spot.lng)}
+                  className="ml-auto shrink-0 h-10 px-3.5 rounded-full border border-line text-sm/none text-heading
+                    flex items-center gap-1.5 cursor-pointer motion-safe:transition-colors hover:bg-surface"
+                >
+                  <Navigation className="w-4 h-4" strokeWidth={2} /> Directions
+                </button>
+              )}
             </div>
 
             {/* ── Amount ───────────────────────────────────────────────────── */}
@@ -355,7 +364,7 @@ function ShopSheetBody({
           )}
 
           <p className="text-xs/[140%] text-nav-muted text-center -mt-2">
-            G$ goes straight to the shop&apos;s wallet — no middleman, near-zero fees.
+            G$ goes straight to the shop&apos;s wallet.
           </p>
         </div>
       )}

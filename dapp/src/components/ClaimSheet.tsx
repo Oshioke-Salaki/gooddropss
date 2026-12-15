@@ -1,4 +1,5 @@
 "use client";
+import { SpendNearby } from "@/components/SpendNearby";
 import { GasHelpLink } from "@/components/GasHelpLink";
 import { useState, useEffect, useRef } from "react";
 import { useAccount } from "wagmi";
@@ -108,7 +109,7 @@ function Notice({
  * The post-claim card. Exported so it can be previewed without a transaction.
  */
 export function ClaimSuccessCard({
-  drop, parsed, address, myUsername, needsName, countUpText, isVerified, onSuccess,
+  drop, parsed, address, myUsername, needsName, countUpText, isVerified, onSuccess, onOpenShop,
 }: {
   drop: Drop;
   parsed: ReturnType<typeof parseDropHint>;
@@ -118,6 +119,8 @@ export function ClaimSuccessCard({
   countUpText: string;
   isVerified: boolean;
   onSuccess: () => void;
+  /** Opens a shop's pay sheet from "Spend it nearby". */
+  onOpenShop?: (spotId: string) => void;
 }) {
   // Chain middle: the win is the next stop, not a share card.
   if (parsed.chainNextId) {
@@ -173,6 +176,15 @@ export function ClaimSuccessCard({
             place={parsed.hint || null}
             handle={myUsername ? `@${myUsername}` : address ? shortAddr(address) : "a hunter"}
             dropId={drop.id.toString()}
+          />
+        </div>
+
+        {/* Spend it nearby: the closest shops that take G$, from where they stand. */}
+        <div className="mt-6 w-full">
+          <SpendNearby
+            from={{ lat: gpsToDeg(drop.lat), lng: gpsToDeg(drop.lng) }}
+            surface="sheet"
+            onOpenShop={onOpenShop}
           />
         </div>
 
@@ -556,6 +568,7 @@ export function ClaimSheet({ drop, userLocation, onClose, onSuccess, onHunt, onO
                   countUpText={countUpText}
                   isVerified={isVerified}
                   onSuccess={onSuccess}
+                  onOpenShop={onOpenShop ? (id) => { onSuccess(); onOpenShop(id); } : undefined}
                 />
               )}
 

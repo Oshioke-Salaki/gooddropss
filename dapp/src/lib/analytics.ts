@@ -27,6 +27,10 @@ type Events = {
   welcome_tapped: { action: "signup" | "verify" | "hide" | "hunt" | "pass_on" };
   welcome_opened: { amountG: number };
   shop_payment_succeeded: { amountG: number };
+  /** "Spend it nearby" after a claim: how many shops it listed (0 = the empty row). */
+  spend_nearby_shown: { shops: number; surface: ClaimSurface };
+  /** A shop tapped from that panel: its place in the list and whether Pay was open. */
+  spend_nearby_tapped: { rank: number; payHere: boolean; surface: ClaimSurface };
   invite_link_copied: Record<string, never>;
   invite_qr_opened: Record<string, never>;
   event_submitted: { category: string };

@@ -1280,3 +1280,33 @@ where drops are, in areas about 2 km across (`lib/coverage.ts`, tested).
 - It has loading, empty and error states.
 
 The data behind it: `GET /api/admin/coverage`.
+
+---
+
+## 34. Spend it nearby
+
+**What it is.** Every claim win now shows the closest shops that take G$ (up to 3
+within 5 km), measured from the drop just claimed. The hunter is standing there,
+so no extra location prompt. It appears on the map's claim sheet, the hunt-mode
+win screen and the drop page.
+
+- A shop within 150 m shows **Pay**: one tap opens its pay sheet, ready to pay.
+- A shop further away shows its distance; tapping it opens the pay sheet, which
+  now has a **Directions** button while you're out of range.
+- No live shop nearby: one row, "No G$ shops near here yet", linking to
+  `/merchant` so hunters can bring their shop on.
+- Only live shops are listed (pending, paused and suspended never show).
+- Pay-by-QR is unchanged: a shop's poster QR opens `/?spot=<id>`, its pay sheet.
+
+**How it's built.** `lib/spendNearby` (pure, tested: radius, count, live-only,
+bad coordinates, duplicates, stable order) and `components/SpendNearby`, which
+reads the same CDN-cached `/api/spots` feed as the map, once per page load.
+`PAY_RADIUS_M` lives in `lib/spendNearby` and the pay sheet imports it, so "Pay"
+in the list always matches what the pay sheet unlocks. On the map and in hunt
+mode a tap closes the win (marking the claim) and opens the shop's pay sheet; the
+drop page links to `/?spot=<id>`. The welcome chest's win screen keeps its single
+"hide G$ for a friend" step and doesn't show the list.
+
+**Measured.** `spend_nearby_shown` (how many shops it listed, per surface) and
+`spend_nearby_tapped` (rank, and whether Pay was open), next to the existing
+`shop_payment_succeeded`.
