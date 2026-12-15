@@ -3,34 +3,16 @@ import { getRedis, keys } from "@/lib/redis";
 import { fetchHunterProfile } from "@/lib/subgraph";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
 import {
-  BUILTIN_BADGES, evaluateBadges, isValidRule, ruleProgress,
-  type BadgeDef, type BadgeSetDef,
+  evaluateBadges, ruleProgress, tierOf, categoryOf, type BadgeInputs,
 } from "@/lib/badges";
+import { loadDefs, loadSets } from "@/lib/badgeDefs";
+import { loadBadgeFacts } from "@/lib/badgeFacts";
+import { awardBadges, limitedState } from "@/lib/badgeAward";
+import type { Kv } from "@/lib/alwaysOn/store";
 
 export const runtime = "nodejs";
 
 const ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
-
-function parseDef(raw: unknown): BadgeDef | null {
-  try {
-    const d = (typeof raw === "string" ? JSON.parse(raw) : raw) as BadgeDef;
-    if (!d?.id || !d.name || !isValidRule(d.rule)) return null;
-    return d;
-  } catch { return null; }
-}
-
-async function loadDefs(redis: NonNullable<ReturnType<typeof getRedis>>): Promise<BadgeDef[]> {
-  const custom = (await redis.hgetall<Record<string, string>>(keys.badgeDefs())) ?? {};
-  const customDefs = Object.values(custom).map(parseDef).filter((d): d is BadgeDef => d !== null);
-  return [...BUILTIN_BADGES, ...customDefs];
-}
-
-async function loadSets(redis: NonNullable<ReturnType<typeof getRedis>>): Promise<BadgeSetDef[]> {
-  const raw = (await redis.hgetall<Record<string, string>>(keys.badgeSets())) ?? {};
-  return Object.values(raw)
-    .map((r) => { try { return (typeof r === "string" ? JSON.parse(r) : r) as BadgeSetDef; } catch { return null; } })
-    .filter((s): s is BadgeSetDef => !!s?.id && Array.isArray(s.badgeIds));
-}
 
 // GET /api/badges?address=0x…
 //
@@ -63,6 +45,8 @@ export async function GET(req: NextRequest) {
       loadSets(redis),
     ]);
 
+    const now = Math.floor(Date.now() / 1000);
+
     // Streak — best-effort; badge evaluation must not fail if it's missing.
     let bestStreak = 0;
     try {
@@ -71,49 +55,67 @@ export async function GET(req: NextRequest) {
       bestStreak = Number(s?.best ?? 0) || 0;
     } catch { /* stays 0 */ }
 
-    const inputs = profile ? { claimed: profile.dropsClaimed, created: profile.dropsCreated, bestStreak } : null;
-    const eligible = inputs
-      ? evaluateBadges(defs, inputs)
-      : []; // subgraph down → show what's stored, award nothing (never guess)
+    // Subgraph down → show what's stored, award nothing (never guess).
+    let inputs: BadgeInputs | null = null;
+    if (profile) {
+      const facts = await loadBadgeFacts(redis, { address, root, claimed: profile.dropsClaimed, created: profile.dropsCreated, now });
+      inputs = { claimed: profile.dropsClaimed, created: profile.dropsCreated, bestStreak, ...facts };
+    }
 
-    // Already earned (zset id → earnedAt seconds) + on-chain-minted set.
-    const [earnedRaw, mintedArr] = await Promise.all([
+    // Already earned (zset id → earnedAt seconds), minted, and Limited badges' copies.
+    const kv = redis as unknown as Kv;
+    const limitedIds = defs.filter((d) => d.cap).map((d) => d.id);
+    const [earnedRaw, mintedArr, limited] = await Promise.all([
       redis.zrange<(string | number)[]>(keys.badgesOf(root), 0, -1, { withScores: true }),
       redis.smembers(keys.badgeMinted(root)),
+      limitedState(kv, root, limitedIds),
     ]);
     const earnedAt = new Map<string, number>();
     for (let i = 0; i < (earnedRaw ?? []).length; i += 2) earnedAt.set(String(earnedRaw![i]), Number(earnedRaw![i + 1]));
     const minted = new Set((mintedArr ?? []).map(String));
 
-    // Award anything newly eligible (append-only).
-    const now = Math.floor(Date.now() / 1000);
-    const newlyEarned = eligible.filter((id) => !earnedAt.has(id));
-    if (newlyEarned.length > 0) {
-      await Promise.all(newlyEarned.flatMap((id) => [
-        redis.zadd(keys.badgesOf(root), { score: now, member: id }),
-        redis.sadd(keys.badgeHolders(id), root),
-      ]));
-      newlyEarned.forEach((id) => earnedAt.set(id, now));
-    }
+    // Award anything newly eligible (append-only). Sold-out Limited badges aren't tried.
+    const eligible = inputs ? new Set(evaluateBadges(defs, inputs)) : new Set<string>();
+    const toAward = defs.filter((d) => eligible.has(d.id) && !earnedAt.has(d.id) && (!d.cap || (limited.issued.get(d.id) ?? 0) < d.cap));
+    const awarded = toAward.length ? await awardBadges(kv, root, toAward, now) : { ids: [], serials: new Map<string, number>() };
+    for (const id of awarded.ids) earnedAt.set(id, now);
+    for (const [id, n] of awarded.serials) { limited.serial.set(id, n); limited.issued.set(id, Math.max(limited.issued.get(id) ?? 0, n)); }
+    const newlyEarned = awarded.ids;
 
-    // Rarity: holder counts per def (small def count — parallel scards are fine).
-    const holders = await Promise.all(defs.map((d) => redis.scard(keys.badgeHolders(d.id)).catch(() => 0)));
+    // Rarity: holder counts for every badge, plus everyone who has found a drop
+    // (the share's denominator), in one round trip.
+    const hp = redis.pipeline();
+    for (const d of defs) hp.scard(keys.badgeHolders(d.id));
+    hp.scard(keys.badgeHolders("first-hunt"));
+    const counts = ((await hp.exec()) as unknown[]).map((n) => Number(n) || 0);
+    const hunters = counts[defs.length] ?? 0;
 
-    const badges = defs.map((d, i) => ({
-      id: d.id,
-      name: d.name,
-      emoji: d.emoji,
-      description: d.description,
-      builtin: !!d.builtin,
-      earned: earnedAt.has(d.id),
-      earnedAt: earnedAt.get(d.id) ?? null,
-      holders: holders[i] ?? 0,
-      minted: minted.has(d.id),
-      // How far along an unearned badge is ("37 of 50"), for "your next badge".
-      progress: !earnedAt.has(d.id) && inputs ? ruleProgress(d.rule, inputs) : null,
-    }));
+    const badges = defs.map((d, i) => {
+      const earned = earnedAt.has(d.id);
+      const left = d.cap ? Math.max(0, d.cap - (limited.issued.get(d.id) ?? 0)) : null;
+      return {
+        id: d.id,
+        name: d.name,
+        emoji: d.emoji,
+        description: d.description,
+        builtin: !!d.builtin,
+        tier: tierOf(d),
+        category: categoryOf(d),
+        earned,
+        earnedAt: earnedAt.get(d.id) ?? null,
+        holders: counts[i] ?? 0,
+        share: hunters > 0 ? Math.min(1, (counts[i] ?? 0) / hunters) : null,
+        minted: minted.has(d.id),
+        // Limited badges: how many copies exist, how many are left, and this person's number.
+        cap: d.cap ?? null,
+        left,
+        serial: limited.serial.get(d.id) ?? null,
+        // How far along an unearned badge is ("37 of 50"), for "your next badge". None once sold out.
+        progress: !earned && inputs && left !== 0 ? ruleProgress(d.rule, inputs) : null,
+      };
+    });
 
-    const res = NextResponse.json({ badges, sets, newlyEarned });
+    const res = NextResponse.json({ badges, sets, newlyEarned, hunters });
     res.headers.set("Cache-Control", cacheHeader);
     return res;
   } catch (e) {

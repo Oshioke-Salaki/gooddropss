@@ -18,6 +18,12 @@ describe("next badge", () => {
   it("still offers a first badge at zero", () => {
     expect(pickNextBadge([b("first", 0, 1)])?.id).toBe("first");
   });
+  it("puts a badge you've started ahead of an untouched one-off", () => {
+    expect(pickNextBadge([b("night-owl", 0, 1), b("hunt-machine", 12, 50)])?.id).toBe("hunt-machine");
+  });
+  it("with nothing started, offers the earliest smallest goal", () => {
+    expect(pickNextBadge([b("first-hunt", 0, 1), b("night-owl", 0, 1), b("ladder", 0, 10)])?.id).toBe("first-hunt");
+  });
 });
 
 describe("streak goals", () => {

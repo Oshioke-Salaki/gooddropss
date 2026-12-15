@@ -10,13 +10,20 @@ export interface BadgeWithProgress {
 
 /**
  * The badge someone is closest to: unearned, with a count, the furthest along
- * (ties go to the one that needs less). null when there's nothing in reach.
+ * (ties go to the one that needs less). Badges they've started come first, so a
+ * one-off they haven't touched ("a find after midnight") never beats real
+ * progress. null when there's nothing in reach.
  */
 export function pickNextBadge<T extends BadgeWithProgress>(badges: T[]): T | null {
+  const open = badges.filter((b) => !b.earned && b.progress && b.progress.need > 0 && b.progress.have < b.progress.need);
+  const started = open.filter((b) => b.progress!.have > 0);
+  return closest(started.length ? started : open);
+}
+
+function closest<T extends BadgeWithProgress>(badges: T[]): T | null {
   let best: T | null = null, bestRatio = -1;
   for (const b of badges) {
-    const p = b.progress;
-    if (b.earned || !p || p.need <= 0 || p.have >= p.need) continue;
+    const p = b.progress!;
     const ratio = p.have / p.need;
     if (ratio > bestRatio || (ratio === bestRatio && best?.progress && p.need < best.progress.need)) {
       best = b; bestRatio = ratio;

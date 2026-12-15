@@ -44,6 +44,10 @@ export const keys = {
   badgeHolders:     (badgeId: string) => `gd:badge:holders:${badgeId}`,
   badgeMinted:      (root: string)    => `gd:badge:minted:${root.toLowerCase()}`,   // Set of on-chain-minted badgeIds
   badgeMintLock:    (root: string, badgeId: string) => `gd:badge:mintlock:${root.toLowerCase()}:${badgeId}`,
+  // Limited badges: copies handed out so far, each holder's copy number, and a short lock per person
+  badgeIssued:      (badgeId: string) => `gd:badge:issued:${badgeId}`,
+  badgeSerial:      (badgeId: string, root: string) => `gd:badge:serial:${badgeId}:${root.toLowerCase()}`,
+  badgeClaimLock:   (badgeId: string, root: string) => `gd:badge:claimlock:${badgeId}:${root.toLowerCase()}`,
   // Anti-spoof shadow log — flagged (not necessarily blocked) claim attempts
   spoofFlags:       ()                => `gd:spoof:flags`,
   // Identity roots paused from claiming (proven location cheating). See lib/bans.
@@ -83,6 +87,9 @@ export const keys = {
   spotPayTx:        (tx: string)      => `gd:spot:paytx:${tx.toLowerCase()}`,   // NX marker: tx already recorded (→ spotId)
   spotPaySync:      (id: string)      => `gd:spot:paysync:${id}`,               // NX throttle: chain sync at most every few seconds
   spotPaySyncBlock: (id: string)      => `gd:spot:paysyncblk:${id}`,            // last block the till synced up to
+  spotPayer:        (addr: string)    => `gd:spot:payer:${addr.toLowerCase()}`,  // ZSet "spotId|day" -> last paid (s): where a wallet paid, for badges
+  spotPayerReady:   ()                => `gd:spot:payer:ready`,                 // marker: payer index backfilled from every shop's payments
+  spotPayerLock:    ()                => `gd:spot:payer:lock`,                  // NX lock while backfilling
   spotsByStatus:    (status: string)  => `gd:spots:status:${status}`,           // ZSet id → createdAt, one per lifecycle status
   spotsIndexReady:  ()                => `gd:spots:status:ready`,               // marker: status indexes backfilled from spotsAll
   spotsIndexLock:   ()                => `gd:spots:status:lock`,                // NX lock while backfilling

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRedis, keys } from "@/lib/redis";
 import { isAdminAuthed } from "@/lib/adminAuth";
-import { BADGE_ID_RE, isBuiltinBadgeId, isValidRule, BUILTIN_BADGES, type BadgeDef, type BadgeSetDef } from "@/lib/badges";
+import { BADGE_ID_RE, isBuiltinBadgeId, BUILTIN_BADGES, parseCustomDef, validateBadgeInput, type BadgeDef, type BadgeSetDef } from "@/lib/badges";
 
 export const runtime = "nodejs";
 
@@ -17,12 +17,18 @@ export async function GET() {
       redis.hgetall<Record<string, string>>(keys.badgeSets()),
     ]);
     const parse = <T,>(v: unknown): T | null => { try { return (typeof v === "string" ? JSON.parse(v) : v) as T; } catch { return null; } };
-    const customs = Object.values(customRaw ?? {}).map((v) => parse<BadgeDef>(v)).filter((b): b is BadgeDef => !!b?.id);
+    const customs = Object.values(customRaw ?? {}).map(parseCustomDef).filter((b): b is BadgeDef => b !== null);
     const sets = Object.values(setsRaw ?? {}).map((v) => parse<BadgeSetDef>(v)).filter((s): s is BadgeSetDef => !!s?.id);
     const all = [...BUILTIN_BADGES, ...customs];
-    const holders = await Promise.all(all.map((b) => redis.scard(keys.badgeHolders(b.id)).catch(() => 0)));
-    const holderMap = Object.fromEntries(all.map((b, i) => [b.id, holders[i] ?? 0]));
-    return NextResponse.json({ builtins: BUILTIN_BADGES, customs, sets, holders: holderMap });
+    // One round trip for every count, however many badges there are.
+    const p = redis.pipeline();
+    for (const b of all) p.scard(keys.badgeHolders(b.id));
+    const capped = customs.filter((b) => b.cap);
+    for (const b of capped) p.get(keys.badgeIssued(b.id));
+    const out = (await p.exec()) as unknown[];
+    const holderMap = Object.fromEntries(all.map((b, i) => [b.id, Number(out[i]) || 0]));
+    const issued = Object.fromEntries(capped.map((b, i) => [b.id, Number(out[all.length + i]) || 0]));
+    return NextResponse.json({ builtins: BUILTIN_BADGES, customs, sets, holders: holderMap, issued });
   } catch (e) {
     console.error("[badges/admin GET]", e);
     return NextResponse.json({ builtins: BUILTIN_BADGES, customs: [], sets: [], holders: {} });
@@ -47,25 +53,23 @@ export async function POST(req: NextRequest) {
   try {
     switch (body.op) {
       case "badge:upsert": {
-        const b = body.badge;
-        if (!b || typeof b.id !== "string" || !BADGE_ID_RE.test(b.id))
-          return NextResponse.json({ error: "Invalid badge id (lowercase slug)" }, { status: 400 });
-        if (isBuiltinBadgeId(b.id))
-          return NextResponse.json({ error: "That id belongs to a built-in badge" }, { status: 400 });
-        if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 40)
-          return NextResponse.json({ error: "Name required (max 40 chars)" }, { status: 400 });
-        if (typeof b.emoji !== "string" || !b.emoji || b.emoji.length > 8)
-          return NextResponse.json({ error: "Emoji required" }, { status: 400 });
-        if (typeof b.description !== "string" || b.description.length > 160)
-          return NextResponse.json({ error: "Description max 160 chars" }, { status: 400 });
-        if (!isValidRule(b.rule))
-          return NextResponse.json({ error: "Invalid rule" }, { status: 400 });
-        const def: BadgeDef = {
-          id: b.id, name: b.name.trim(), emoji: b.emoji,
-          description: b.description.trim(), rule: b.rule,
-        };
-        await redis.hset(keys.badgeDefs(), { [def.id]: JSON.stringify(def) });
-        return NextResponse.json({ ok: true, badge: def });
+        const id = (body.badge as { id?: unknown } | undefined)?.id;
+        const known = typeof id === "string" && BADGE_ID_RE.test(id) && !isBuiltinBadgeId(id);
+        const [stored, holders, issued] = known
+          ? await Promise.all([
+              redis.hget(keys.badgeDefs(), id),
+              redis.scard(keys.badgeHolders(id)),
+              redis.get<number | string>(keys.badgeIssued(id)),
+            ])
+          : [null, 0, 0];
+        const checked = validateBadgeInput(body.badge, {
+          existing: parseCustomDef(stored),
+          holders: Number(holders) || 0,
+          issued: Number(issued) || 0,
+        });
+        if ("error" in checked) return NextResponse.json({ error: checked.error }, { status: 400 });
+        await redis.hset(keys.badgeDefs(), { [checked.def.id]: JSON.stringify(checked.def) });
+        return NextResponse.json({ ok: true, badge: checked.def });
       }
       case "badge:delete": {
         const id = body.id;

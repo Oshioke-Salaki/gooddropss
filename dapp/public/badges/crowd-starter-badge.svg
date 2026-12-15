@@ -1,0 +1,19 @@
+<svg width="103" height="100" viewBox="0 0 103 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle cx="53" cy="50" r="50" fill="#15157F"/>
+<circle cx="50" cy="50" r="50" fill="#3B3BE8"/>
+<circle cx="50" cy="50" r="40" fill="#2C2CD0"/>
+<circle cx="50" cy="50" r="40" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.2"/>
+<circle cx="50" cy="50" r="46.5" fill="none" stroke="#15157F" stroke-opacity="0.22" stroke-width="1"/>
+<path d="M100 50C100 43.4339 98.7067 36.9321 96.194 30.8658C93.6812 24.7995 89.9983 19.2876 85.3553 14.6447C80.7124 10.0017 75.2004 6.31876 69.1342 3.80602C63.0679 1.29329 56.5661 0 50 0C43.4339 0 36.9321 1.29329 30.8658 3.80602C24.7995 6.31876 19.2876 10.0017 14.6447 14.6447C10.0017 19.2876 6.31876 24.7996 3.80602 30.8658C1.29329 36.9321 0 43.4339 0 50L50 50H100Z" fill="#15157F" fill-opacity="0.2"/>
+<g transform="translate(2 1.6)" opacity="0.5">
+    <circle cx="33" cy="44" r="7" fill="#15157F"/><path d="M21 72 C21 60 27 54 33 54 C39 54 45 60 45 72 Z" fill="#15157F"/>
+    <circle cx="67" cy="44" r="7" fill="#15157F"/><path d="M55 72 C55 60 61 54 67 54 C73 54 79 60 79 72 Z" fill="#15157F"/>
+    <circle cx="50" cy="38" r="9" fill="#15157F"/><path d="M34 74 C34 58 42 50 50 50 C58 50 66 58 66 74 Z" fill="#15157F"/>
+    <path d="M50 50 C58 50 66 58 66 74 H50 Z" fill="#15157F"/></g>
+<g>
+    <circle cx="33" cy="44" r="7" fill="#F2B48A"/><path d="M21 72 C21 60 27 54 33 54 C39 54 45 60 45 72 Z" fill="#3B8BE8"/>
+    <circle cx="67" cy="44" r="7" fill="#F2B48A"/><path d="M55 72 C55 60 61 54 67 54 C73 54 79 60 79 72 Z" fill="#43955A"/>
+    <circle cx="50" cy="38" r="9" fill="#FBC9A2"/><path d="M34 74 C34 58 42 50 50 50 C58 50 66 58 66 74 Z" fill="#E8453C"/>
+    <path d="M50 50 C58 50 66 58 66 74 H50 Z" fill="#C93A32"/></g>
+<path transform="translate(43.94 94.59) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/><path transform="translate(56.06 94.59) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/>
+</svg>

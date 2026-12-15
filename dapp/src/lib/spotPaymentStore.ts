@@ -6,6 +6,9 @@ import { G_TOKEN_ADDRESS } from "@/lib/contracts";
 import { milliToWei, weiToMilli } from "@/lib/spotPayments";
 import type { Spot, SpotPayment } from "@/types";
 import { cashbackAfterPayment } from "@/lib/cashback/server";
+import { lagosDay } from "@/lib/cashback/config";
+import { listSpots } from "@/lib/spotStore";
+import { SPOT_STATUSES } from "@/lib/spotStatus";
 
 // Server-only. Records verified G$ payments to a shop, from two sources that
 // may race: the customer's app reporting its own payment, and the till reading
@@ -45,11 +48,46 @@ export async function recordPayment(redis: Redis, spotId: string, payment: SpotP
     p.ltrim(keys.spotPayments(spotId), 0, LIST_CAP - 1);
     p.hincrby(keys.spotPayStats(spotId), "count", 1);
     p.hincrby(keys.spotPayStats(spotId), "milli", weiToMilli(BigInt(payment.amount)));
+    p.zadd(keys.spotPayer(payment.payer), { score: payment.ts, member: payerEntry(spotId, payment.ts) });
     await p.exec();
     return true;
   } catch (e) {
     await redis.del(keys.spotPayTx(payment.tx)).catch(() => {});   // let a retry record it
     throw e;
+  }
+}
+
+/** One entry per shop per Nigeria day a wallet paid: enough for "different shops" and "different days". */
+export function payerEntry(spotId: string, ts: number): string {
+  return `${spotId}|${lagosDay(ts)}`;
+}
+
+/**
+ * The payer index started with badges; fill it once from the payments every
+ * shop already has, so earlier payments count. Safe to run twice (same entries).
+ */
+export async function ensurePayerIndex(redis: Redis): Promise<void> {
+  if (await redis.get(keys.spotPayerReady())) return;
+  if ((await redis.set(keys.spotPayerLock(), 1, { nx: true, ex: 120 })) === null) return; // someone else is on it
+  try {
+    const spots = await listSpots(redis, [...SPOT_STATUSES], 5000);
+    for (const spot of spots) {
+      const raw = (await redis.lrange<string | SpotPayment>(keys.spotPayments(spot.id), 0, -1)) ?? [];
+      const p = redis.pipeline();
+      let n = 0;
+      for (const r of raw) {
+        try {
+          const pay = typeof r === "string" ? (JSON.parse(r) as SpotPayment) : r;
+          if (!pay?.payer || !pay.ts) continue;
+          p.zadd(keys.spotPayer(pay.payer), { score: pay.ts, member: payerEntry(spot.id, pay.ts) });
+          n++;
+        } catch { /* skip a malformed legacy row */ }
+      }
+      if (n) await p.exec();
+    }
+    await redis.set(keys.spotPayerReady(), 1);
+  } finally {
+    await redis.del(keys.spotPayerLock()).catch(() => {});
   }
 }
 

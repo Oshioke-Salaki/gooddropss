@@ -7,7 +7,7 @@ import { useMyRace } from "@/hooks/useMyRace";
 import { verificationCopy, verificationDate } from "@/lib/verificationCopy";
 import { pickNextBadge, nextStreakGoal, count } from "@/lib/progress";
 import { formatG$ } from "@/lib/utils";
-import { badgeArt } from "./badgeArt";
+import { badgeArtOrTier } from "./badgeArt";
 import type { HunterProfileData, WallBadge } from "./useHunterProfile";
 import type { HunterStreak } from "@/types";
 
@@ -217,7 +217,7 @@ function Tile({
 function NextBadge({ badge, onOpen }: { badge: WallBadge; onOpen: () => void }) {
   const p = badge.progress!;
   const pct = Math.max(3, Math.min(100, (p.have / p.need) * 100));
-  const art = badgeArt(badge.id);
+  const art = badgeArtOrTier(badge.id, badge.tier);
   return (
     <button
       type="button"

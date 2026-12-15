@@ -28,6 +28,16 @@ export interface WallBadge {
   id: string; name: string; emoji: string; description: string;
   builtin: boolean; earned: boolean; earnedAt: number | null;
   holders: number; minted: boolean;
+  /** common, rare, epic, legendary, mythic or limited. */
+  tier?: string;
+  /** The wall's filter group (hunting, events, shops…). */
+  category?: string;
+  /** Share of everyone who has found a drop that holds this badge (0 to 1). */
+  share?: number | null;
+  /** Limited badges: copies in all, copies left, and this person's copy number. */
+  cap?: number | null;
+  left?: number | null;
+  serial?: number | null;
   /** How far along an unearned badge is ("37 of 50"); null for one-offs. */
   progress?: { have: number; need: number } | null;
 }

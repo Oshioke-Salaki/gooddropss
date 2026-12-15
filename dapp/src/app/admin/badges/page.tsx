@@ -1,8 +1,9 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { Medal, Trash2, Layers } from "lucide-react";
-import type { BadgeDef, BadgeSetDef, BadgeRule } from "@/lib/badges";
-import { badgeArt } from "@/components/profile/badgeArt";
+import { Medal, Trash2, Layers, Pencil } from "lucide-react";
+import { CAP_MAX, tierOf, type BadgeDef, type BadgeSetDef, type BadgeRule } from "@/lib/badges";
+import { CATEGORY_LABEL, CATEGORY_ORDER, TIER_LABEL } from "@/lib/badgeWall";
+import { badgeArtOrTier } from "@/components/profile/badgeArt";
 import {
   AdminPage, Button, Card, ChoiceChip, EmptyState, Field, Hint, Input, RowsSkeleton, SectionTitle, Select, Tag,
 } from "@/components/admin/ui";
@@ -23,18 +24,21 @@ const RULE_OPTIONS: { value: RuleType; label: string; params: ("n" | "g" | "drop
   { value: "campaign_claims",        label: "Claims in a campaign",          params: ["campaign", "n"] },
   { value: "streak_at_least",        label: "Streak ≥ N days",               params: ["n"] },
   { value: "fast_claim_within",      label: "Claimed within S seconds",      params: ["seconds"] },
+  { value: "attended_events",        label: "Found G$ at N events",          params: ["n"] },
+  { value: "host_event_people",      label: "Hosted an event with N people", params: ["n"] },
+  { value: "cities_at_least",        label: "Found drops in N cities",       params: ["n"] },
+  { value: "paid_shops_at_least",    label: "Paid at N shops",               params: ["n"] },
+  { value: "referrals_at_least",     label: "Invited N verified friends",    params: ["n"] },
 ];
+const TIER_OPTIONS = ["common", "rare", "epic", "legendary", "mythic"] as const;
+const CATEGORY_OPTIONS = CATEGORY_ORDER.filter((c) => c !== "limited");
 
-/** The badge's picture: illustration when we have one, its stored glyph until then. */
-function BadgeMark({ badge, size = 44 }: { badge: Pick<BadgeDef, "id" | "emoji">; size?: number }) {
-  const art = badgeArt(badge.id);
+/** The badge's picture: its own artwork, or its tier's medallion. */
+function BadgeMark({ badge, size = 44 }: { badge: BadgeDef; size?: number }) {
   return (
-    <span
-      className="rounded-full bg-surface flex items-center justify-center shrink-0 overflow-hidden"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
-    >
+    <span className="rounded-full bg-surface flex items-center justify-center shrink-0 overflow-hidden" style={{ width: size, height: size }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {art ? <img src={art} alt="" className="w-full h-full object-contain" /> : badge.emoji}
+      <img src={badgeArtOrTier(badge.id, tierOf(badge))} alt="" className="w-full h-full object-contain" />
     </span>
   );
 }
@@ -44,13 +48,16 @@ export default function AdminBadgesPage() {
   const [customs, setCustoms]   = useState<BadgeDef[]>([]);
   const [sets, setSets]         = useState<BadgeSetDef[]>([]);
   const [holders, setHolders]   = useState<Record<string, number>>({});
+  const [issued, setIssued]     = useState<Record<string, number>>({});
   const [loading, setLoading]   = useState(true);
   const [err, setErr]           = useState("");
   const [ok, setOk]             = useState("");
 
   // Create-badge form
   const [bId, setBId] = useState(""); const [bName, setBName] = useState("");
-  const [bEmoji, setBEmoji] = useState("🏅"); const [bDesc, setBDesc] = useState("");
+  const [bDesc, setBDesc] = useState("");
+  const [bTier, setBTier] = useState<string>("rare"); const [bCategory, setBCategory] = useState<string>("events");
+  const [bCap, setBCap] = useState("");
   const [ruleType, setRuleType] = useState<RuleType>("claims_at_least");
   const [pN, setPN] = useState("5"); const [pG, setPG] = useState("100");
   const [pDropIds, setPDropIds] = useState(""); const [pLat, setPLat] = useState("");
@@ -68,7 +75,7 @@ export default function AdminBadgesPage() {
       if (res.status === 403) { setErr("Not authorised."); return; }
       const d = await res.json();
       setBuiltins(d.builtins ?? []); setCustoms(d.customs ?? []);
-      setSets(d.sets ?? []); setHolders(d.holders ?? {});
+      setSets(d.sets ?? []); setHolders(d.holders ?? {}); setIssued(d.issued ?? {});
     } catch { setErr("Couldn't load badges."); }
     finally { setLoading(false); }
   }, []);
@@ -118,8 +125,36 @@ export default function AdminBadgesPage() {
   async function createBadge() {
     const rule = buildRule();
     if (!rule) { setErr("Fill in the rule parameters."); return; }
-    const done = await post({ op: "badge:upsert", badge: { id: bId.trim(), name: bName, emoji: bEmoji, description: bDesc, rule } });
-    if (done) { setOk(`Badge "${bName}" saved.`); setBId(""); setBName(""); setBDesc(""); }
+    const cap = bCap.trim() ? Number(bCap) : null;
+    if (cap !== null && (!Number.isInteger(cap) || cap < 1 || cap > CAP_MAX)) {
+      setErr(`Copies must be a whole number from 1 to ${CAP_MAX.toLocaleString("en-US")}, or blank for no limit.`);
+      return;
+    }
+    const done = await post({
+      op: "badge:upsert",
+      badge: { id: bId.trim(), name: bName, description: bDesc, rule, tier: bTier, category: bCategory, cap },
+    });
+    if (done) { setOk(`Badge "${bName}" saved.`); setBId(""); setBName(""); setBDesc(""); setBCap(""); }
+  }
+
+  /** Load a made badge into the form, to raise its copies or fix its words. */
+  function edit(b: BadgeDef) {
+    setBId(b.id); setBName(b.name); setBDesc(b.description);
+    setBTier(b.tier && b.tier !== "limited" ? b.tier : "rare");
+    setBCategory(b.category && b.category !== "limited" ? b.category : "events");
+    setBCap(b.cap ? String(b.cap) : "");
+    const r = b.rule as BadgeRule & Record<string, unknown>;
+    if (RULE_OPTIONS.some((o) => o.value === r.type)) setRuleType(r.type);
+    if (typeof r.n === "number") setPN(String(r.n));
+    if (typeof r.g === "number") setPG(String(r.g));
+    if (typeof r.seconds === "number") setPSeconds(String(r.seconds));
+    if (Array.isArray(r.dropIds)) setPDropIds(r.dropIds.join(", "));
+    if (typeof r.lat === "number") setPLat(String(r.lat));
+    if (typeof r.lng === "number") setPLng(String(r.lng));
+    if (typeof r.radiusM === "number") setPRadius(String(r.radiusM));
+    if (typeof r.campaignId === "string") setPCampaign(r.campaignId);
+    setErr(""); setOk(`Editing "${b.name}". Save to apply.`);
+    document.getElementById("create-badge")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function createSet() {
@@ -135,10 +170,19 @@ export default function AdminBadgesPage() {
       <BadgeMark badge={b} />
       <div className="flex-1 min-w-0">
         <p className="text-base/none text-heading truncate">
-          {b.name} <span className="text-sm text-nav-muted">· {holders[b.id] ?? 0} holders</span>
+          {b.name}{" "}
+          <span className="text-sm text-nav-muted">
+            · {TIER_LABEL[tierOf(b)]}
+            {b.cap ? ` · ${issued[b.id] ?? 0} of ${b.cap} taken` : ` · ${holders[b.id] ?? 0} holders`}
+          </span>
         </p>
         <p className="text-sm/none text-nav-muted mt-1.5 truncate">{b.description}</p>
       </div>
+      {custom && (
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => edit(b)} aria-label={`Edit ${b.name}`}>
+          <Pencil className="w-4 h-4" strokeWidth={2} /> <span className="hidden sm:inline">Edit</span>
+        </Button>
+      )}
       {custom ? (
         <Button
           size="sm" variant="danger" disabled={busy}
@@ -178,12 +222,10 @@ export default function AdminBadgesPage() {
           </Card>
 
           {/* Create badge */}
+          <div id="create-badge" className="scroll-mt-24" />
           <Card className="mt-6">
             <SectionTitle className="mb-5">Create a badge</SectionTitle>
-            <div className="grid grid-cols-[88px_1fr] lg:grid-cols-[88px_1fr_1fr] gap-3">
-              <Field label="Glyph">
-                <Input value={bEmoji} onChange={(e) => setBEmoji(e.target.value)} className="text-center" aria-label="Badge glyph" />
-              </Field>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Id">
                 <Input value={bId} onChange={(e) => setBId(e.target.value.toLowerCase())} placeholder="devconnect-1" spellCheck={false} />
               </Field>
@@ -191,6 +233,24 @@ export default function AdminBadgesPage() {
                 <Input value={bName} onChange={(e) => setBName(e.target.value)} placeholder="Name" />
               </Field>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+              <Field label="Tier">
+                <Select value={bTier} onChange={(e) => setBTier(e.target.value)}>
+                  {TIER_OPTIONS.map((t) => <option key={t} value={t}>{TIER_LABEL[t]}</option>)}
+                </Select>
+              </Field>
+              <Field label="Category">
+                <Select value={bCategory} onChange={(e) => setBCategory(e.target.value)}>
+                  {CATEGORY_OPTIONS.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+                </Select>
+              </Field>
+              <Field label="Copies (Limited)">
+                <Input value={bCap} onChange={(e) => setBCap(e.target.value.replace(/[^0-9]/g, ""))} placeholder="No limit" inputMode="numeric" aria-label="Number of copies" />
+              </Field>
+            </div>
+            <p className="text-sm/[140%] text-nav-muted mt-2 px-1">
+              Set copies to make it Limited: each holder gets a number, first come first served. Once copies are out the number can only go up.
+            </p>
             <div className="mt-4">
               <Field label="Description"><Input value={bDesc} onChange={(e) => setBDesc(e.target.value)} placeholder="Shown on the badge wall" /></Field>
             </div>
@@ -225,7 +285,7 @@ export default function AdminBadgesPage() {
               <div className="flex flex-col gap-2 mb-6">
                 {sets.map((s) => (
                   <div key={s.id} className="flex items-center gap-3 border border-line rounded-full p-2 pr-3 lg:pr-4 min-w-0">
-                    <BadgeMark badge={s} />
+                    <span className="w-11 h-11 rounded-full bg-surface grid place-items-center shrink-0 text-nav-muted"><Layers className="w-5 h-5" strokeWidth={2} /></span>
                     <div className="flex-1 min-w-0">
                       <p className="text-base/none text-heading truncate">{s.name}</p>
                       <p className="text-sm/none text-nav-muted mt-1.5 truncate">{s.badgeIds.length} badges: {s.badgeIds.join(", ")}</p>

@@ -3,7 +3,7 @@ import { m } from "framer-motion";
 import { ChevronRight, Trophy } from "lucide-react";
 import { useMyRace } from "@/hooks/useMyRace";
 import { useNextBadge } from "@/hooks/useNextBadge";
-import { badgeArt } from "@/components/profile/badgeArt";
+import { badgeArtOrTier } from "@/components/profile/badgeArt";
 import { count } from "@/lib/progress";
 
 /**
@@ -33,7 +33,7 @@ export function WalletProgressRow({ address, onOpen }: { address: string; onOpen
   if (!next && !badge.allEarned && !rank) return null;
 
   const p = next?.progress;
-  const art = next ? badgeArt(next.id) : null;
+  const art = next ? badgeArtOrTier(next.id, next.tier) : null;
 
   return (
     <button

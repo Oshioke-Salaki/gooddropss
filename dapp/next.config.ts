@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   // The hunter card reads its fonts from disk; make sure they ship with it.
   outputFileTracingIncludes: {
     "/hunter/[address]/opengraph-image": ["./assets/fonts/**"],
+    // The saved-badge card inlines its medallion from disk.
+    "/api/badges/image/[typeId]": ["./public/badges/**"],
   },
   // Baseline hardening. Deliberately no X-Frame-Options / frame-ancestors: the
   // app runs inside wallet browsers (MiniPay, Valora) that embed it.

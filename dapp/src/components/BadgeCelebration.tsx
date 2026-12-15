@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { Award } from "lucide-react";
-import { badgeArt } from "@/components/profile/badgeArt";
+import { badgeArtOrTier } from "@/components/profile/badgeArt";
+import { TIER_LABEL, TIER_RANK, type WallTier } from "@/lib/badgeWall";
 
-interface EarnedBadge { id?: string; name: string; emoji: string }
+interface EarnedBadge { id?: string; name: string; tier?: string; serial?: number | null; cap?: number | null }
 
 // After a successful claim, call this — it re-evaluates badges (which also
 // awards them server-side) and fires the celebration banner for anything new.
@@ -17,12 +18,15 @@ export async function checkBadgesAfterClaim(address: string | undefined) {
     const res = await fetch(`/api/badges?address=${address.toLowerCase()}&fresh=1`, { cache: "no-store" });
     const d = await res.json();
     if (!Array.isArray(d.newlyEarned) || d.newlyEarned.length === 0) return;
-    const byId = new Map((d.badges as { id: string; name: string; emoji: string }[]).map((b) => [b.id, b]));
-    // At most three in a row: a long-time player can unlock several at once
-    // (new badges credit past play), and the rest are waiting on their profile.
+    const byId = new Map((d.badges as (EarnedBadge & { id: string })[]).map((b) => [b.id, b]));
+    // At most three in a row, rarest first: a long-time player can unlock
+    // several at once (new badges credit past play), and the rest are waiting
+    // on their profile.
+    const rank = (b: EarnedBadge) => TIER_RANK[(b.tier ?? "common") as WallTier] ?? 0;
     const earned: EarnedBadge[] = d.newlyEarned
       .map((id: string) => byId.get(id))
       .filter((b: EarnedBadge | undefined): b is EarnedBadge => !!b)
+      .sort((a: EarnedBadge, b: EarnedBadge) => rank(b) - rank(a))
       .slice(0, 3);
     if (earned.length) {
       window.dispatchEvent(new CustomEvent("gd:badges-earned", { detail: { badges: earned } }));
@@ -51,13 +55,15 @@ export function BadgeCelebration() {
   }, [queue]);
 
   const current = queue[0];
-  const art = current?.id ? badgeArt(current.id) : null;
+  const art = current?.id ? badgeArtOrTier(current.id, current.tier) : null;
+  const tier = TIER_LABEL[(current?.tier ?? "common") as WallTier] ?? TIER_LABEL.common;
+  const top = current?.cap && current.serial ? `#${current.serial} of ${current.cap}` : current?.tier && current.tier !== "common" ? tier : null;
 
   return (
     <AnimatePresence>
       {current && (
         <m.div
-          key={current.name}
+          key={current.id ?? current.name}
           initial={{ opacity: 0, y: -24, scale: 0.92 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -16, scale: 0.95 }}
@@ -78,7 +84,7 @@ export function BadgeCelebration() {
             </span>
           )}
           <div className="min-w-0 flex flex-col gap-y-1">
-            <p className="text-xs/none text-nav-muted">Badge unlocked</p>
+            <p className="text-xs/none text-nav-muted whitespace-nowrap">{top ? `${top} badge unlocked` : "Badge unlocked"}</p>
             <p className="text-base/none text-heading truncate">{current.name}</p>
           </div>
         </m.div>

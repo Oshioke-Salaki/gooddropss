@@ -1,0 +1,19 @@
+<svg width="103" height="100" viewBox="0 0 103 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle cx="53" cy="50" r="50" fill="#15157F"/>
+<circle cx="50" cy="50" r="50" fill="#3B3BE8"/>
+<circle cx="50" cy="50" r="40" fill="#2C2CD0"/>
+<circle cx="50" cy="50" r="40" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.2"/>
+<circle cx="50" cy="50" r="46.5" fill="none" stroke="#15157F" stroke-opacity="0.22" stroke-width="1"/>
+<path d="M100 50C100 43.4339 98.7067 36.9321 96.194 30.8658C93.6812 24.7995 89.9983 19.2876 85.3553 14.6447C80.7124 10.0017 75.2004 6.31876 69.1342 3.80602C63.0679 1.29329 56.5661 0 50 0C43.4339 0 36.9321 1.29329 30.8658 3.80602C24.7995 6.31876 19.2876 10.0017 14.6447 14.6447C10.0017 19.2876 6.31876 24.7996 3.80602 30.8658C1.29329 36.9321 0 43.4339 0 50L50 50H100Z" fill="#15157F" fill-opacity="0.2"/>
+<g transform="translate(2 1.6)" opacity="0.5">
+    <path d="M58 24 A26 26 0 1 0 74 66 A21 21 0 1 1 58 24 Z" fill="#15157F"/>
+    <path d="M58 24 A26 26 0 0 0 40 72 A26 26 0 0 0 74 66 A21 21 0 0 1 58 24 Z" fill="#15157F" opacity="0.6"/>
+    <path d="M66 30 l1.6 3.4 3.6 .5 -2.6 2.5 .6 3.6 -3.2 -1.7 -3.2 1.7 .6 -3.6 -2.6 -2.5 3.6 -.5z" fill="#FFFFFF"/>
+    <circle cx="74" cy="46" r="1.8" fill="#FFFFFF"/><circle cx="62" cy="50" r="1.3" fill="#FFFFFF"/></g>
+<g>
+    <path d="M58 24 A26 26 0 1 0 74 66 A21 21 0 1 1 58 24 Z" fill="#FFE57A"/>
+    <path d="M58 24 A26 26 0 0 0 40 72 A26 26 0 0 0 74 66 A21 21 0 0 1 58 24 Z" fill="#F7CD4A" opacity="0.6"/>
+    <path d="M66 30 l1.6 3.4 3.6 .5 -2.6 2.5 .6 3.6 -3.2 -1.7 -3.2 1.7 .6 -3.6 -2.6 -2.5 3.6 -.5z" fill="#FFFFFF"/>
+    <circle cx="74" cy="46" r="1.8" fill="#FFFFFF"/><circle cx="62" cy="50" r="1.3" fill="#FFFFFF"/></g>
+<path transform="translate(43.94 94.59) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/><path transform="translate(56.06 94.59) scale(0.32)" d="M0 -9 l2.6 5.3 5.9 .9 -4.3 4.1 1 5.8 -5.2 -2.7 -5.2 2.7 1 -5.8 -4.3 -4.1 5.9 -.9z" fill="#FFF6D6"/>
+</svg>

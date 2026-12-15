@@ -1507,3 +1507,65 @@ actions and signatures), `merchantDashboard.test.ts`, and cashback tags in
 
 **Measured.** `cashback_earned_shown`, `cashback_action` (action, ok),
 `cashback_approved`, and claims with surface `cashback`.
+
+## 38. Badges 2: tiers, Limited copies and a wall you can search
+
+The badge wall grew from 27 to 62 built-in badges, and admins can add numbered Limited badges. Earned badges are still append-only and badge ids never change (the on-chain type id is keccak256 of the slug).
+
+**Tiers.** Common, Rare, Epic, Legendary, Mythic, plus Limited for any badge with a cap. Each badge shows its tier (coloured to match its medallion rim) and "held by N (X% of players)", where players are the holders of First Hunt.
+
+**The wall** (`components/profile/BadgeGrid.tsx`, logic in `lib/badgeWall.ts`):
+- search over name, description, tier and category: every word must match, and accents and case are ignored
+- category chips with earned/total counts (Hunting, Hiding, Streaks, Explorer, Events, Shops, Community, Limited), showing only the categories that have badges
+- a status filter (All, Earned, Almost there, Locked) and a sort menu (Earned first, Rarest first, A to Z)
+- an empty state with "Clear filters"; 60 tiles drawn at first, then "Show more"; images lazy-load
+- no emoji anywhere: every badge shows its own medallion, or its tier's medallion (`/badges/tier-*.svg`) if it has none
+
+**New badges**
+
+| Group | Badges |
+|---|---|
+| Event hosts | Crew (co-hosted), Crowd Starter (10 people at one event), Rush Hour (25 finds in the first hour), Full House (50), Clean Sweep (every drop found, 20 or more), Main Stage (200), Season Host (5 events with 10+), Festival Maker (3 events with 100+) |
+| Event goers | Front Row (found at an event), Opening Act (first find at an event), Festival Circuit (5 events) |
+| Hunting | Early Bird (4 to 7 am), Night Owl (midnight to 4 am), Hat Trick (3 in an hour), Photo Finish (within 60 s of hiding), Chain Breaker (last stop of a chain), Riddle Master (10 riddles), Jackpot (one 1,000 G$ find), Grandmaster (1,000 finds) |
+| Streaks | Weekend Warrior (4 weekends in a row), Unbreakable (100-day streak) |
+| Explorer | City Hopper (3 cities), Nomad (6), Globetrotter (2 countries) |
+| Shops | First Spend, Came Back (cashback collected), Regular (same shop on 5 days), Shop Hopper (10 shops), Open for Business, Local Favourite (50 customers), Busy Counter (500 payments) |
+| Community | Recruiter (1 verified friend), Ambassador (25), Kingmaker (100), Sponsor (a sponsored campaign people found G$ from) |
+
+Past play counts straight away.
+
+**How the numbers stay honest**
+- *Events* (`lib/badgeEvents.ts`, pure):
+  - Only approved events that have started count, and only drops hidden by the event's hosts.
+  - People are identity roots, so three wallets count as one person.
+  - A host's own finds never count toward their event, and a host never "attends" their own event.
+  - The first find goes to the earliest claim; a tie goes to the lower drop id.
+- *Shops:* `recordPayment` now also writes a payer index (`gd:spot:payer:{wallet}`, entries "spotId|Nigeria day").
+  - The index is backfilled once from every shop's payment list (`ensurePayerIndex`, NX lock, ready marker).
+  - Paying at your own shop never counts.
+  - Customer counts read the newest 500 payments per shop.
+- *Time of day:* local time comes from the city list's country (Nigeria +1, India +5:30), otherwise from longitude. Private drops at (0,0) are skipped.
+- *Places:* only cities in `lib/cities.ts` count.
+- *Came Back:* the drop must come from the seeding wallet and carry a cashback tag.
+- *Missing data:* each fact group (events, shops, community) loads separately (`lib/badgeFacts.ts`). If a group can't be read, its badges show no progress and award nothing. Nothing is guessed and nothing is taken away.
+- *Wallets:* a person's wallets are found from their drops (at most 20).
+
+**Limited badges** (`lib/badgeAward.ts`)
+- Admin sets "Copies" on a badge. Each holder gets a number ("#3 of 5"), first come, first served, at the moment their wall is checked.
+- Each person's claim holds a lock. The counter goes up atomically and steps back down if it passes the cap, so the cap is never exceeded even when many people qualify in the same second (tested with 40 at once).
+- In admin (`validateBadgeInput`):
+  - A badge people already hold can't become Limited.
+  - Once copies are out, the cap can only go up, never down or away.
+  - Tier "Limited" can't be picked directly; it only comes from setting a number of copies.
+
+**Routes**
+- `GET /api/badges` now returns tier, category, share, cap, left and serial for each badge, plus `hunters`. Holder counts come back in one pipeline.
+- `lib/badgeDefs.ts` holds `loadDefs`, `loadSets` and `defForTypeId`, shared by the wall, meta, image and admin routes.
+- The saved-badge card (`/api/badges/image/[typeId]`) now shows the real medallion on brand blue. The medallion is read from disk and inlined; `next.config` traces `public/badges` for this route.
+- The meta route adds Tier, Category and Copies attributes.
+- The badge-unlocked toast shows the rarest new badge first and names its tier or copy number.
+
+**Art:** `scripts/badge-art.mjs` draws every medallion and needs no generation credits. Tier sets the rim colour and the number of stars; Limited is onyx with a gold ring.
+
+**Tests:** `badges2.test.ts`, `badgeEvents.test.ts`, `badgeAward.test.ts`, `badgeWall.test.ts`, `badgeFacts.test.ts`.

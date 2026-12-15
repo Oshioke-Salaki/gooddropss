@@ -34,10 +34,26 @@ export const BADGE_ART: Record<string, string> = {
     "first-hunt", "collector", "serial-hunter", "hunt-machine", "centurion", "legendary-hunter",
     "speed-demon", "legend", "on-fire", "unstoppable", "iron-hunter", "patron", "philanthropist",
     "gold-rush", "mother-lode",
+    // Badges 2: drawn by the same script, rim colour and stars from the tier.
+    "crew", "crowd-starter", "rush-hour", "full-house", "clean-sweep", "main-stage", "season-host", "festival-maker",
+    "front-row", "opening-act", "festival-circuit", "early-bird", "night-owl", "hat-trick", "photo-finish",
+    "chain-breaker", "riddle-master", "jackpot", "grandmaster", "weekend-warrior", "unbreakable",
+    "city-hopper", "nomad", "globetrotter", "first-spend", "came-back", "regular", "shop-hopper",
+    "open-for-business", "local-favourite", "busy-counter", "recruiter", "ambassador", "kingmaker", "sponsor",
   ].map((id) => [id, `/badges/${id}-badge.svg`])),
 };
+
+const TIERS = ["common", "rare", "epic", "legendary", "mythic", "limited"];
 
 
 export function badgeArt(id: string): string | null {
   return BADGE_ART[id] ?? null;
+}
+
+/**
+ * Artwork for any badge: its own, else the plain medallion for its tier (badges
+ * made in admin have no artwork of their own). Never an emoji.
+ */
+export function badgeArtOrTier(id: string, tier?: string | null): string {
+  return BADGE_ART[id] ?? `/badges/tier-${tier && TIERS.includes(tier) ? tier : "common"}-badge.svg`;
 }

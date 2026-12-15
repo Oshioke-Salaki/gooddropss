@@ -52,8 +52,8 @@ export async function saveEvent(redis: Redis, e: GdEvent, previous?: GdEvent | n
 
 // ── Live stats ────────────────────────────────────────────────────────────────
 
-/** Every event-tagged drop, grouped by event id. One subgraph scan for all events. */
-async function dropsByEvent(): Promise<Map<string, Drop[]>> {
+/** Every event-tagged drop, grouped by event id. One subgraph scan for all events, shared for 15 s. */
+export async function dropsByEvent(): Promise<Map<string, Drop[]>> {
   return memo("events:drops", 15_000, async () => {
     const drops = await fetchEventDrops();
     const out = new Map<string, Drop[]>();

@@ -4,8 +4,17 @@ import { Medal, Lock } from "lucide-react";
 import { useRef } from "react";
 import { m } from "framer-motion";
 import { useEscapeLayer, useFocusReturn, useScrollLock } from "@/components/ui/layers";
-import { BadgeFace } from "./BadgeGrid";
+import { BadgeFace, limitedLine, tierLabel, tierText } from "./BadgeGrid";
+import { CATEGORY_LABEL } from "@/lib/badgeWall";
 import type { WallBadge } from "./useHunterProfile";
+
+/** "0.4%", "12%", "under 0.1%": small shares keep a decimal so rare reads as rare. */
+export function sharePct(share: number): string {
+  const p = share * 100;
+  if (p > 0 && p < 0.1) return "under 0.1%";
+  if (p < 10) return `${Math.round(p * 10) / 10}%`;
+  return `${Math.round(p)}%`;
+}
 
 interface Props {
   badge: WallBadge;
@@ -66,8 +75,27 @@ export function BadgeViewer({ badge, onClose }: Props) {
         <BadgeFace badge={badge} size="large" />
       </div>
 
+      <p className={`text-sm/none mb-2 ${tierText(badge.tier)}`}>
+        {tierLabel(badge.tier)}
+        {badge.category && badge.category !== "limited" && (
+          <span className="text-nav-muted"> · {CATEGORY_LABEL[badge.category as keyof typeof CATEGORY_LABEL] ?? badge.category}</span>
+        )}
+      </p>
       <h3 className="text-xl/none text-heading mb-3">{badge.name}</h3>
       <p className="text-base/[150%] text-nav-muted">{badge.description}</p>
+
+      {/* Limited: your copy number, or how many are left. */}
+      {badge.cap ? (
+        <p className={`mt-4 rounded-2xl px-4 py-3 text-sm/[140%] ${
+          badge.earned ? "bg-brand-soft text-brand" : badge.left === 0 ? "bg-surface text-nav-muted" : "bg-surface text-heading"
+        }`}>
+          {badge.earned
+            ? `You hold copy ${limitedLine(badge)}.`
+            : badge.left === 0
+              ? `All ${badge.cap.toLocaleString("en-US")} copies have been taken.`
+              : `Only ${badge.cap.toLocaleString("en-US")} will ever exist. ${(badge.left ?? badge.cap).toLocaleString("en-US")} left.`}
+        </p>
+      ) : null}
 
       {/* Locked with a count: how close you are. */}
       {!badge.earned && badge.progress && badge.progress.need > 1 && (
@@ -92,6 +120,7 @@ export function BadgeViewer({ badge, onClose }: Props) {
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-surface px-3 py-2 text-sm/none text-nav-muted">
           Held by {badge.holders.toLocaleString("en-US")}
+          {typeof badge.share === "number" && badge.holders > 0 && ` (${sharePct(badge.share)} of players)`}
         </span>
         {badge.earned && badge.earnedAt && (
           <span className="rounded-full bg-surface px-3 py-2 text-sm/none text-nav-muted">
