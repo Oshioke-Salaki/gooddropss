@@ -12,6 +12,11 @@ import { CampaignDisc } from "@/components/CampaignDisc";
 import { Skeleton } from "@/app/leaderboard/components/Skeleton";
 import { dropTier } from "@/components/map/markers";
 
+const AlwaysOnPanel = dynamic(
+  () => import("@/components/alwaysOn/AlwaysOnPanel").then((m) => ({ default: m.AlwaysOnPanel })),
+  { ssr: false, loading: () => <div className="h-40 animate-pulse rounded-3xl bg-white" aria-busy="true" /> }
+);
+
 const BatchDropCreator = dynamic(
   () => import("@/components/BatchDropCreator").then((m) => ({ default: m.BatchDropCreator })),
   { ssr: false }
@@ -236,6 +241,17 @@ export default function SponsorPage() {
   const [selected,       setSelected]       = useState<Campaign | null>(null);
   const [view,           setView]           = useState<"list" | "create">("list");
   const [createDropOpen, setCreateDropOpen] = useState(false);
+  // "One-off" (place drops yourself) or "Always on" (drops that run themselves). Kept in the URL so it can be linked.
+  const [tab, setTabState] = useState<"oneoff" | "always">("oneoff");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "always") setTabState("always");
+  }, []);
+  const setTab = (t: "oneoff" | "always") => {
+    setTabState(t);
+    const u = new URL(window.location.href);
+    if (t === "always") u.searchParams.set("tab", "always"); else u.searchParams.delete("tab");
+    window.history.replaceState(null, "", u);
+  };
 
   const [formName,  setFormName]  = useState("");
   const [formDesc,  setFormDesc]  = useState("");
@@ -473,15 +489,27 @@ export default function SponsorPage() {
     <Shell>
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-[32px]/none text-heading lg:text-4xl/none">Campaigns</h1>
-        <button
-          type="button"
-          onClick={() => setView(view === "create" ? "list" : "create")}
-          className={view === "create" ? SECONDARY : PRIMARY}
-        >
-          {view === "create" ? "Cancel" : <><Plus className="h-4 w-4" strokeWidth={2} /> New campaign</>}
-        </button>
+        {tab === "oneoff" && (
+          <button
+            type="button"
+            onClick={() => setView(view === "create" ? "list" : "create")}
+            className={view === "create" ? SECONDARY : PRIMARY}
+          >
+            {view === "create" ? "Cancel" : <><Plus className="h-4 w-4" strokeWidth={2} /> New campaign</>}
+          </button>
+        )}
       </div>
 
+      <div className="mb-6 inline-flex rounded-full bg-white p-1 shadow-[0px_0px_12px_0px_#0000000A]" role="tablist" aria-label="Kind of campaign">
+        {([["oneoff", "One-off"], ["always", "Always on"]] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`h-10 cursor-pointer rounded-full px-5 text-sm/none motion-safe:transition-colors ${tab === k ? "bg-brand text-white" : "text-nav-muted hover:text-heading"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "always" ? <AlwaysOnPanel address={address} /> : <>
       {campaigns.length > 0 && (
         <div className="mb-6 flex flex-wrap gap-3">
           <Chip value={String(totalActive)} label="Active drops" loading={loadingData} />
@@ -664,6 +692,7 @@ export default function SponsorPage() {
           )}
         </div>
       </div>
+      </>}
     </Shell>
   );
 }

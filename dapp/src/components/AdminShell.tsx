@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Lightbulb, Flag, Tag, Store, Medal, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX, ClipboardList,
+  Lightbulb, Flag, Tag, Store, Medal, Repeat, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX, ClipboardList,
   type LucideIcon,
 } from "lucide-react";
 import clsx from "clsx";
@@ -19,7 +19,7 @@ import { CountBadge } from "@/components/admin/ui";
 // menu below it (the links drop down as a pill rail, like the public nav). It
 // wraps every /admin/* page after the password gate, so the whole console shares
 // one navigation surface and one background.
-type BadgeKey = "suggestions" | "reports" | "businesses" | "events";
+type BadgeKey = "suggestions" | "reports" | "businesses" | "events" | "aon";
 const NAV: { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey; ownerOnly?: boolean }[] = [
   { href: "/admin/analytics",   label: "Analytics",   Icon: ChartColumn },
   { href: "/admin/cashouts",    label: "Withdrawals", Icon: Banknote, ownerOnly: true },
@@ -29,6 +29,7 @@ const NAV: { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey; ow
   { href: "/admin/coverage",    label: "Coverage",    Icon: Map },
   { href: "/admin/businesses",  label: "Businesses",  Icon: Store,       badge: "businesses" },
   { href: "/admin/events",      label: "Events",      Icon: CalendarDays, badge: "events" },
+  { href: "/admin/always-on",   label: "Always on",   Icon: Repeat,       badge: "aon" },
   { href: "/admin/badges",      label: "Badges",      Icon: Medal },
   { href: "/admin/competition", label: "Competition", Icon: Gift },
   { href: "/admin/season",      label: "Season forms", Icon: ClipboardList },
@@ -49,6 +50,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [reports, setReports] = useState(0);
   const [pendingBiz, setPendingBiz] = useState(0);
   const [eventReview, setEventReview] = useState(0);
+  const [aonReview, setAonReview] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -85,18 +87,28 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         .then((r) => (r.ok ? r.json() : { review: [] }))
         .then((d) => { if (alive && Array.isArray(d.review)) setEventReview(d.review.length); })
         .catch(() => {});
+    const loadAon = () =>
+      fetch("/api/admin/aon", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : { campaigns: [] }))
+        .then((d) => {
+          if (!alive || !Array.isArray(d.campaigns)) return;
+          // Waiting for review, plus anything the engine stopped on.
+          setAonReview(d.campaigns.filter((v: { campaign: { status: string } }) => v.campaign.status === "pending").length + (d.health && d.health.ready === false ? 1 : 0));
+        })
+        .catch(() => {});
     // Reward wallet: payouts, bonuses and chests stall when it runs out of gas or of G$.
     const loadGas = () =>
       fetch("/api/admin/reward-gas", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { if (alive && d && typeof d.payoutsLeft === "number") setGas(d); })
         .catch(() => {});
-    const loadAll = () => { loadSuggestions(); loadReports(); loadBusinesses(); loadEvents(); loadGas(); };
+    const loadAll = () => { loadSuggestions(); loadReports(); loadBusinesses(); loadEvents(); loadAon(); loadGas(); };
     loadAll();
     window.addEventListener("gd:landmarks-updated", loadSuggestions);
     window.addEventListener("gd:moderation-updated", loadReports);
     window.addEventListener("gd:businesses-updated", loadBusinesses);
     window.addEventListener("gd:events-updated", loadEvents);
+    window.addEventListener("gd:aon-updated", loadAon);
     const t = setInterval(loadAll, 120_000);
     return () => {
       alive = false;
@@ -104,6 +116,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("gd:moderation-updated", loadReports);
       window.removeEventListener("gd:businesses-updated", loadBusinesses);
       window.removeEventListener("gd:events-updated", loadEvents);
+      window.removeEventListener("gd:aon-updated", loadAon);
       clearInterval(t);
     };
   }, []);
@@ -126,7 +139,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const countFor = (badge?: BadgeKey) =>
     badge === "suggestions" ? pending : badge === "reports" ? reports : badge === "businesses" ? pendingBiz
-      : badge === "events" ? eventReview : 0;
+      : badge === "events" ? eventReview : badge === "aon" ? aonReview : 0;
 
   const links = NAV.filter((n) => !n.ownerOnly || isOwner).map(({ href, label, Icon, badge }) => {
     const active = pathname.startsWith(href);

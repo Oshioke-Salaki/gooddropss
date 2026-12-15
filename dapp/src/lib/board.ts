@@ -1,5 +1,6 @@
 import { DROP_STATUS, type Drop } from "@/types";
 import { REWARD_WALLET_ADDRESS } from "@/lib/contracts";
+import { AON_SEEDER } from "@/lib/alwaysOn/address";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
@@ -59,9 +60,11 @@ export function buildBoard(drops: Drop[], roots: Map<string, string>, paused: Se
 
   const reward = REWARD_WALLET_ADDRESS.toLowerCase();
   for (const drop of drops) {
-    // Welcome chests come from the reward wallet: counted in the totals, but it
-    // isn't a player, so it never ranks as a dropper.
-    if (drop.dropper.toLowerCase() !== reward) {
+    // Welcome chests come from the reward wallet and always-on sponsored drops
+    // from the seeding wallet: counted in the totals, but neither is a player,
+    // so neither ranks as a dropper.
+    const by = drop.dropper.toLowerCase();
+    if (by !== reward && by !== AON_SEEDER) {
       bump(dropperMap, keyOf(drop.dropper), drop.dropper.toLowerCase(), drop.amount, drop.createdAt || 0);
     }
     droppedWei += drop.amount;

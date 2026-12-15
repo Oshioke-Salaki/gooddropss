@@ -1310,3 +1310,62 @@ drop page links to `/?spot=<id>`. The welcome chest's win screen keeps its singl
 **Measured.** `spend_nearby_shown` (how many shops it listed, per surface) and
 `spend_nearby_tapped` (rank, and whether Pay was open), next to the existing
 `shop_payment_succeeded`.
+
+---
+
+## 35. Always-on sponsored drops
+
+**What it is.** A sponsor sets a campaign up once (areas, days and hours, drop
+size, daily limit, total budget) and drops go out by themselves every day. It
+lives on `/sponsor?tab=always`, under the **Always on** tab.
+
+- **Money stays with the sponsor.** They set a spending limit (an approve to the
+  seeding wallet). The engine pulls only what today's drops need. Unfound drops
+  come back and go out again. Withdrawing returns everything not found.
+- **Review first.** New campaigns wait for an admin (`/admin/always-on`). The
+  admin can approve, turn it down (a note is required, and the sponsor sees it),
+  pause, resume or end and refund. Changing anything hunters see (name, words,
+  colour, logo, areas) sends the campaign back for review. Pace and budget
+  changes apply at once.
+- **Every state shows.** Loading placeholders. Errors with a retry for the
+  campaigns, wallet and activity. A note when a background refresh fails.
+  Success notices for submit, save, pause, resume, withdraw and the spending
+  limit. A warning when the wallet is low, an empty state, and a saved draft on
+  this device with "Start over".
+- **Copy is short.** Each card says one thing. "How it works" shows only before
+  the first campaign. Before a campaign starts, its page shows the plan instead
+  of a breakdown of zeros.
+- Signing a campaign action only proves who the sponsor is; no G$ moves.
+- Limits: up to 5 open campaigns per sponsor and 5 areas per campaign; a name of
+  2 to 60 characters; up to 280 for the description.
+
+**How it's built.** `lib/alwaysOn/*`:
+- `config` holds settings, validation and the estimate.
+- `schedule` paces drops evenly through the hours, in batches of at least 5.
+  The day's last slot is exempt.
+- `placement` places drops only at known spots: named places and recent public
+  finds.
+- `ledger`, `store` and `engine` handle the money. One run at a time. One pending
+  money action at a time, recorded before it's sent and recovered from its
+  receipt or the nonce. A balance check against what's held, and a stop below 1
+  CELO.
+- `seeder` is the real chain.
+- `actions` and `auth` handle signed sponsor actions (10-minute window, each
+  signature used once).
+- `view` holds the status words.
+
+The cron `/api/cron/seed` runs every 10 minutes. Approved campaigns are mirrored
+as ordinary campaigns so the map, drop pages and claims work unchanged. The
+seeding wallet is left out of the leaderboard. Approving the seeding wallet is
+covered by gas sponsorship.
+
+**Env.** `NEXT_PUBLIC_AON_SEEDER` (the seeding wallet; when unset, the tab shows
+"Opening soon") and `AON_SEEDER_KEY` (server only, must match the address).
+`CRON_SECRET` protects the cron.
+
+**Tests.** Pacing, placement, ledger, the engine (with injected chain faults:
+reverts, unsent, died before or after, stuck), actions, auth and facts. An
+end-to-end test against the real contract on a local chain runs when
+`AON_E2E=1`.
+
+**Measured.** `aon_action` (action, ok) and `aon_approved` (amount).

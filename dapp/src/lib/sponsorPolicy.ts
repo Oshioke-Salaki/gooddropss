@@ -11,6 +11,7 @@ import { decodeFunctionData, parseAbi, toFunctionSelector, type Address, type He
 import { ERC20_ABI, GOOD_DROPS_ABI, GOOD_DROPS_ADDRESS, G_TOKEN_ADDRESS } from "@/lib/contracts";
 import { FLOW_COUNCIL, FLOW_COUNCIL_ABI, FLOW_RECIPIENT } from "@/lib/flowstate";
 import { GOODCASH_ROUTER, TRANSFER_AND_CALL_ABI } from "@/lib/goodcash";
+import { AON_SEEDER } from "@/lib/alwaysOn/address";
 
 /** Alchemy Modular Account v2 (the EIP-7702 delegate) entry points. */
 const ACCOUNT_ABI = parseAbi([
@@ -73,7 +74,12 @@ export function classify(call: InnerCall): CallKind | null {
         return same(t.args[0], GOODCASH_ROUTER) && t.args[1] > 0n ? "cashout" : null;
       }
       const d = decodeFunctionData({ abi: ERC20_ABI, data: call.data });
-      if (d.functionName === "approve") return same(d.args[0] as string, GOOD_DROPS_ADDRESS) ? "approve" : null;
+      // Approvals only to GoodDrops itself, or to the always-on seeding wallet (a
+      // sponsor's budget limit; the wallet only pulls what each batch needs).
+      if (d.functionName === "approve") {
+        const spender = d.args[0] as string;
+        return same(spender, GOOD_DROPS_ADDRESS) || (!!AON_SEEDER && same(spender, AON_SEEDER)) ? "approve" : null;
+      }
       if (d.functionName === "transfer") return "transfer";
       return null;
     }

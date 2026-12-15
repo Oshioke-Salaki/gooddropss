@@ -156,3 +156,20 @@ describe("Flow State claim message", () => {
     expect(toBallot({ account: "0x0000000000000000000000000000000000000000", votingPower: 0n }, []).isVoter).toBe(false);
   });
 });
+
+describe("always-on budget approvals", () => {
+  it("sponsors an approval to the seeding wallet only when one is configured", async () => {
+    const { vi } = await import("vitest");
+    const seeder = "0x5eed000000000000000000000000000000000001";
+    const data = encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [seeder, 30_000n * 10n ** 18n] });
+    // Not configured: refused like any other spender.
+    expect(classify({ target: G_TOKEN_ADDRESS, value: 0n, data })).toBeNull();
+    vi.stubEnv("NEXT_PUBLIC_AON_SEEDER", seeder);
+    vi.resetModules();
+    const fresh = await import("@/lib/sponsorPolicy");
+    expect(fresh.classify({ target: G_TOKEN_ADDRESS, value: 0n, data })).toBe("approve");
+    expect(fresh.classify({ target: G_TOKEN_ADDRESS, value: 0n, data: approveOther })).toBeNull();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+});

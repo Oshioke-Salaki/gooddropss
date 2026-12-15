@@ -101,6 +101,11 @@ export class FakeRedis {
     return n;
   }
   async scard(key: string): Promise<number> { this.log.push("scard"); return this.set_(key)?.size ?? 0; }
+  async smismember(key: string, members: string[]): Promise<number[]> {
+    this.log.push("smismember");
+    const s = this.set_(key);
+    return members.map((m) => (s?.has(String(m)) ? 1 : 0));
+  }
   async smembers<T = string[]>(key: string): Promise<T> { this.log.push("smembers"); return [...(this.set_(key) ?? [])] as T; }
   async srandmember<T = string[]>(key: string, count: number): Promise<T> {
     this.log.push("srandmember"); return [...(this.set_(key) ?? [])].slice(0, count) as T;
@@ -153,7 +158,7 @@ export class FakeRedis {
     const p: Record<string, unknown> = {
       exec: async <T>() => { const out: unknown[] = []; for (const c of calls) out.push(await c()); return out as T; },
     };
-    for (const name of ["get", "set", "zrange", "zscore", "zadd", "sadd", "smembers", "scard", "incr", "incrby", "del", "expire"]) {
+    for (const name of ["get", "set", "zrange", "zscore", "zadd", "zrem", "sadd", "smembers", "smismember", "scard", "incr", "incrby", "del", "expire", "zremrangebyscore"]) {
       p[name] = (...args: unknown[]) => { calls.push(() => self[name](...args)); return p; };
     }
     return p as { exec<T = unknown[]>(): Promise<T> } & Record<string, (...a: unknown[]) => unknown>;
