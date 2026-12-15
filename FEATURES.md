@@ -1369,3 +1369,50 @@ end-to-end test against the real contract on a local chain runs when
 `AON_E2E=1`.
 
 **Measured.** `aon_action` (action, ok) and `aon_approved` (amount).
+
+## 36. Always-on impact reports
+
+**What it is.** Every always-on campaign that has started gets an impact report:
+open the campaign, then **Impact report**. It answers "what did my money do?"
+with counts only.
+
+- **Numbers.** People reached (verified people, each counted once even across
+  wallets), G$ found, drops found of placed (with the found rate; drops still on
+  the map are left out of the rate), cost per person, people who found their
+  first GoodDrop through this campaign, and people who came back for more.
+- **Charts.** People reached each day (Nigeria time, from the first drop to
+  today, last 92 days at most), a table of areas (found of placed, people, G$),
+  and finds by hour with the busiest three hours marked once there are 5 or more
+  finds.
+- **Who sees it.** The sponsor (their own campaigns only) and admins
+  (`/admin/always-on`, the **Report** button). Nobody else, unless the sponsor
+  shares it.
+- **Sharing.** The sponsor can **Create a link** (`/impact/<token>`) and **Stop
+  sharing** at any time, even after the campaign ends. The token is 16 random
+  bytes, so links can't be guessed. Stopping deletes the link; making a new one
+  gives a new address. Shared pages are not indexed by search engines and carry
+  a preview card (name, people, G$, drops) for chats and posts.
+- **Privacy.** No wallet addresses, sponsor address or coordinates ever leave
+  the server in a report. Areas are the names the sponsor picked.
+- **States.** Loading placeholder, error with retry, "Nothing to report yet"
+  before any drop, link copied, link stopped, and a select-to-copy fallback when
+  the clipboard is blocked.
+
+**How it's built.** `lib/alwaysOn/report.ts` is a pure `buildReport` (client
+safe). `server.ts` `reportFor` picks the campaign's drops (seeding wallet and the
+engine's known ids or the campaign tag), resolves claimers to identity roots,
+builds the report and caches it for 10 minutes (`gd:aon:report:{id}`). Live
+campaign facts (status, name) are laid over a cached report. Shares are
+`gd:aon:share:{token}` plus `shareToken` on the campaign; the signed actions are
+`share` and `unshare`.
+
+**Routes.** `GET /api/aon/report?id&owner` (sponsor), `GET
+/api/admin/aon/report?id` (admin), page `/impact/[token]` and its
+`opengraph-image`.
+
+**Tests.** `report.test.ts` (people once across wallets, new and returning
+people, found rate, day filling and the cap, areas, busiest hours, no addresses
+in the output, the drop filter) and share/unshare in `actions.test.ts`.
+
+**Measured.** `aon_report_opened` (surface: portal, shared, admin) and
+`aon_report_link_copied`.

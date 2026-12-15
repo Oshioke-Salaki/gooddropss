@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSignMessage } from "wagmi";
 import {
-  AlertCircle, ArrowLeft, Check, CheckCircle2, ChevronRight, Clock, Info, Loader2, LocateFixed, MapPin, Pause, Play, Plus, RotateCw, ShieldCheck, Trash2, Wallet, X,
+  AlertCircle, ArrowLeft, BarChart3, Check, CheckCircle2, ChevronRight, Clock, Copy, Info, Link2, Loader2, LocateFixed, MapPin, Pause, Play, Plus, RotateCw, ShieldCheck, Trash2, Wallet, X,
 } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { CampaignDisc } from "@/components/CampaignDisc";
@@ -29,6 +29,8 @@ import {
   type AonAction, type AonCampaign, type AonSettings, type AreaSpec,
 } from "@/lib/alwaysOn/config";
 import { LOG_TEXT, statusLine, type AonView } from "@/lib/alwaysOn/view";
+import type { AonReport } from "@/lib/alwaysOn/report";
+import { ImpactReport } from "@/components/alwaysOn/ImpactReport";
 import type { Campaign } from "@/types";
 
 const CARD = "bg-white rounded-3xl shadow-[0px_0px_12px_0px_#0000000A]";
@@ -638,6 +640,97 @@ function NextStep({ v, onEdit }: { v: AonView; onEdit: () => void }) {
   );
 }
 
+/** The impact report inside the portal, with the controls to share it. */
+function ReportView({ v, address, onBack, onChanged }: {
+  v: AonView; address: string; onBack: () => void; onChanged: (v: AonView) => void;
+}) {
+  const act = useAonAction(address);
+  const c = v.campaign;
+  const [report, setReport] = useState<AonReport | null>(null);
+  const [err, setErr] = useState(false);
+  const [tryN, setTryN] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<Msg | null>(null);
+  const link = c.shareToken && typeof window !== "undefined" ? `${window.location.origin}/impact/${c.shareToken}` : "";
+
+  useEffect(() => { track("aon_report_opened", { surface: "portal" }); }, []);
+  useEffect(() => {
+    let live = true;
+    setErr(false);
+    fetch(`/api/aon/report?id=${c.id}&owner=${address}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((j) => { if (live) setReport(j.report); })
+      .catch(() => { if (live) setErr(true); });
+    return () => { live = false; };
+  }, [address, c.id, tryN]);
+
+  async function toggleShare(on: boolean) {
+    setBusy(true); setMsg(null);
+    const r = await act(on ? "share" : "unshare", c.id, null);
+    setBusy(false);
+    if ("error" in r) { setMsg({ tone: "err", text: r.error }); return; }
+    onChanged(r.view);
+    setMsg({ tone: "ok", text: on ? "Link ready. Anyone with it can see this report." : "Sharing stopped. The old link no longer works." });
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      track("aon_report_link_copied");
+      setMsg({ tone: "ok", text: "Link copied." });
+    } catch {
+      (document.getElementById("aon-share-link") as HTMLInputElement | null)?.select();
+      setMsg({ tone: "info", text: "Copy the link above." });
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <button type="button" onClick={onBack} className={SECONDARY}><ArrowLeft className="h-4 w-4" strokeWidth={1.75} /> Back to campaign</button>
+      </div>
+
+      <div className={`${CARD} p-5 sm:p-6`}>
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand"><Link2 className="h-5 w-5" strokeWidth={1.75} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-base/none text-heading">{link ? "Shared" : "Share this report"}</p>
+            <p className="mt-2 text-sm/[140%] text-nav-muted">{link ? "Anyone with this link can see it. Stop any time." : "Get a link for your team or your customers. It shows counts only, never who found what."}</p>
+          </div>
+        </div>
+        {link ? (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <input id="aon-share-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Share link" className={`${FIELD} min-w-0 flex-1 text-sm/none`} />
+            <div className="flex gap-2">
+              <button type="button" onClick={copy} className={`${PRIMARY} flex-1 sm:flex-none`}><Copy className="h-4 w-4" strokeWidth={1.75} /> Copy</button>
+              <button type="button" onClick={() => toggleShare(false)} disabled={busy} className={`${SECONDARY} h-12 flex-1 sm:flex-none`}>
+                {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Confirm in your wallet</> : "Stop sharing"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => toggleShare(true)} disabled={busy} className={`${PRIMARY} mt-4 w-full sm:w-auto`}>
+            {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Confirm in your wallet</> : "Create a link"}
+          </button>
+        )}
+        {msg && <Notice tone={msg.tone} className="mt-4">{msg.text}</Notice>}
+      </div>
+
+      {err && !report ? (
+        <Notice tone="err" action={<RetryLink onClick={() => setTryN((x) => x + 1)} />}>Couldn&apos;t load the report.</Notice>
+      ) : !report ? (
+        <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading the report">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => <div key={i} className={`${CARD} p-5`}><Skeleton className="h-3 w-20" /><Skeleton className="mt-4 h-8 w-24" /></div>)}
+          </div>
+          <div className={`${CARD} p-6`}><Skeleton className="h-36 w-full rounded-2xl" /></div>
+        </div>
+      ) : (
+        <ImpactReport r={report} nowS={Math.floor(Date.now() / 1000)} />
+      )}
+    </div>
+  );
+}
+
 function Detail({ v, all, funds, fundsErr, loading, onRetry, seeder, address, onBack, onEdit, onChanged }: {
   v: AonView; all: AonView[]; funds: Funds | null; fundsErr: boolean; loading: boolean; onRetry: () => void; seeder: string; address: string;
   onBack: () => void; onEdit: () => void; onChanged: (v: AonView, said?: string) => void;
@@ -651,6 +744,7 @@ function Detail({ v, all, funds, fundsErr, loading, onRetry, seeder, address, on
   const [log, setLog] = useState(v.log ?? null);
   const [logErr, setLogErr] = useState(false);
   const [logTry, setLogTry] = useState(0);
+  const [showReport, setShowReport] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -679,6 +773,8 @@ function Detail({ v, all, funds, fundsErr, loading, onRetry, seeder, address, on
   const started = c.status === "active" || v.money.spentG + v.money.liveG + v.money.heldG + v.money.refundedG > 0;
   const showFunding = c.status !== "ended" && c.status !== "rejected";
   const funding = <FundingCard views={all} funds={funds} fundsErr={fundsErr} loading={loading} seeder={seeder} onApproved={() => onChanged(v)} onRetry={onRetry} compact />;
+  if (showReport) return <ReportView v={v} address={address} onBack={() => setShowReport(false)} onChanged={(nv) => onChanged(nv)} />;
+
   const todayPct = c.dailyCapG ? Math.min(100, (v.placedTodayG / c.dailyCapG) * 100) : 0;
   const areas = c.areas.map((a) => resolveArea(a)?.label).filter(Boolean).join(", ");
   const dayText = c.days.length === 7 ? "Every day" : DAY_LABELS.filter((x) => c.days.includes(x.v)).map((x) => x.s).join(", ");
@@ -734,6 +830,17 @@ function Detail({ v, all, funds, fundsErr, loading, onRetry, seeder, address, on
               <p className="text-sm/[140%] text-nav-muted tabular-nums">{fmt(c.dailyCapG)} a day at most. Nothing is spent until hunters find drops.</p>
             )}
           </div>
+          {started && (
+            <button type="button" onClick={() => setShowReport(true)}
+              className={`${CARD} flex w-full cursor-pointer items-center gap-3 p-5 text-left motion-safe:transition-shadow hover:shadow-[0px_0px_20px_0px_#00000014] sm:p-6`}>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand"><BarChart3 className="h-5 w-5" strokeWidth={1.75} /></span>
+              <div className="min-w-0 flex-1">
+                <p className="text-base/none text-heading">Impact report</p>
+                <p className="mt-2 text-sm/[140%] text-nav-muted">{c.shareToken ? "People reached, day by day. Shared by link." : "People reached, day by day. Share it with anyone."}</p>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-nav-muted" strokeWidth={1.75} />
+            </button>
+          )}
           {c.status === "active" && (
             <div className={`${CARD} p-5 sm:p-6`}>
               <div className="flex items-baseline justify-between gap-3">

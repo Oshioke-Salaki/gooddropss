@@ -54,6 +54,8 @@ export interface AonCampaign extends AonSettings {
   note?: string;
   /** Who paused it: a sponsor can't resume what an admin paused. */
   pausedBy?: "sponsor" | "admin";
+  /** The impact report's share link, while the sponsor shares it. */
+  shareToken?: string;
 }
 
 export const LIMITS = {
@@ -198,7 +200,7 @@ export function settingsDigest(s: AonSettings | null): string {
   return keccak256(toBytes(canonical)).slice(0, 18);
 }
 
-export type AonAction = "create" | "update" | "pause" | "resume" | "withdraw";
+export type AonAction = "create" | "update" | "pause" | "resume" | "withdraw" | "share" | "unshare";
 
 /** What the sponsor's wallet signs. Bound to the action, campaign, content and time. */
 export function aonMessage(action: AonAction, campaignId: string, timestamp: number, digest: string): string {

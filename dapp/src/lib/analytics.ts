@@ -31,7 +31,9 @@ type Events = {
   spend_nearby_shown: { shops: number; surface: ClaimSurface };
   /** A shop tapped from that panel: its place in the list and whether Pay was open. */
   spend_nearby_tapped: { rank: number; payHere: boolean; surface: ClaimSurface };
-  aon_action: { action: "create" | "update" | "pause" | "resume" | "withdraw"; ok: boolean };
+  aon_action: { action: "create" | "update" | "pause" | "resume" | "withdraw" | "share" | "unshare"; ok: boolean };
+  aon_report_opened: { surface: "portal" | "shared" | "admin" };
+  aon_report_link_copied: Record<string, never>;
   aon_approved: { amountG: number };
   invite_link_copied: Record<string, never>;
   invite_qr_opened: Record<string, never>;

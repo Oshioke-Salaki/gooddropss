@@ -1,6 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Repeat, ExternalLink } from "lucide-react";
+import { Repeat, ExternalLink, BarChart3 } from "lucide-react";
+import { Sheet } from "@/components/ui/Sheet";
+import { ImpactReport } from "@/components/alwaysOn/ImpactReport";
+import type { AonReport } from "@/lib/alwaysOn/report";
+import { track } from "@/lib/analytics";
 import { AdminPage, Button, Card, EmptyState, Hint, Input, RowsSkeleton, SectionTitle, Stat, Tag, timeAgo } from "@/components/admin/ui";
 import { CampaignDisc } from "@/components/CampaignDisc";
 import { shortAddr } from "@/lib/utils";
@@ -23,7 +27,39 @@ const STATUS: Record<AonCampaign["status"], { label: string; tone: "good" | "war
   rejected: { label: "Turned down", tone: "bad" },
 };
 
+/** Any campaign's impact report, as the sponsor sees it, plus its share link if they made one. */
+function ReportSheet({ id, onClose }: { id: string; onClose: () => void }) {
+  const [data, setData] = useState<{ report: AonReport; shareToken: string | null } | null>(null);
+  const [err, setErr] = useState(false);
+  const [tryN, setTryN] = useState(0);
+  useEffect(() => { track("aon_report_opened", { surface: "admin" }); }, []);
+  useEffect(() => {
+    let live = true;
+    setErr(false);
+    fetch(`/api/admin/aon/report?id=${id}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((j) => { if (live) setData(j); }).catch(() => { if (live) setErr(true); });
+    return () => { live = false; };
+  }, [id, tryN]);
+  return (
+    <Sheet title="Impact report" onClose={onClose} width={1000}>
+      <div className="pb-4">
+        {err && !data ? (
+          <p className="text-sm/[140%] text-danger">Couldn&apos;t load the report. <button type="button" className="underline" onClick={() => setTryN((x) => x + 1)}>Try again</button></p>
+        ) : !data ? <RowsSkeleton /> : (
+          <>
+            {data.shareToken && (
+              <p className="mb-4 text-sm/[140%] text-nav-muted">Shared by the sponsor: <a className="underline" href={`/impact/${data.shareToken}`} target="_blank" rel="noreferrer">open the shared page</a></p>
+            )}
+            <ImpactReport r={data.report} nowS={Math.floor(Date.now() / 1000)} />
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
 function Row({ v, busy, onAct }: { v: AonView; busy: string | null; onAct: (id: string, a: Act, note?: string) => void }) {
+  const [report, setReport] = useState(false);
   const c = v.campaign;
   const [note, setNote] = useState("");
   const areas = c.areas.map((a) => resolveArea(a)?.label).filter(Boolean).join(", ");
@@ -71,9 +107,11 @@ function Row({ v, busy, onAct }: { v: AonView; busy: string | null; onAct: (id: 
           </>}
           {c.status === "active" && <Button busy={b("pause")} onClick={() => onAct(c.id, "pause", note)}>Pause</Button>}
           {c.status === "paused" && <Button busy={b("resume")} onClick={() => onAct(c.id, "resume")}>Resume</Button>}
+          {c.status !== "pending" && <Button variant="quiet" onClick={() => setReport(true)}><BarChart3 className="h-4 w-4" /> Report</Button>}
           {c.status !== "ended" && c.status !== "pending" && <Button variant="quiet" busy={b("end")} onClick={() => { if (window.confirm(`End ${c.name}? Everything not found goes back to the sponsor.`)) onAct(c.id, "end", note); }}>End and refund</Button>}
         </div>
       </div>
+      {report && <ReportSheet id={c.id} onClose={() => setReport(false)} />}
     </Card>
   );
 }

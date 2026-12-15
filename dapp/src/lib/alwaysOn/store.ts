@@ -62,6 +62,10 @@ export const aonKeys = {
   health: () => `gd:aon:health`,
   /** Used signatures (replay guard). */
   sigUsed: (h: string) => `gd:aon:sig:${h}`,
+  /** A shared impact report's link: token -> campaign id. */
+  share: (token: string) => `gd:aon:share:${token}`,
+  /** The worked-out impact report, cached briefly. */
+  report: (id: string) => `gd:aon:report:${id}`,
 } as const;
 
 export type OpKind = "pull" | "create" | "reclaim" | "refund";

@@ -57,7 +57,8 @@ export async function POST(req: NextRequest) {
   let a: SponsorAction;
   if (action === "create") a = { action, settings: body.settings };
   else if (action === "update" && typeof body.id === "string" && ID_RE.test(body.id)) a = { action, id: body.id, settings: body.settings };
-  else if ((action === "pause" || action === "resume" || action === "withdraw") && typeof body.id === "string" && ID_RE.test(body.id)) a = { action, id: body.id };
+  else if ((action === "pause" || action === "resume" || action === "withdraw" || action === "share" || action === "unshare")
+    && typeof body.id === "string" && ID_RE.test(body.id)) a = { action, id: body.id };
   else return NextResponse.json({ error: "Unknown action." }, { status: 400 });
 
   const bounds = await dropBounds();

@@ -20,6 +20,10 @@ import type { AonView } from "@/lib/alwaysOn/view";
 import { publicClient } from "@/lib/publicClient";
 import { GOOD_DROPS_ADDRESS, GOOD_DROPS_ABI } from "@/lib/contracts";
 import { LIMITS } from "@/lib/alwaysOn/config";
+import { AON_SEEDER } from "@/lib/alwaysOn/address";
+import { buildReport, campaignDrops, firstFinds, reportCampaign, type AonReport } from "@/lib/alwaysOn/report";
+import { resolveRoots } from "@/lib/roots";
+import { DROP_STATUS } from "@/types";
 
 /** Matches the cron schedule in vercel.json. */
 export const RUN_EVERY_MIN = 10;
@@ -104,4 +108,40 @@ export async function dropBounds(): Promise<{ minG: number; maxG: number }> {
   } catch {
     return { minG: LIMITS.contractMinG, maxG: LIMITS.contractMaxG };
   }
+}
+
+/** How long a worked-out report is reused. The numbers move as drops are found, not by the second. */
+export const REPORT_TTL_S = 600;
+
+/**
+ * A campaign's impact report, cached for REPORT_TTL_S so a busy shared link costs
+ * one build per 10 minutes. The campaign's own facts (name, status) always come
+ * from the live record, so an edit shows at once.
+ */
+export async function reportFor(kv: Kv, c: AonCampaign): Promise<AonReport> {
+  const hit = await kv.get<AonReport>(aonKeys.report(c.id)).catch(() => null);
+  if (hit && hit.v === 1) return { ...hit, campaign: reportCampaign(c) };
+
+  const [all, known] = await Promise.all([fetchAllDrops(), kv.smembers<string[]>(aonKeys.known(c.id))]);
+  const mine = AON_SEEDER ? campaignDrops(all, c.id, AON_SEEDER, new Set(known)) : [];
+  let rootOf = new Map<string, string>();
+  let firstFindOf = new Map<string, number>();
+  if (mine.some((d) => d.status === DROP_STATUS.Claimed)) {
+    // Every finder's wallets fold to one person, and "new to GoodDrops" needs each
+    // person's first find anywhere, so resolve every claimer (cached across the app).
+    const claimers = [...new Set(all.filter((d) => d.status === DROP_STATUS.Claimed).map((d) => d.claimer.toLowerCase()))];
+    rootOf = await resolveRoots(claimers);
+    firstFindOf = firstFinds(all, rootOf);
+  }
+  const report = buildReport({ campaign: c, drops: mine, rootOf, firstFindOf, nowS: Math.floor(Date.now() / 1000) });
+  await kv.set(aonKeys.report(c.id), report, { ex: REPORT_TTL_S }).catch(() => null);
+  return report;
+}
+
+/** The campaign behind a share link, or null when the link was never made or was turned off. */
+export async function sharedCampaign(kv: Kv, token: string): Promise<AonCampaign | null> {
+  const id = await kv.get<string>(aonKeys.share(token));
+  if (!id) return null;
+  const c = await kv.get<AonCampaign>(aonKeys.campaign(id));
+  return c && c.shareToken === token ? c : null;
 }

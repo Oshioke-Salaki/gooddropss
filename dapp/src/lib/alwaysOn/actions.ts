@@ -19,7 +19,7 @@ export const OPEN_MAX = 5;
 export type SponsorAction =
   | { action: "create"; settings: unknown }
   | { action: "update"; id: string; settings: unknown }
-  | { action: "pause" | "resume" | "withdraw"; id: string };
+  | { action: "pause" | "resume" | "withdraw" | "share" | "unshare"; id: string };
 
 export type AdminAction = { action: "approve" | "reject" | "pause" | "resume" | "end"; id: string; note?: string };
 
@@ -30,6 +30,14 @@ function seenChanged(a: AonSettings, b: AonSettings): boolean {
   return a.name !== b.name || a.description !== b.description || a.color !== b.color || (a.logo ?? "") !== (b.logo ?? "")
     || JSON.stringify(a.areas) !== JSON.stringify(b.areas);
 }
+
+/** An unguessable link token: 16 random bytes, URL-safe. */
+export function newShareToken(): string {
+  const b = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(b);
+  return Buffer.from(b).toString("base64url");
+}
+export const SHARE_RE = /^[A-Za-z0-9_-]{22}$/;
 
 export function newCampaignId(nowMs: number, rand: () => number = Math.random): string {
   return `aon${nowMs.toString(36)}${Math.floor(rand() * 36 ** 4).toString(36).padStart(4, "0")}`;
@@ -46,7 +54,7 @@ export function actionDigest(a: SponsorAction, bounds?: { minG: number; maxG: nu
 
 export async function sponsorAct(
   kv: Kv, sponsor: string, a: SponsorAction, nowS: number,
-  opts: { bounds?: { minG: number; maxG: number }; newId?: string } = {},
+  opts: { bounds?: { minG: number; maxG: number }; newId?: string; newToken?: string } = {},
 ): Promise<Result> {
   const who = sponsor.toLowerCase();
 
@@ -67,6 +75,27 @@ export async function sponsorAct(
 
   const c = await getCampaign(kv, a.id);
   if (!c || c.sponsor !== who) return { ok: false, status: 404, error: "Campaign not found." };
+
+  // Sharing the report works at any stage, ended included: that's when people want to show it.
+  if (a.action === "share") {
+    if (c.shareToken) return { ok: true, campaign: c, review: false };
+    const token = opts.newToken ?? newShareToken();
+    const next: AonCampaign = { ...c, shareToken: token, updatedAt: nowS };
+    const p = kv.pipeline();
+    p.set(aonKeys.share(token), c.id).set(aonKeys.campaign(c.id), next);
+    await p.exec();
+    return { ok: true, campaign: next, review: false };
+  }
+  if (a.action === "unshare") {
+    if (!c.shareToken) return { ok: true, campaign: c, review: false };
+    const next: AonCampaign = { ...c, updatedAt: nowS };
+    delete next.shareToken;
+    const p = kv.pipeline();
+    p.del(aonKeys.share(c.shareToken)).set(aonKeys.campaign(c.id), next);
+    await p.exec();
+    return { ok: true, campaign: next, review: false };
+  }
+
   if (c.status === "ended") return { ok: false, status: 409, error: "This campaign has ended." };
 
   let next: AonCampaign;

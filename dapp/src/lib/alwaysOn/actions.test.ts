@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { FakeRedis } from "@/lib/testing/fakeRedis";
-import { adminAct, sponsorAct, actionDigest, OPEN_MAX } from "@/lib/alwaysOn/actions";
+import { adminAct, sponsorAct, actionDigest, OPEN_MAX, newShareToken, SHARE_RE } from "@/lib/alwaysOn/actions";
 import { verifyAonSignature, SIG_WINDOW_MS } from "@/lib/alwaysOn/auth";
 import { DEFAULTS, aonMessage, settingsDigest, validateSettings } from "@/lib/alwaysOn/config";
 import { aonKeys, getCampaign, type Kv } from "@/lib/alwaysOn/store";
@@ -105,5 +105,31 @@ describe("always-on signatures", () => {
   it("refuses a stale one, or one for another action", async () => {
     expect(await verifyAonSignature(kvOf(), base, good, 1_000_000 + SIG_WINDOW_MS + 1)).toMatch(/too long/);
     expect(await verifyAonSignature(kvOf(), { ...base, action: "withdraw" }, good, 1_000_000)).toMatch(/confirm/);
+  });
+
+  it("shares the report with a link the sponsor can turn off, even after the campaign ends", async () => {
+    const kv = kvOf();
+    await created(kv);
+    await adminAct(kv, { action: "end", id: "aontest1" }, 150);
+    const t = "abcdefghijklmnopqrstuv";
+    const on = await sponsorAct(kv, A, { action: "share", id: "aontest1" }, 200, { newToken: t });
+    expect(on).toMatchObject({ ok: true, campaign: { shareToken: t, status: "ended" } });
+    expect(await kv.get(aonKeys.share(t))).toBe("aontest1");
+    // Sharing again keeps the same link.
+    const again = await sponsorAct(kv, A, { action: "share", id: "aontest1" }, 210, { newToken: "zzzzzzzzzzzzzzzzzzzzzz" });
+    expect(again).toMatchObject({ ok: true, campaign: { shareToken: t } });
+    // Someone else can't touch it.
+    expect(await sponsorAct(kv, B, { action: "unshare", id: "aontest1" }, 220)).toMatchObject({ ok: false, status: 404 });
+    const off = await sponsorAct(kv, A, { action: "unshare", id: "aontest1" }, 230);
+    expect(off.ok && off.campaign.shareToken).toBeFalsy();
+    expect(await kv.get(aonKeys.share(t))).toBeNull();
+    expect((await getCampaign(kv, "aontest1"))?.shareToken).toBeUndefined();
+  });
+
+  it("makes share tokens that can't be guessed", () => {
+    const a = newShareToken(), b = newShareToken();
+    expect(a).toMatch(SHARE_RE);
+    expect(a).not.toBe(b);
+    expect(actionDigest({ action: "share", id: "aontest1" })).toBe("none");
   });
 });
