@@ -30,7 +30,7 @@ export function statusLine(v: Pick<AonView, "campaign" | "plan">): { text: strin
     case "outside-hours": return { text: "Outside drop hours", tone: "good" };
     case "map-full": return { text: "Most drops at once are out", tone: "good" };
     case "budget-used": return { text: "Budget used up. Add more to keep going", tone: "act" };
-    case "no-funds": return { text: "Approve more G$ to keep going", tone: "act" };
+    case "no-funds": return { text: "Add G$ or raise your spending limit", tone: "act" };
     case "no-spots": return { text: "Not enough known spots in your areas", tone: "act" };
     default: return { text: "Starting soon", tone: "wait" };
   }

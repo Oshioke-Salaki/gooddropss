@@ -115,5 +115,5 @@ export const SKIP_TEXT: Record<SkipReason, string> = {
   "on-pace": "On schedule",
   "map-full": "Most drops at once are live",
   "budget-used": "Budget used up",
-  "no-funds": "Approve more G$ to keep going",
+  "no-funds": "Add G$ or raise your spending limit",
 };
