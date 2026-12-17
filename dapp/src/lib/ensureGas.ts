@@ -3,7 +3,7 @@ import { getAccount } from "@wagmi/core";
 import { publicClient } from "@/lib/publicClient";
 import { weiNeeded } from "@/lib/gasNeeds";
 import { wagmiConfig } from "@/lib/wagmi";
-import { isValoraBrowser } from "@/lib/valora";
+import { isValoraBrowser, pairedWithValora } from "@/lib/valora";
 
 // Celo's dollar stablecoins that Valora can pay network fees in (read on chain,
 // Dec 2026): USDm (formerly cUSD, 18 decimals), USDC and USDT (6 decimals).
@@ -22,15 +22,7 @@ const STABLE_FEE_FLOOR_CENTS = 10n;
  * True inside Valora's browser, or when paired with Valora over WalletConnect.
  */
 async function isValoraWallet(): Promise<boolean> {
-  if (isValoraBrowser()) return true;
-  try {
-    const { connector } = getAccount(wagmiConfig);
-    if (connector?.id !== "walletConnect") return false;
-    const provider = (await connector.getProvider()) as { session?: { peer?: { metadata?: { name?: string } } } } | undefined;
-    return /valora/i.test(provider?.session?.peer?.metadata?.name ?? "");
-  } catch {
-    return false;
-  }
+  return isValoraBrowser() || pairedWithValora(getAccount(wagmiConfig).connector);
 }
 
 /** Does this wallet hold enough of a fee-paying dollar stablecoin? */

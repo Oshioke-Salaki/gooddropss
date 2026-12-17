@@ -43,3 +43,17 @@ export function isValoraBrowser(): boolean {
   const androidWebView = /;\s*wv\)/.test(ua);
   return iosWebView || androidWebView;
 }
+
+/**
+ * Is this connection paired with Valora over WalletConnect? The wallet names its
+ * own app, so unlike isValoraBrowser this is certain, and it works in any browser.
+ */
+export async function pairedWithValora(connector: { id: string; getProvider: () => Promise<unknown> } | undefined): Promise<boolean> {
+  if (connector?.id !== "walletConnect") return false;
+  try {
+    const p = (await connector.getProvider()) as { session?: { peer?: { metadata?: { name?: string } } } } | undefined;
+    return /valora/i.test(p?.session?.peer?.metadata?.name ?? "");
+  } catch {
+    return false;
+  }
+}

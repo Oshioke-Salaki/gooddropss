@@ -1,10 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAccount, useConnect } from "wagmi";
 import type { Connector } from "wagmi";
 import { celo } from "viem/chains";
 import { Link2, Loader2, Mail } from "lucide-react";
 import { isValoraBrowser } from "@/lib/valora";
+import { countValoraStep } from "@/lib/valoraClient";
+import { rememberValoraFailed, showOtherSignIns, valoraHasFailed } from "@/lib/valoraFallback";
 import { clearValoraPairingLink, useValoraPairingLink } from "@/components/ValoraDeepLink";
 import { PARTNERS, isMagicConnector, lastPartner, rememberLogin, type PartnerConfig } from "@/lib/partner";
 import { track } from "@/lib/analytics";
@@ -90,6 +92,8 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
   const [valoraBusy, setValoraBusy] = useState(false);
   // Set when WalletConnect itself failed to start; only a reload can restart it.
   const [valoraNeedsReload, setValoraNeedsReload] = useState(false);
+  // Connecting with Valora failed at least once this visit: email appears.
+  const [valoraFailed, setValoraFailed] = useState(valoraHasFailed);
   const valoraLink = useValoraPairingLink();
 
   const magic = connectors.find((c) => c.id === "magic");
@@ -129,6 +133,8 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
   const injectedGeneric = nonMagic.find((c) => c.id === "injected");
   const hasInjectedProvider =
     typeof window !== "undefined" && typeof (window as { ethereum?: unknown }).ethereum !== "undefined";
+  // Inside Valora the wallet is the only way in until connecting fails (lib/valoraFallback).
+  const otherWaysIn = showOtherSignIns({ inValora, canConnectValora: !!wc, failed: valoraFailed });
   // Order the wallet sheet: Valora first, then MiniPay, then other wallets, with
   // WalletConnect last. Only reorders when those wallets are actually present, so a
   // user without Valora/MiniPay sees the same order as before.
@@ -160,11 +166,13 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
       return;
     }
     track("sign_in_opened");
-    // A returning partner user lands on their own door, not a menu.
-    const last = lastPartner();
+    // A returning partner user lands on their own door, not a menu. Not inside
+    // Valora: there the sheet always starts with the Valora button.
+    const last = inValora ? null : lastPartner();
     if (last) { setPartnerId(last.id); setView("partner"); }
-  }, [open]);
+  }, [open, inValora]);
   useEffect(() => { if (!isPending) setPendingId(null); }, [isPending]);
+  const offerOtherWaysIn = useCallback(() => { rememberValoraFailed(); setValoraFailed(true); }, []);
   // Valora should open within a few seconds. If it hasn't, say so instead of
   // leaving a spinner: usually a weak connection on the way to WalletConnect.
   useEffect(() => {
@@ -172,11 +180,13 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     const t = setTimeout(() => {
       setValoraBusy(false);
       reset();
+      offerOtherWaysIn();
       setErr("Valora didn't open. This network may not reach Valora's connection service. Try Wi-Fi, or sign in with email below.");
       track("valora_connect_failed", { reason: "timeout" });
+      countValoraStep("failed_timeout");
     }, VALORA_OPEN_TIMEOUT_MS);
     return () => clearTimeout(t);
-  }, [valoraBusy, valoraLink, reset]);
+  }, [valoraBusy, valoraLink, reset, offerOtherWaysIn]);
   // Clear any stuck connect state each time the sheet opens. Without this, a wallet
   // attempt that didn't finish (e.g. the user came back from Valora without pairing)
   // leaves `isPending` true, which greys out the connect button on the next open.
@@ -199,6 +209,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     setErr("");
     clearValoraPairingLink();
     track("valora_connect_started");
+    countValoraStep("started");
     // wagmi starts WalletConnect once per page load and keeps the result, so a
     // start that failed or stalled (a weak connection as the page opened) fails
     // every later tap too. Check first; if it's broken, only a reload restarts it.
@@ -209,31 +220,37 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     if (!ready) {
       setValoraBusy(false);
       setValoraNeedsReload(true);
+      offerOtherWaysIn();
       // Usually the network, not the person: some mobile carriers can't look up
       // WalletConnect's relay server (seen Dec 2026), while Wi-Fi works.
       setErr("Valora's connection service can't be reached on this network. Try Wi-Fi and tap Reload, or sign in with email below.");
       track("valora_connect_failed", { reason: "walletconnect_start" });
+      countValoraStep("failed_walletconnect_start");
       return;
     }
     connect({ connector: c, chainId: celo.id }, {
-      onSuccess: () => track("sign_in_completed", { method: "wallet" }),
+      onSuccess: () => { track("sign_in_completed", { method: "wallet" }); countValoraStep("connected"); },
       onError: (e) => {
         setValoraBusy(false);
         clearValoraPairingLink();
+        offerOtherWaysIn();
         const declined = (e as { name?: string }).name === "UserRejectedRequestError"
           || /reject|declin|denied|cancel/i.test(e.message ?? "");
         setErr(declined
-          ? "You didn't approve it in Valora. Tap Connect with Valora to try again."
+          ? "You didn't approve it in Valora. Tap Connect with Valora to try again, or use email below."
           : /expired/i.test(e.message ?? "")
-            ? "That took too long. Tap Connect with Valora to try again."
-            : "Valora couldn't connect. Tap Connect with Valora to try again.");
+            ? "That took too long. Tap Connect with Valora to try again, or use email below."
+            : "Valora couldn't connect. Tap Connect with Valora to try again, or use email below.");
         track("valora_connect_failed", { reason: declined ? "declined" : "error" });
+        countValoraStep(declined ? "failed_declined" : "failed_error");
       },
     });
   }
 
-  // Start over: drop the waiting state so the button can be tapped again.
+  // Start over: drop the waiting state so the button can be tapped again. Someone
+  // who had to do this was stuck, so email appears too.
   function cancelValora() {
+    offerOtherWaysIn();
     setValoraBusy(false);
     clearValoraPairingLink();
     reset();
@@ -452,6 +469,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
                   </p>
                   <p className="mt-1.5 text-xs/[150%] text-nav-muted">
                     Valora asks you to connect. Approve it there and you&rsquo;ll be signed in here.
+                    Nothing happening? Tap Start over for another way in.
                   </p>
                   <div className="mt-3 flex gap-2">
                     <a href={valoraLink} className={`${PRIMARY} flex-1 bg-brand hover:opacity-90`}>
@@ -498,98 +516,102 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
             </div>
           )}
 
-          <OrDivider label={inValora ? "or use email" : "or"} />
-
-          {/* Email: collected here, so Magic only shows its code screen */}
-          <form
-            onSubmit={(e) => { e.preventDefault(); loginWithEmail(); }}
-            className="px-5 space-y-2"
-          >
-            <EmailField
-              placeholder="Your email address"
-              value={email}
-              onChange={(v) => { setEmail(v); if (err) setErr(""); }}
-              disabled={busy}
-              autoFocus={focusMainEmail}
-            />
-            <button
-              type="submit"
-              disabled={busy || !emailOk || !magic}
-              className={`${PRIMARY} ${emailOk && !busy && magic ? "bg-nav-active cursor-pointer" : "bg-[#1B1B1B66] cursor-not-allowed"}`}
-            >
-              {emailBusy && <Loader2 className="w-4 h-4 animate-spin" />}
-              {emailBusy ? "Check your email…" : "Continue with email"}
-            </button>
-          </form>
-
-          {/* The rest: partner doors and, outside Valora, wallets. Inside Valora
-              the wallet is the Valora button above. */}
-          {(partners.length > 0 || !inValora) && (
+          {otherWaysIn && (
             <>
-              <div className="h-px bg-line mx-5 my-4" />
-              <div className="px-5 space-y-2">
-                {partners.length === 1 ? (
-                  <OptionRow
-                    label={`Continue with ${partners[0].p.name}`}
-                    hint={`If you already ${partners[0].p.verb} ${partners[0].p.name}`}
-                    iconSrc={partners[0].p.logo || undefined}
-                    iconFallback={<Link2 className="w-4 h-4 text-heading" />}
-                    onClick={() => openPartner(partners[0].p.id)}
-                    disabled={busy}
-                  />
-                ) : partners.length > 1 && (
-                  <div role="group" aria-labelledby="partner-doors" className="pb-1">
-                    <p id="partner-doors" className="pb-2 text-xs/[140%] text-nav-muted">
-                      Already have an account with one of these?
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {partners.map(({ p }) => (
-                        <PartnerTile key={p.id} partner={p} onClick={() => openPartner(p.id)} disabled={busy} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {inValora ? null : injectedOnly ? (
-                  /* MiniPay / MetaMask in-app browser: one-tap native connect, plus a
-                     WalletConnect fallback link. ONLY when an injected wallet is
-                     present with no named wallet discovered. */
-                  <>
-                    <OptionRow
-                      label={`Connect ${injectedWalletName()}`}
-                      iconSrc="/wallet-logo.svg"
-                      onClick={() => pick(injectedOnly)}
-                      disabled={busy}
-                      busy={pendingId === injectedOnly.id}
-                    />
-                    {wc && (
-                      <button
-                        type="button"
-                        onClick={() => pick(wc)}
+              <OrDivider label={inValora ? "or use email" : "or"} />
+
+              {/* Email: collected here, so Magic only shows its code screen */}
+              <form
+                onSubmit={(e) => { e.preventDefault(); loginWithEmail(); }}
+                className="px-5 space-y-2"
+              >
+                <EmailField
+                  placeholder="Your email address"
+                  value={email}
+                  onChange={(v) => { setEmail(v); if (err) setErr(""); }}
+                  disabled={busy}
+                  autoFocus={focusMainEmail}
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !emailOk || !magic}
+                  className={`${PRIMARY} ${emailOk && !busy && magic ? "bg-nav-active cursor-pointer" : "bg-[#1B1B1B66] cursor-not-allowed"}`}
+                >
+                  {emailBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {emailBusy ? "Check your email…" : "Continue with email"}
+                </button>
+              </form>
+
+              {/* The rest: partner doors and, outside Valora, wallets. Inside Valora
+                  the wallet is the Valora button above. */}
+              {(partners.length > 0 || !inValora) && (
+                <>
+                  <div className="h-px bg-line mx-5 my-4" />
+                  <div className="px-5 space-y-2">
+                    {partners.length === 1 ? (
+                      <OptionRow
+                        label={`Continue with ${partners[0].p.name}`}
+                        hint={`If you already ${partners[0].p.verb} ${partners[0].p.name}`}
+                        iconSrc={partners[0].p.logo || undefined}
+                        iconFallback={<Link2 className="w-4 h-4 text-heading" />}
+                        onClick={() => openPartner(partners[0].p.id)}
                         disabled={busy}
-                        className="w-full pt-1 text-xs/none text-nav-muted underline underline-offset-4 cursor-pointer disabled:cursor-wait disabled:opacity-50 motion-safe:transition-colors hover:text-heading"
-                      >
-                        Use a different wallet (WalletConnect)
-                      </button>
+                      />
+                    ) : partners.length > 1 && (
+                      <div role="group" aria-labelledby="partner-doors" className="pb-1">
+                        <p id="partner-doors" className="pb-2 text-xs/[140%] text-nav-muted">
+                          Already have an account with one of these?
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {partners.map(({ p }) => (
+                            <PartnerTile key={p.id} partner={p} onClick={() => openPartner(p.id)} disabled={busy} />
+                          ))}
+                        </div>
+                      </div>
                     )}
-                  </>
-                ) : (
-                  /* Desktop extensions (chooser), plain browser (WalletConnect), or
-                     nothing (guidance). */
-                  <OptionRow
-                    label={walletLabel}
-                    iconSrc="/wallet-logo.svg"
-                    onClick={openWallets}
-                    disabled={busy}
-                  />
-                )}
-              </div>
+                    {inValora ? null : injectedOnly ? (
+                      /* MiniPay / MetaMask in-app browser: one-tap native connect, plus a
+                         WalletConnect fallback link. ONLY when an injected wallet is
+                         present with no named wallet discovered. */
+                      <>
+                        <OptionRow
+                          label={`Connect ${injectedWalletName()}`}
+                          iconSrc="/wallet-logo.svg"
+                          onClick={() => pick(injectedOnly)}
+                          disabled={busy}
+                          busy={pendingId === injectedOnly.id}
+                        />
+                        {wc && (
+                          <button
+                            type="button"
+                            onClick={() => pick(wc)}
+                            disabled={busy}
+                            className="w-full pt-1 text-xs/none text-nav-muted underline underline-offset-4 cursor-pointer disabled:cursor-wait disabled:opacity-50 motion-safe:transition-colors hover:text-heading"
+                          >
+                            Use a different wallet (WalletConnect)
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      /* Desktop extensions (chooser), plain browser (WalletConnect), or
+                         nothing (guidance). */
+                      <OptionRow
+                        label={walletLabel}
+                        iconSrc="/wallet-logo.svg"
+                        onClick={openWallets}
+                        disabled={busy}
+                      />
+                    )}
+                  </div>
+                </>
+              )}
+
+              <p className="px-5 pt-4 text-xs/[150%] text-nav-muted">
+                {inValora ? "Email" : "Google or email"} creates a secure wallet for you automatically. No
+                seed phrase needed.
+              </p>
             </>
           )}
-
-          <p className="px-5 pt-4 text-xs/[150%] text-nav-muted">
-            {inValora ? "Email" : "Google or email"} creates a secure wallet for you automatically. No
-            seed phrase needed.
-          </p>
         </>
       )}
     </AuthSheet>

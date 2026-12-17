@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Lightbulb, Flag, Tag, Store, Medal, Repeat, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX, ClipboardList,
+  Lightbulb, Flag, Tag, Store, Medal, Repeat, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX, ClipboardList, Smartphone,
   type LucideIcon,
 } from "lucide-react";
 import clsx from "clsx";
@@ -22,6 +22,7 @@ import { CountBadge } from "@/components/admin/ui";
 type BadgeKey = "suggestions" | "reports" | "businesses" | "events" | "aon";
 const NAV: { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey; ownerOnly?: boolean }[] = [
   { href: "/admin/analytics",   label: "Analytics",   Icon: ChartColumn },
+  { href: "/admin/valora",      label: "Valora",      Icon: Smartphone },
   { href: "/admin/cashouts",    label: "Withdrawals", Icon: Banknote, ownerOnly: true },
   { href: "/admin/suggestions", label: "Suggestions", Icon: Lightbulb,   badge: "suggestions" },
   { href: "/admin/reports",     label: "Reports",     Icon: Flag,        badge: "reports" },

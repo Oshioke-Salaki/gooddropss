@@ -212,6 +212,10 @@ export const keys = {
   // ZSet dropId → unix s a claim proof was signed, per person (identity root) per
   // event. Enforces the host's per-person limit; unused proofs are pruned.
   eventFound:        (id: string, root: string) => `gd:event:found:${id}:${root.toLowerCase()}`,
+  // Valora (lib/valoraStore): wallet → first / last seen (s), and daily connection counters.
+  valoraFirst:       (via: string)    => `gd:valora:first:${via}`,
+  valoraLast:        (via: string)    => `gd:valora:last:${via}`,
+  valoraSteps:       (day: string)    => `gd:valora:steps:${day}`,
   // NX cooldown: one Flow State voter claim in flight per wallet.
   flowClaimRl:       (address: string) => `gd:flow:claim:${address.toLowerCase()}`,
 };

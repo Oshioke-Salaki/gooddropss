@@ -1587,3 +1587,23 @@ Every contract call GoodDrops sends on Celo ends with a 27-byte tag saying "good
 - Payout scripts run by hand (`scripts/`) are not tagged.
 
 **Checks:** `attribution.test.ts`, `attribution.guard.test.ts`, `sponsorPolicy.test.ts`, `e2e-chain/attribution.test.ts` (every wallet type on a fork), and `node scripts/check-attribution.mjs` for live transactions.
+
+---
+
+## 40. Admin: Valora (who comes through Valora, and what they do)
+
+`/admin/valora` (password-gated, read only) shows people who signed in with their Valora wallet: how many, how many opened the app this week, the drops they hid and found, day by day, and the latest drops.
+
+- **Who counts:** a wallet connected over WalletConnect that names itself Valora (`pairedWithValora`), in any browser. People are identity roots, so two wallets of one person count once.
+- **When counting starts:** the day this shipped. Someone who connected before appears the next time they open GoodDrops, with all their past drops.
+- **Only the Valora wallet's drops count.** If the same person also plays with an email wallet, that activity isn't included.
+- **Connecting:** visits, taps on "Connect with Valora", successes and the reason for each failure, over 7 days.
+- **Email sign-ins inside an app browser** are shown as a separate number. Valora doesn't identify its browser, so visits and this number are estimates.
+- **The reports are unsigned**, so nothing may ever pay out or unlock because of them. Local development never sends any.
+
+**Signing in inside Valora** (`lib/valoraFallback`)
+- The sheet shows only "Connect with Valora". Email and partner sign-in are hidden, so nobody gets a second wallet by accident.
+- They appear once connecting has failed (no connection, timeout, declined, an error, or the person tapped Start over) and stay for that visit, even after a reload.
+- If this build has no WalletConnect door, they always show. Outside Valora nothing changed.
+
+Code: `lib/valoraStats` (maths, tested), `lib/valoraStore` (storage), `lib/valoraClient` and `ValoraRecorder` (browser), `POST /api/valora/seen`, `GET /api/admin/valora`.
