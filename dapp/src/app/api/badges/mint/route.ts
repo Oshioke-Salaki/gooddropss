@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  createPublicClient, createWalletClient, http,
+  createPublicClient, http,
   keccak256, encodePacked, formatEther, parseEther,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -10,6 +10,7 @@ import { resolveIdentityRoot } from "@/lib/identityRoot";
 import { badgeTypeId } from "@/lib/badges";
 import { GOOD_DROPS_BADGES_ADDRESS, GOOD_DROPS_BADGES_ABI } from "@/lib/contracts";
 import { normalizePk } from "@/lib/pk";
+import { celoWallet } from "@/lib/celoWallet";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -122,7 +123,7 @@ export async function POST(req: NextRequest) {
 
     let tx: `0x${string}`;
     try {
-      const wallet = createWalletClient({ account: relayer, chain: celo, transport: http("https://forno.celo.org") });
+      const wallet = celoWallet(relayer);
       tx = await wallet.writeContract({
         address: GOOD_DROPS_BADGES_ADDRESS, abi: GOOD_DROPS_BADGES_ABI,
         functionName: "mint", args: [address as `0x${string}`, typeId, deadline, sig],

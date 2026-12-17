@@ -41,6 +41,7 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@celo/attribution-tags": "0.7.0",
     "@playwright/test": "^1.54.2",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.0.0",

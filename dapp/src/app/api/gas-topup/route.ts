@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createPublicClient, createWalletClient, http, parseEther, formatEther } from "viem";
+import { createPublicClient, http, parseEther, formatEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
 import { getRedis, keys } from "@/lib/redis";
 import { isVerifiedHuman, resolveIdentityRoot } from "@/lib/identityRoot";
 import { normalizePk } from "@/lib/pk";
+import { celoWallet } from "@/lib/celoWallet";
 import { weiNeeded } from "@/lib/gasNeeds";
 
 export const runtime = "nodejs";
@@ -154,7 +155,7 @@ export async function POST(req: NextRequest) {
     }
 
     const account = privateKeyToAccount(faucetKey);
-    const wallet  = createWalletClient({ account, chain: celo, transport: http("https://forno.celo.org") });
+    const wallet  = celoWallet(account);
 
     // Mark limits BEFORE sending (fail-closed); rolled back only if BOTH tiers fail.
     await Promise.all([
@@ -203,6 +204,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, reason: "faucet_empty" }, { status: 503 });
       }
       try {
+        // A plain transfer, so celoWallet leaves it untagged (see lib/attribution).
         tx = await wallet.sendTransaction({ to: address as `0x${string}`, value: parseEther(TOPUP_CELO) });
         via = "self";
       } catch (e) {

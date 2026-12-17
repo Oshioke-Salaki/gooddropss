@@ -16,3 +16,17 @@ Safe by construction:
 Needs Foundry (`anvil`, default `~/.foundry/bin/anvil`, override with
 `ANVIL_BIN`) and `NEXT_PUBLIC_SUBGRAPH_URL` (read from `.env.local`).
 Optional: `FORK_PORT` (default 8547), `FORK_UPSTREAM` (default forno).
+
+## Attribution tag, every kind of wallet
+
+`attribution.test.ts` drives the app's real sending code for a browser wallet,
+Valora, a wallet that batches, and email wallets (fee paid by us, and by
+themselves), plus the server's wallets. It checks each transaction did its job
+and that Celo's reader finds our code in it. It needs no env file:
+
+`npx vitest run --config vitest.chain.config.ts e2e-chain/attribution.test.ts`
+
+Takes about 3 minutes. Magic and Alchemy are stood in for: the test signs the
+user operation itself and lands it through the real EntryPoint. Only a live
+send proves their servers, so run `node scripts/check-attribution.mjs` after a
+deploy.

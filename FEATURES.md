@@ -1569,3 +1569,21 @@ Past play counts straight away.
 **Art:** `scripts/badge-art.mjs` draws every medallion and needs no generation credits. Tier sets the rim colour and the number of stars; Limited is onyx with a gold ring.
 
 **Tests:** `badges2.test.ts`, `badgeEvents.test.ts`, `badgeAward.test.ts`, `badgeWall.test.ts`, `badgeFacts.test.ts`.
+
+## 39. Attribution tag (ERC-8021)
+
+Every contract call GoodDrops sends on Celo ends with a 27-byte tag saying "gooddrops". Contracts ignore it; Celo and Prezenti read it to see what the app brings to the chain. Nothing changes for the person using the app.
+
+**Where it's added**
+- Wallets in the browser (MetaMask, MiniPay, Valora, email wallets paying their own fee): `lib/useTaggedWrite`.
+- Sponsored sends and wallets that batch: `toCall` in `lib/sponsor`. The sponsorship webhook approves exactly the same calls as before.
+- GoodDollar's daily claim: `lib/goodSdk`.
+- The server's wallets: `lib/celoWallet`.
+
+**Rules**
+- Only contract calls are tagged, never a plain CELO transfer: an email wallet upgraded for sponsorship bounces CELO that arrives with data.
+- New code must send through the helpers above. `attribution.guard.test.ts` fails if something sends on its own.
+- Prezenti and Celo count us by this code. Don't change it, or the count starts over.
+- Payout scripts run by hand (`scripts/`) are not tagged.
+
+**Checks:** `attribution.test.ts`, `attribution.guard.test.ts`, `sponsorPolicy.test.ts`, `e2e-chain/attribution.test.ts` (every wallet type on a fork), and `node scripts/check-attribution.mjs` for live transactions.

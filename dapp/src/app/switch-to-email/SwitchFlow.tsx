@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useAccount, useConnect, useDisconnect, useSwitchChain, useWriteContract } from "wagmi";
+import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { celo } from "viem/chains";
 import { getAddress, type Hex } from "viem";
 import {
@@ -11,6 +11,7 @@ import {
 import { BrandMark } from "@/components/BrandMark";
 import { VerificationModal } from "@/components/VerificationModal";
 import { useVerification } from "@/hooks/useVerification";
+import { useTaggedWrite } from "@/lib/useTaggedWrite";
 import { publicClient } from "@/lib/publicClient";
 import { readIdentityStatus, IDENTITY_ADDRESS, type IdentityStatus } from "@/lib/identity";
 import { IDENTITY_LINK_ABI, readLinkedRoot, readRoot, isUserCancel, isEmailCancel, switchErrorMessage as plainError } from "@/lib/walletLink";
@@ -100,7 +101,7 @@ export function SwitchFlow() {
   const { connectors, connectAsync } = useConnect();
   const { disconnectAsync } = useDisconnect();
   const { switchChainAsync } = useSwitchChain();
-  const { writeContractAsync } = useWriteContract();
+  const walletWrite = useTaggedWrite();
 
   // Wallet options are only known in the browser (the email and WalletConnect
   // connectors are added client-side), so list them after mount, never on the
@@ -307,11 +308,11 @@ export function SwitchFlow() {
     // Simulate first: a revert surfaces its real reason here, before the wallet asks.
     const sim = await publicClient.simulateContract({ ...req, account: oldAddr as `0x${string}` } as never);
     const est = await publicClient.estimateContractGas({ ...req, account: oldAddr as `0x${string}` } as never).catch(() => null);
-    const hash = await writeContractAsync({
+    const hash = await walletWrite({
       ...(sim as { request: object }).request,
       chainId: celo.id,
       ...(est ? { gas: (est * 13n) / 10n } : {}),
-    } as never);
+    });
     setPending(hash);
     await confirmTx(hash);
     setPending(null);

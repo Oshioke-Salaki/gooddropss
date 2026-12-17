@@ -35,6 +35,7 @@ import { publicClient } from "@/lib/publicClient";
 import { GOOD_DROPS_ABI, ERC20_ABI } from "@/lib/contracts";
 import { decideCalls, classify } from "@/lib/sponsorPolicy";
 import { partnerByConnector } from "@/lib/partner";
+import { tagCalldata } from "@/lib/attribution";
 
 const CELO_CHAIN_ID = 42220;
 const API_KEY   = process.env.NEXT_PUBLIC_ALCHEMY_API_KEY ?? "";
@@ -197,10 +198,11 @@ export type WriteParams = {
   value?: bigint;
 };
 
+/** The raw call for a write, carrying our attribution tag. */
 export function toCall(p: WriteParams): SponsoredCall {
   return {
     to: p.address,
-    data: encodeFunctionData({ abi: p.abi as Abi, functionName: p.functionName, args: p.args ?? [] } as never),
+    data: tagCalldata(encodeFunctionData({ abi: p.abi as Abi, functionName: p.functionName, args: p.args ?? [] } as never)),
     value: p.value,
   };
 }

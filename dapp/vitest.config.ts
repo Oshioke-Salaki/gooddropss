@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // GoodDollar's kits import lz-string in a way only a bundler accepts.
+    server: { deps: { inline: [/@goodsdks/] } },
     include: ["src/**/*.test.ts"],
   },
 });

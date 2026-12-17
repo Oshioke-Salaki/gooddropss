@@ -1,12 +1,13 @@
 "use client";
 import { useCallback, useEffect } from "react";
-import { useAccount, useConfig, useWriteContract } from "wagmi";
+import { useAccount, useConfig } from "wagmi";
 import { getCapabilities, sendCalls, waitForCallsStatus } from "wagmi/actions";
 import type { Address, Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { ensureGasAfterSponsor, ensureGasForClaim } from "@/lib/ensureGas";
 import { track } from "@/lib/analytics";
 import { isMagicConnector } from "@/lib/partner";
+import { useTaggedWrite } from "@/lib/useTaggedWrite";
 import {
   canSponsor, policyAllows, sendSponsored, toCall, SponsorUnavailableError, type WriteParams,
 } from "@/lib/sponsor";
@@ -29,7 +30,7 @@ export type WriteOptions = {
  * parsing (DropCreated etc.) works unchanged.
  */
 export function useSponsoredWrite() {
-  const { writeContractAsync: wagmiWrite } = useWriteContract();
+  const walletWrite = useTaggedWrite();
   const config = useConfig();
   const { address, connector } = useAccount();
   const connectorId = connector?.id;
@@ -53,7 +54,7 @@ export function useSponsoredWrite() {
     // covers the case where they skipped the faucet expecting sponsorship.
     const normal = async () => {
       if (opts?.onToppingUp && address) await ensureGasForClaim(address as Address, opts.onToppingUp);
-      return wagmiWrite(p as never) as Promise<Hex>;
+      return walletWrite(p);
     };
 
     const call = toCall(p);
@@ -72,11 +73,11 @@ export function useSponsoredWrite() {
         track("tx_sponsor_fallback", { fn: p.functionName });
         // Nothing was sent: continue on the user's own gas, if they have enough.
         await ensureGasAfterSponsor(address as Address);
-        return wagmiWrite(p as never) as Promise<Hex>;
+        return walletWrite(p);
       }
     }
     return normal();
-  }, [wagmiWrite, address, connectorId]);
+  }, [walletWrite, address, connectorId]);
 
   /** Does the connected wallet say it can send a batch atomically on Celo? */
   const canBatch = useCallback(async (account: Address): Promise<boolean> => {
@@ -125,7 +126,7 @@ export function useSponsoredWrite() {
     for (const p of steps) {
       // On any problem after the first write, `hashes` says what already went out.
       try {
-        const h = (await wagmiWrite(p as never)) as Hex;
+        const h = await walletWrite(p);
         hashes.push(h);
         const rc = await publicClient.waitForTransactionReceipt({ hash: h, timeout: 120_000 });
         if (rc.status !== "success") throw new Error("reverted");
@@ -134,7 +135,7 @@ export function useSponsoredWrite() {
       }
     }
     return hashes;
-  }, [wagmiWrite, address, connectorId, config, canBatch]);
+  }, [walletWrite, address, connectorId, config, canBatch]);
 
   return { writeContractAsync, writeBatchAsync, sponsored };
 }

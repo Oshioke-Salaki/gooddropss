@@ -1,8 +1,9 @@
-import { createPublicClient, createWalletClient, http, getAddress, erc20Abi } from "viem";
+import { createPublicClient, http, getAddress, erc20Abi } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
 import { getRedis, keys } from "@/lib/redis";
 import { normalizePk } from "@/lib/pk";
+import { celoWallet } from "@/lib/celoWallet";
 import { G_TOKEN_ADDRESS, REWARD_WALLET_ADDRESS } from "@/lib/contracts";
 import { rewardGasStatus } from "@/lib/rewardGas";
 import { getRefCompConfig, type RefCompConfig } from "@/lib/competition";
@@ -88,7 +89,7 @@ export async function runRefPayout({ confirm = true }: RefPayoutOpts = {}): Prom
 
   try {
     const publicClient = createPublicClient({ chain: celo, transport: http(RPC) });
-    const walletClient = createWalletClient({ account, chain: celo, transport: http(RPC) });
+    const walletClient = celoWallet(account);
 
     const board = await computeReferralBoard(cfg);
     const potWei = BigInt(cfg.potWei);

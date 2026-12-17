@@ -4,10 +4,11 @@
 //
 // Server only.
 
-import { createPublicClient, createWalletClient, http, getAddress, erc20Abi } from "viem";
+import { createPublicClient, http, getAddress, erc20Abi } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
 import { normalizePk } from "@/lib/pk";
+import { celoWallet } from "@/lib/celoWallet";
 import { G_TOKEN_ADDRESS, REWARD_WALLET_ADDRESS } from "@/lib/contracts";
 import type { BonusSender } from "@/lib/bonusQueue";
 
@@ -20,7 +21,7 @@ export function rewardSender(): BonusSender | null {
   const account = privateKeyToAccount(key);
   if (getAddress(account.address) !== REWARD_WALLET) return null;
   const publicClient = createPublicClient({ chain: celo, transport: http(RPC) });
-  const wallet = createWalletClient({ account, chain: celo, transport: http(RPC) });
+  const wallet = celoWallet(account);
   return {
     balance: async () => (await publicClient.readContract({
       address: G_TOKEN_ADDRESS, abi: erc20Abi, functionName: "balanceOf", args: [REWARD_WALLET],

@@ -3,6 +3,8 @@ import { encodeFunctionData, parseAbi, maxUint256, type Hex } from "viem";
 import { classify, decide, innerCalls, isCelo } from "@/lib/sponsorPolicy";
 import { ERC20_ABI, GOOD_DROPS_ABI, GOOD_DROPS_ADDRESS, G_TOKEN_ADDRESS } from "@/lib/contracts";
 import { FLOW_COUNCIL, FLOW_COUNCIL_ABI, FLOW_RECIPIENT, ballotFor, buildClaimMessage, canGiveMore, toBallot } from "@/lib/flowstate";
+import { GOODCASH_ROUTER, TRANSFER_AND_CALL_ABI } from "@/lib/goodcash";
+import { tagCalldata } from "@/lib/attribution";
 
 const ACCOUNT = parseAbi([
   "function execute(address target, uint256 value, bytes data)",
@@ -171,5 +173,37 @@ describe("always-on budget approvals", () => {
     expect(fresh.classify({ target: G_TOKEN_ADDRESS, value: 0n, data: approveOther })).toBeNull();
     vi.unstubAllEnvs();
     vi.resetModules();
+  });
+});
+
+describe("calls carrying our attribution tag", () => {
+  const stranger = "0x000000000000000000000000000000000000dEaD" as const;
+  const vote = encodeFunctionData({ abi: FLOW_COUNCIL_ABI, functionName: "vote", args: [[{ recipient: FLOW_RECIPIENT, amount: 10n }]] });
+  const cashout = encodeFunctionData({ abi: TRANSFER_AND_CALL_ABI, functionName: "transferAndCall", args: [GOODCASH_ROUTER, 5n, "0x1234"] });
+  const strayCashout = encodeFunctionData({ abi: TRANSFER_AND_CALL_ABI, functionName: "transferAndCall", args: [stranger, 5n, "0x1234"] });
+
+  it.each([
+    ["claim", GOOD_DROPS_ADDRESS, claim, "claim"],
+    ["drop", GOOD_DROPS_ADDRESS, create, "drop"],
+    ["take back", GOOD_DROPS_ADDRESS, reclaim, "manage"],
+    ["approve", G_TOKEN_ADDRESS, approveDrops, "approve"],
+    ["send G$", G_TOKEN_ADDRESS, sendG, "transfer"],
+    ["vote", FLOW_COUNCIL, vote, "vote"],
+    ["cash out", G_TOKEN_ADDRESS, cashout, "cashout"],
+  ] as const)("%s is approved exactly as without it", (_n, target, data, kind) => {
+    expect(decide(exec(target, data), true)).toEqual({ ok: true, kinds: [kind] });
+    expect(decide(exec(target, tagCalldata(data)), true)).toEqual({ ok: true, kinds: [kind] });
+  });
+
+  it("works in a batch", () => {
+    const calls = [cashout, sendG].map((data) => ({ target: G_TOKEN_ADDRESS, value: 0n, data: tagCalldata(data) }));
+    expect(decide(batch(calls), true)).toEqual({ ok: true, kinds: ["cashout", "transfer"] });
+  });
+
+  it("doesn't open anything that was refused", () => {
+    expect(decide(exec(G_TOKEN_ADDRESS, tagCalldata(approveOther)), true).ok).toBe(false);
+    expect(decide(exec(GOOD_DROPS_ADDRESS, tagCalldata(setMax)), true).ok).toBe(false);
+    expect(decide(exec(G_TOKEN_ADDRESS, tagCalldata(strayCashout)), true).ok).toBe(false);
+    expect(decide(exec(GOOD_DROPS_ADDRESS, tagCalldata(claim)), false).ok).toBe(false);
   });
 });

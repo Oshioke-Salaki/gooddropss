@@ -10,11 +10,11 @@
 //
 // Server only.
 
-import { createWalletClient, http, getAddress, erc20Abi, decodeEventLog, type Hex, type PublicClient, type TransactionReceipt, type WalletClient } from "viem";
+import { getAddress, erc20Abi, decodeEventLog, type Hex, type PublicClient, type TransactionReceipt, type WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { celo } from "viem/chains";
 import { publicClient } from "@/lib/publicClient";
 import { normalizePk } from "@/lib/pk";
+import { celoWallet } from "@/lib/celoWallet";
 import { G_TOKEN_ADDRESS, GOOD_DROPS_ADDRESS, GOOD_DROPS_ABI } from "@/lib/contracts";
 import type { Chain, ChainDrop, Sent, TxResult } from "@/lib/alwaysOn/chain";
 
@@ -23,7 +23,6 @@ const WEI = 10n ** 18n;
 const CONTRACT_ALLOWANCE = 200_000n * WEI;
 const CONTRACT_ALLOWANCE_FLOOR = 20_000n * WEI;
 const RECEIPT_TIMEOUT_MS = 60_000;
-const RPC = "https://forno.celo.org";
 
 /** The seeding wallet's public address, or null when not configured. */
 export function seederAddress(): `0x${string}` | null {
@@ -39,7 +38,7 @@ export function seederChain(): { chain: Chain } | { error: string } {
   if (!key) return { error: "AON_SEEDER_KEY is not set" };
   const account = privateKeyToAccount(key);
   if (getAddress(account.address) !== address) return { error: "AON_SEEDER_KEY does not match NEXT_PUBLIC_AON_SEEDER" };
-  const wallet = createWalletClient({ account, chain: celo, transport: http(RPC) });
+  const wallet = celoWallet(account);
   return { chain: new SeederChain({ address, wallet, pub: publicClient as PublicClient, gToken: G_TOKEN_ADDRESS, goodDrops: GOOD_DROPS_ADDRESS }) };
 }
 

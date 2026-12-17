@@ -13,12 +13,12 @@
 // Server only.
 
 import type { Redis } from "@upstash/redis";
-import { createWalletClient, http, getAddress, erc20Abi, decodeEventLog, type Hex } from "viem";
+import { getAddress, erc20Abi, decodeEventLog, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { celo } from "viem/chains";
 import { keys } from "@/lib/redis";
 import { publicClient } from "@/lib/publicClient";
 import { normalizePk } from "@/lib/pk";
+import { celoWallet } from "@/lib/celoWallet";
 import { G_TOKEN_ADDRESS, GOOD_DROPS_ADDRESS, GOOD_DROPS_ABI } from "@/lib/contracts";
 import { isVerifiedHuman, resolveIdentityRootStrict } from "@/lib/identityRoot";
 import { getBoardSnapshot, type BoardSnapshot } from "@/lib/boardSnapshot";
@@ -127,7 +127,7 @@ function rewardWallet() {
   if (!key) return null;
   const account = privateKeyToAccount(key);
   if (getAddress(account.address) !== REWARD_WALLET) return null;
-  return createWalletClient({ account, chain: celo, transport: http("https://forno.celo.org") });
+  return celoWallet(account);
 }
 
 /** Wait briefly for the reward wallet's lock (a payout run may hold it). */

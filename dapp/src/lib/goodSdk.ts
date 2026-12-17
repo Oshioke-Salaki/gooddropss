@@ -1,5 +1,6 @@
 import { IdentitySDK } from "@goodsdks/identity-sdk";
 import { ClaimSDK } from "@goodsdks/citizen-sdk";
+import { withTag } from "@/lib/attribution";
 
 // The GoodDollar SDKs are built against their own copy of viem, so wagmi's
 // client types don't line up with theirs nominally even though they're the very
@@ -16,8 +17,8 @@ export function makeIdentitySDK(publicClient: unknown, walletClient: unknown): I
 export function makeClaimSDK(opts: {
   account: `0x${string}`;
   publicClient: unknown;
-  walletClient: unknown;
+  walletClient: { writeContract: unknown };
   identitySDK: unknown;
 }): ClaimSDK {
-  return new ClaimSDK({ ...opts, env: "production" } as unknown as ClaimOptions);
+  return new ClaimSDK({ ...opts, walletClient: withTag(opts.walletClient), env: "production" } as unknown as ClaimOptions);
 }
