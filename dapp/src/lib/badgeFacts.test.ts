@@ -71,3 +71,14 @@ describe("payer index", () => {
     expect(await recordPayment(redis, "s1", { payer: "0xp", amount: "1", tx: "0xt", ts: 1 })).toBe(false);
   });
 });
+
+describe("a person's shops", () => {
+  it("are read the way /api/spots stores them (a list): a set read fails on the live store", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const f of ["src/lib/badgeFacts.ts", "src/app/api/switch/holdings/route.ts"]) {
+      const src = readFileSync(f, "utf8");
+      expect(src).toMatch(/lrange(<string>)?\(keys\.spotsByOwner/);
+      expect(src).not.toMatch(/smembers(<[^>]*>)?\(keys\.spotsByOwner/);
+    }
+  });
+});

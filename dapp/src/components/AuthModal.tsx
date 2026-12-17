@@ -374,7 +374,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
 
   function openWallets() {
     if (walletConnectors.length === 0) {
-      setErr("No wallet found in this browser. Open GoodDrops inside your wallet app (Valora, MiniPay, MetaMask), or just use Google or email above — it creates a wallet for you automatically.");
+      setErr("No wallet found in this browser. Open GoodDrops inside your wallet app (MiniPay, MetaMask), or just use Google or email above — it creates a wallet for you automatically.");
       return;
     }
     if (walletConnectors.length === 1) pick(walletConnectors[0]);

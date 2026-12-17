@@ -2,7 +2,6 @@
 // inject an EIP-1193 provider, so we can't connect to it directly like MiniPay/
 // MetaMask. Instead we connect over WalletConnect and deep-link the pairing URI
 // straight into Valora — skipping WalletConnect's generic wallet list entirely.
-export const VALORA_WC_ID = "d01c7758d741b363e637a817a09bcf579feae4db9f5bb16f599fdd1f66e2f974";
 
 // Valora's WalletConnect deep link: `<scheme>://wallet/wc?uri=<encoded pairing uri>`.
 // Valora's in-app browser catches exactly this prefix (wallet-stack
@@ -24,14 +23,22 @@ export function valoraPairingLink(wcUri: string): string {
 // directly; instead we detect the WebView signature: on iOS a WKWebView omits the
 // "Safari" token real Safari always includes; on Android a WebView carries ";wv)".
 //
-// Two things rule Valora out:
+// A home-screen app on iPhone and browsers built on Android's WebView (Phoenix,
+// Opera Mini, the Google app) share that signature, so it isn't enough alone.
+// Valora's own user-agent is the bare WebView one with nothing added (its source
+// sets no userAgent or applicationName, checked Dec 2026); those browsers add
+// their name at the end. So the user-agent must END where the bare one does.
+//
+// Three things rule Valora out:
+// - GoodDrops opened from the iPhone home screen (navigator.standalone).
 // - an injected wallet (window.ethereum). Valora never injects one (checked against
 //   its wallet-stack source, Nov 2026), so this is MiniPay / MetaMask / Opera etc.,
 //   which connect directly and must keep WalletConnect's normal wallet list.
 // - a social app's own browser (Instagram, Facebook, TikTok, X, Telegram, Snapchat,
 //   LinkedIn, LINE). Those tag their user-agent, and people arriving from campaign
 //   links there may not have Valora at all, so they get the normal wallet list too.
-// Ordinary desktop / mobile-browser users never match.
+// Ordinary desktop / mobile-browser users never match. An app we don't know with a
+// bare WebView still can; email appears there once connecting fails (valoraFallback).
 const SOCIAL_IN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|Messenger|TikTok|musical_ly|BytedanceWebview|Twitter|Telegram|Snapchat|LinkedInApp|\bLine\//i;
 
 export function isValoraBrowser(): boolean {
@@ -39,8 +46,9 @@ export function isValoraBrowser(): boolean {
   if ((window as unknown as { ethereum?: unknown }).ethereum) return false;
   const ua = navigator.userAgent;
   if (SOCIAL_IN_APP.test(ua)) return false;
-  const iosWebView = /(iPhone|iPod|iPad)/.test(ua) && /AppleWebKit/.test(ua) && !/Safari/.test(ua);
-  const androidWebView = /;\s*wv\)/.test(ua);
+  if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return false;
+  const iosWebView = /\((iPhone|iPod|iPad)/.test(ua) && /\(KHTML, like Gecko\) Mobile\/\w+\s*$/.test(ua);
+  const androidWebView = /;\s*wv\)/.test(ua) && /Version\/[\d.]+ Chrome\/[\d.]+ (Mobile )?Safari\/[\d.]+\s*$/.test(ua);
   return iosWebView || androidWebView;
 }
 

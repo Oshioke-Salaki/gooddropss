@@ -313,3 +313,12 @@ describe("policyAllows (mirrors the webhook)", () => {
     expect(chain.identityReads).toBe(0);
   });
 });
+
+describe("sponsorReason", () => {
+  it("keeps the reason and drops the API key", async () => {
+    const { sponsorReason } = await import("@/lib/sponsor");
+    expect(sponsorReason(new Error("Policy limit reached at https://api.g.alchemy.com/v2/abc-DEF_123 now")))
+      .toBe("Policy limit reached at https://api.g.alchemy.com/v2/… now");
+    expect(sponsorReason("plain")).toBe("plain");
+  });
+});

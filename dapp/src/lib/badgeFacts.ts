@@ -80,7 +80,7 @@ async function loadShops(redis: Redis, root: string, wallets: string[]): Promise
   await ensurePayerIndex(redis);
   const p = redis.pipeline();
   for (const w of wallets) p.zrange(keys.spotPayer(w), 0, -1);
-  for (const w of wallets) p.smembers(keys.spotsByOwner(w));
+  for (const w of wallets) p.lrange(keys.spotsByOwner(w), 0, 199); // a list, not a set
   const res = (await p.exec()) as unknown[];
   const list = (r: unknown) => (Array.isArray(r) ? r.map(String) : []);
   const entries = res.slice(0, wallets.length).flatMap(list);

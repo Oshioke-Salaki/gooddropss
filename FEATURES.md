@@ -1604,6 +1604,7 @@ Every contract call GoodDrops sends on Celo ends with a 27-byte tag saying "good
 **Signing in inside Valora** (`lib/valoraFallback`)
 - The sheet shows only "Connect with Valora". Email and partner sign-in are hidden, so nobody gets a second wallet by accident.
 - They appear once connecting has failed (no connection, timeout, declined, an error, or the person tapped Start over) and stay for that visit, even after a reload.
-- If this build has no WalletConnect door, they always show. Outside Valora nothing changed.
+- If this build has no WalletConnect door, they always show.
+- **Outside Valora nothing mentions Valora.** Ordinary phone and laptop browsers, GoodDrops opened from the iPhone home screen, and browsers built on Android's WebView (Phoenix, Opera Mini, the Google app) get the normal sheet, and WalletConnect's list no longer puts Valora first. Detection is `isValoraBrowser` in `lib/valora`: the bare WebView user-agent with nothing added at the end.
 
 Code: `lib/valoraStats` (maths, tested), `lib/valoraStore` (storage), `lib/valoraClient` and `ValoraRecorder` (browser), `POST /api/valora/seen`, `GET /api/admin/valora`.

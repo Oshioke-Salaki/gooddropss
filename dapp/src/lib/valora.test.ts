@@ -14,8 +14,16 @@ const UA = {
   telegramAndroid: "Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Telegram-Android/11.4.2",
 };
 
-function browser(ua: string, ethereum?: unknown) {
-  vi.stubGlobal("navigator", { userAgent: ua });
+// Browsers people use every day that are built on the same WebView as Valora's.
+const WEBVIEW_BROWSERS = {
+  phoenix: `${UA.valoraAndroid} PHX/15.2`,
+  operaMini: `${UA.valoraAndroid} OPR/81.0.2254.72134`,
+  googleAndroid: `${UA.valoraAndroid} GSA/15.48.36.29.arm64`,
+  unknownIosApp: `${UA.valoraIos} SomeApp/1.2`,
+};
+
+function browser(ua: string, ethereum?: unknown, standalone?: boolean) {
+  vi.stubGlobal("navigator", { userAgent: ua, standalone });
   vi.stubGlobal("window", ethereum ? { ethereum } : {});
 }
 
@@ -35,6 +43,15 @@ describe("isValoraBrowser", () => {
     browser(UA.instagramIos); expect(isValoraBrowser()).toBe(false);
     browser(UA.telegramAndroid); expect(isValoraBrowser()).toBe(false);
     browser(UA.valoraAndroid, { isMiniPay: true }); expect(isValoraBrowser()).toBe(false);
+  });
+  it("is false in browsers built on Android's WebView, which name themselves", () => {
+    for (const ua of Object.values(WEBVIEW_BROWSERS)) {
+      browser(ua); expect(isValoraBrowser()).toBe(false);
+    }
+  });
+  it("is false when GoodDrops is opened from the iPhone home screen", () => {
+    browser(UA.valoraIos, undefined, true); expect(isValoraBrowser()).toBe(false);
+    browser(UA.valoraIos, undefined, false); expect(isValoraBrowser()).toBe(true);
   });
   it("is false on the server", () => {
     vi.stubGlobal("navigator", undefined);

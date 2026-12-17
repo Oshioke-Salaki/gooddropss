@@ -2,7 +2,7 @@ import { createConfig, http, type CreateConnectorFn } from "wagmi";
 import { celo } from "viem/chains";
 import { injected, walletConnect } from "wagmi/connectors";
 import { lazyMagicConnector } from "@/lib/lazyMagicConnector";
-import { VALORA_WC_ID, isValoraBrowser } from "@/lib/valora";
+import { isValoraBrowser } from "@/lib/valora";
 import { PARTNERS } from "@/lib/partner";
 
 const CELO_RPC = "https://forno.celo.org";
@@ -64,15 +64,15 @@ if (typeof window !== "undefined") {
   // skipped cleanly when the project id is unset so the build never breaks.
   const wcProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID;
   // Inside Valora's browser we hide WalletConnect's own wallet list and deep-link
-  // straight into Valora (see ValoraDeepLink); everywhere else the list shows as
-  // normal, with Valora pinned to the top.
+  // straight into Valora (see ValoraDeepLink); everywhere else WalletConnect's
+  // own list shows, with no wallet pushed forward.
   const inValora = isValoraBrowser();
   if (wcProjectId) {
     connectors.push(
       walletConnect({
         projectId: wcProjectId,
         // Inside Valora: no list — ValoraDeepLink catches the URI and opens Valora.
-        // Elsewhere: WalletConnect's own modal (with Valora recommended at the top).
+        // Elsewhere: WalletConnect's own modal.
         showQrModal: !inValora,
         metadata: {
           name: "GoodDrops",
@@ -85,11 +85,8 @@ if (typeof window !== "undefined") {
         // The QR / deep-link modal must render ABOVE our sign-in sheet (z 2000)
         // and session loader (z 3000) — otherwise the popup opens invisibly behind
         // them and the connect just spins (seen inside Valora, and on desktop).
-        // `explorerRecommendedWalletIds` pins Valora to the top of the list so our
-        // Celo users aren't hunting for it among 30+ other wallets.
         qrModalOptions: {
           themeVariables: { "--wcm-z-index": "2147483000" },
-          explorerRecommendedWalletIds: [VALORA_WC_ID],
         },
       }),
     );

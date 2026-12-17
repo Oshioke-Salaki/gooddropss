@@ -36,6 +36,7 @@ import { GOOD_DROPS_ABI, ERC20_ABI } from "@/lib/contracts";
 import { decideCalls, classify } from "@/lib/sponsorPolicy";
 import { partnerByConnector } from "@/lib/partner";
 import { tagCalldata } from "@/lib/attribution";
+import { reportClientError } from "@/lib/clientErrors";
 
 const CELO_CHAIN_ID = 42220;
 const API_KEY   = process.env.NEXT_PUBLIC_ALCHEMY_API_KEY ?? "";
@@ -228,6 +229,11 @@ export class SponsorUnavailableError extends Error {
   }
 }
 
+/** Why a sponsored send was refused, without the API key its URL carries. */
+export function sponsorReason(e: unknown): string {
+  return (e instanceof Error ? e.message : String(e)).replace(/(\/v2\/)[\w-]+/g, "$1…");
+}
+
 function decodeRevert(data: Hex | undefined): { name: string; reason?: string } | null {
   if (!data || data === "0x") return null;
   try {
@@ -327,7 +333,11 @@ export async function sendSponsored(
     // real revert (AlreadyClaimed, DropExpired, not enough G$...) throws here.
     await simulate();
     tripBreaker(key!);
-    throw new SponsorUnavailableError(e instanceof Error ? e.message : String(e));
+    const reason = sponsorReason(e);
+    // Alchemy can refuse before it ever asks our webhook (spending limit, paused
+    // policy, blocked key), so this report is the only place its reason shows up.
+    reportClientError(new Error(`Sponsorship refused: ${reason}`), "sponsor");
+    throw new SponsorUnavailableError(reason);
   }
 
   if (!hash) {

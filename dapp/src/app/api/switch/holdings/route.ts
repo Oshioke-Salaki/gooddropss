@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const [spotIds, eventIds] = await Promise.all([
-      redis.smembers<string[]>(keys.spotsByOwner(address)),
+      redis.lrange<string>(keys.spotsByOwner(address), 0, 199), // a list, not a set
       redis.smembers<string[]>(keys.eventsByHost(address)),
     ]);
     const [spots, events] = await Promise.all([
