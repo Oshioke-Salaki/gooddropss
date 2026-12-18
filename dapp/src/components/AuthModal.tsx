@@ -562,9 +562,9 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
                         <p id="partner-doors" className="pb-2 text-xs/[140%] text-nav-muted">
                           Already have an account with one of these?
                         </p>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className={`grid gap-2 ${partners.length % 3 === 0 ? "grid-cols-3" : "grid-cols-2"}`}>
                           {partners.map(({ p }) => (
-                            <PartnerTile key={p.id} partner={p} onClick={() => openPartner(p.id)} disabled={busy} />
+                            <PartnerTile key={p.id} partner={p} stacked={partners.length % 3 === 0} onClick={() => openPartner(p.id)} disabled={busy} />
                           ))}
                         </div>
                       </div>
@@ -618,16 +618,18 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
-/** A compact partner door, two to a row, when there's more than one partner. */
-function PartnerTile({ partner, onClick, disabled }: { partner: PartnerConfig; onClick: () => void; disabled: boolean }) {
+/** A compact partner door: two to a row, or three to a row with the logo over the name. */
+function PartnerTile({ partner, stacked, onClick, disabled }: { partner: PartnerConfig; stacked: boolean; onClick: () => void; disabled: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       aria-label={`Continue with ${partner.name}`}
-      className={`group min-w-0 h-12 border border-line rounded-full flex items-center gap-2 pl-1.5 pr-2.5 min-[380px]:gap-2.5 min-[380px]:pr-3
-        motion-safe:transition-[background-color,border-color] hover:bg-surface hover:border-nav-controls
+      className={`group min-w-0 border border-line motion-safe:transition-[background-color,border-color] hover:bg-surface hover:border-nav-controls
+        ${stacked
+          ? "h-[76px] rounded-2xl flex flex-col items-center justify-center gap-1.5 px-1.5"
+          : "h-12 rounded-full flex items-center gap-2 pl-1.5 pr-2.5 min-[380px]:gap-2.5 min-[380px]:pr-3"}
         ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
     >
       <span className="w-8 h-8 min-[380px]:w-9 min-[380px]:h-9 shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-surface motion-safe:transition-transform motion-safe:duration-200 group-hover:motion-safe:scale-105">
@@ -636,7 +638,7 @@ function PartnerTile({ partner, onClick, disabled }: { partner: PartnerConfig; o
           ? <img src={partner.logo} alt="" width={36} height={36} className="w-full h-full object-cover" />
           : <Link2 className="w-4 h-4 text-heading" />}
       </span>
-      <span className="min-w-0 truncate text-sm/none min-[380px]:text-[15px]/none text-heading">{partner.name}</span>
+      <span className={`min-w-0 max-w-full truncate text-heading ${stacked ? "text-[13px]/none min-[380px]:text-sm/none" : "text-sm/none min-[380px]:text-[15px]/none"}`}>{partner.name}</span>
     </button>
   );
 }

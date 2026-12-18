@@ -15,6 +15,8 @@
 //              Keeps the original connector id so signed-in sessions survive.
 //   GoodCash   built in (Dec 2026). Their publishable key is public by design;
 //              NEXT_PUBLIC_GOODCASH_SIGNIN=0 hides it without a code change.
+//   GoodBuild  built in (Dec 2026), goodbuildit.xyz. NEXT_PUBLIC_GOODBUILD_SIGNIN=0
+//              hides it; sponsorship off until NEXT_PUBLIC_GOODBUILD_SPONSOR=1.
 
 export interface PartnerConfig {
   /** Short stable id, used to remember which door someone came through. */
@@ -41,6 +43,7 @@ const PARTNER_PREFIX = "magic-partner";
 export const PARTNER_CONNECTOR_ID = PARTNER_PREFIX;
 
 const GOODCASH_KEY = "pk_live_A00E3B635C27F3C1";
+const GOODBUILD_KEY = "pk_live_91FE3DEB7B88DD59";
 
 function buildPartners(): PartnerConfig[] {
   const list: PartnerConfig[] = [];
@@ -67,6 +70,18 @@ function buildPartners(): PartnerConfig[] {
       logo: "/partners/goodcash.svg",
       verb: "use",
       sponsor: process.env.NEXT_PUBLIC_GOODCASH_SPONSOR === "1",
+    });
+  }
+  if (process.env.NEXT_PUBLIC_GOODBUILD_SIGNIN !== "0" && envKey !== GOODBUILD_KEY) {
+    list.push({
+      id: "goodbuild",
+      connectorId: `${PARTNER_PREFIX}-goodbuild`,
+      key: GOODBUILD_KEY,
+      name: "GoodBuild",
+      url: "https://goodbuildit.xyz",
+      logo: "/partners/goodbuild.png",
+      verb: "use",
+      sponsor: process.env.NEXT_PUBLIC_GOODBUILD_SPONSOR === "1",
     });
   }
   return list;

@@ -1103,6 +1103,18 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   on their partner's email step. Only that partner's sign-in code is preloaded;
   the others load when tapped.
 
+### Continue with GoodBuild (18 Dec)
+
+- **GoodBuild users (goodbuildit.xyz) sign in with their GoodBuild email** and
+  get the same wallet, like GoodCash and Moonshard. Built in with GoodBuild's
+  publishable key, connector id `magic-partner-goodbuild`, logo
+  `/partners/goodbuild.png` (their app icon, padded for the round frame). Hide
+  with `NEXT_PUBLIC_GOODBUILD_SIGNIN=0`; gas sponsorship off until
+  `NEXT_PUBLIC_GOODBUILD_SPONSOR=1`. GoodBuild must keep https://gooddrops.xyz
+  and https://www.gooddrops.xyz on their Magic allowlist.
+- **Three partners fit one row.** With three, the doors sit three across with
+  the logo above the name, so nothing is cut off on a 360px phone.
+
 ## 31. Build your hunter: the avatar studio
 
 **More options (later on 12 Dec).** Dyed hair and beards (platinum, pink,
