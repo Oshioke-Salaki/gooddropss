@@ -1136,6 +1136,17 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
     mode matches the secret key. Live on 19 Dec: key set on Vercel, and GoodCash
     lists both https://gooddrops.xyz and https://www.gooddrops.xyz (their check is
     an exact match). A new key needs a rebuild (NEXT_PUBLIC values are baked in).
+- **Add money, cleaner (19 Dec, later).** No preset chips and no wallet line:
+  just the amount, a Naira / Dollars switch, the price and Continue. In dollars,
+  the amount turns into naira at GoodCash's own rate (`/api/topup/rate`, read
+  from their withdrawal price, cached 5 minutes) and the sheet says "You pay
+  ₦X by bank transfer"; GoodCash takes naira only. Switching units keeps the
+  exact amount until it is edited. Limits are stated in dollars too.
+- **Wallet buttons as icons.** Send, Add money and Withdraw are round icons in
+  one row; one shows its name (the open panel, else Add money). Pointing at or
+  tabbing to another grows it to show its name while the rest fold back
+  (`components/wallet/WalletActions.tsx`). Taps on phones open the panel at
+  once. Fits a 320px phone.
 - **Pay a GoodSpot in naira.** In Nigeria the pay sheet has a ₦ / G$ switch
   (naira by default, choice remembered). A naira amount is turned into whole
   G$ at the live rate and sent as the same free G$ payment as before

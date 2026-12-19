@@ -14,7 +14,6 @@ export type TopUpStatus = "awaiting_payment" | "paid_in" | "delivered" | "failed
 export const MIN_NAIRA = 1_000;
 export const MAX_NAIRA = 2_000_000;
 /** Starting amounts offered as chips. */
-export const PRESETS_NAIRA = [1_000, 2_000, 5_000, 10_000] as const;
 
 /** GoodCash's quote for an amount of naira (only the fields we use). */
 export interface TopUpQuote {
@@ -59,6 +58,49 @@ export function amountProblem(n: number): string | null {
   if (n < MIN_NAIRA) return `The smallest amount is ₦${MIN_NAIRA.toLocaleString("en-NG")}.`;
   if (n > MAX_NAIRA) return `The most at once is ₦${MAX_NAIRA.toLocaleString("en-NG")}.`;
   return null;
+}
+
+// ── Typing the amount in dollars ──────────────────────────────────────────────
+// GoodCash takes naira only (a Nigerian bank transfer). Someone who thinks in
+// dollars can type dollars: we turn it into naira at GoodCash's own rate and
+// show exactly which naira they will pay.
+
+export type TopUpUnit = "ngn" | "usd";
+
+/** Digits and at most one dot with two decimals: "1,250.509" → "1250.50". */
+export function cleanDollars(v: string): string {
+  const [whole = "", ...rest] = v.replace(/[^\d.]/g, "").split(".");
+  const w = whole.replace(/^0+(?=\d)/, "").slice(0, 5);
+  return rest.length ? `${w || "0"}.${rest.join("").slice(0, 2)}` : w;
+}
+
+/** Whole naira for a dollar amount, rounded to the nearest naira. */
+export function nairaForDollars(dollars: number, nairaPerDollar: number | null): number {
+  if (!(dollars > 0) || !(nairaPerDollar && nairaPerDollar > 0)) return 0;
+  return Math.round(dollars * nairaPerDollar);
+}
+
+/** Dollars (2 decimals, as typed text) for a naira amount, for switching units. */
+export function dollarsForNaira(naira: number, nairaPerDollar: number | null): string {
+  if (!(naira > 0) || !(nairaPerDollar && nairaPerDollar > 0)) return "";
+  const d = Math.round((naira / nairaPerDollar) * 100) / 100;
+  return d % 1 === 0 ? String(d) : d.toFixed(2);
+}
+
+/** The dollar limits that match GoodCash's naira limits at this rate. */
+export function dollarProblem(naira: number, nairaPerDollar: number): string | null {
+  if (!naira) return null;
+  const fmt = (n: number) => `$${(Math.ceil(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  if (naira < MIN_NAIRA) return `The smallest amount is about ${fmt(MIN_NAIRA / nairaPerDollar)} (₦${MIN_NAIRA.toLocaleString("en-NG")}).`;
+  if (naira > MAX_NAIRA) return `The most at once is about ${fmt(Math.floor((MAX_NAIRA / nairaPerDollar) * 100) / 100)} (₦${MAX_NAIRA.toLocaleString("en-NG")}).`;
+  return null;
+}
+
+/** "1250.5" → "1,250.5": thousands grouped, decimals kept as typed. */
+export function groupDollars(v: string): string {
+  const [w, d] = v.split(".");
+  const g = (w ?? "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return d === undefined ? g : `${g}.${d}`;
 }
 
 /** A quote we can trust to show: every number present and sensible. */

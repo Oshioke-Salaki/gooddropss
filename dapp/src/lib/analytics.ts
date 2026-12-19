@@ -57,7 +57,7 @@ type Events = {
   cashout_unit: { unit: "g" | "usd" };
   topup_sheet_opened: Record<string, never>;
   shop_pay_unit: { unit: "g" | "ngn" };
-  topup_preset: { amount: number };
+  topup_unit: { unit: "ngn" | "usd" };
   topup_opened: { amount: number; asset: string };
   topup_created: { amount: number; asset: string };
   topup_delivered: Record<string, never>;

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Loader2, Lock, RotateCw, Wallet, X } from "lucide-react";
+import { ChevronLeft, Loader2, Lock, RotateCw, X } from "lucide-react";
 import { useSheetDrag } from "@/hooks/useSheetDrag";
 import { useTopUp } from "@/hooks/useTopUp";
 import { BigAmountInput } from "@/components/ui/BigAmountInput";
@@ -12,18 +12,18 @@ import { RecentTopUps } from "@/components/topup/RecentTopUps";
 import { track } from "@/lib/analytics";
 import { formatNaira } from "@/lib/goodcash";
 import {
-  amountProblem, cleanNaira, formatAsset, keyMode, parseTopUpQuote, PRESETS_NAIRA, topUpKey, validNaira,
-  type TopUpQuote, type TopUpView,
+  amountProblem, cleanDollars, cleanNaira, dollarProblem, dollarsForNaira, formatAsset, groupDollars, keyMode,
+  nairaForDollars, parseTopUpQuote, topUpKey, validNaira,
+  type TopUpQuote, type TopUpUnit, type TopUpView,
 } from "@/lib/topup";
 
 const BTN = "shrink-0 w-full h-12 rounded-full bg-brand text-white text-[15px]/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90 transition-[transform,background-color] duration-150 active:scale-[0.98] disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:active:scale-100";
-const CHIP = "h-9 px-4 rounded-full text-[14px]/none tabular-nums cursor-pointer transition-[transform,background-color,color] duration-150 active:scale-[0.95]";
 /** Ask for a fresh price this often while they look at it (GoodCash's hold for about 30 s). */
 const REFRESH_MS = 25_000;
 const LAST_KEY = "gd:topup:last";
+const UNIT_KEY = "gd:topup:unit";
 
 const groupDigits = (v: string) => v.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /**
  * Add money: naira from the person's own bank becomes G$ in this wallet.
@@ -50,10 +50,46 @@ export function TopUpPanel({ address, available = true, onClose }: {
   const testMode = !!key && keyMode(key) === "test";
 
   // ── Amount and live price ───────────────────────────────────────────────────
+  // What they typed, in `unit`. Dollars become naira at GoodCash's own rate:
+  // GoodCash takes naira only, so the naira is always what they pay.
   const [input, setInput] = useState("");
-  useEffect(() => { try { setInput(cleanNaira(localStorage.getItem(LAST_KEY) ?? "")); } catch { /* private mode */ } }, []);
-  const naira = Number(input || 0);
-  const problem = amountProblem(naira);
+  const [unitPref, setUnitPref] = useState<TopUpUnit>("ngn");
+  const [usdRate, setUsdRate] = useState<number | null>(null);
+  useEffect(() => {
+    try {
+      const u = localStorage.getItem(UNIT_KEY) === "usd" ? "usd" : "ngn";
+      setUnitPref(u);
+      if (u === "ngn") setInput(cleanNaira(localStorage.getItem(LAST_KEY) ?? ""));
+    } catch { /* private mode */ }
+  }, []);
+  useEffect(() => {
+    if (!available) return;
+    let cancelled = false;
+    fetch("/api/topup/rate").then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const n = Number(d?.nairaPerDollar);
+      if (!cancelled && n > 0) setUsdRate(n);
+    }).catch(() => { /* dollars stay hidden */ });
+    return () => { cancelled = true; };
+  }, [available]);
+  // Dollars only with today's rate; without it, naira, whatever they chose.
+  const unit: TopUpUnit = unitPref === "usd" && usdRate ? "usd" : "ngn";
+  // Switching units only changes how the same money is shown: while they haven't
+  // edited the converted figure, keep the exact naira they started from (dollars
+  // are rounded to the cent, so ₦50,000 → $33.64 must not come back as ₦49,994).
+  const [carry, setCarry] = useState<{ shown: string; naira: number } | null>(null);
+  const carried = carry && carry.shown === input && unit === "usd" ? carry.naira : null;
+  const naira = carried ?? (unit === "usd" ? nairaForDollars(Number(input || 0), usdRate) : Number(input || 0));
+  const problem = unit === "usd" && usdRate ? dollarProblem(naira, usdRate) : amountProblem(naira);
+  const switchUnit = (next: TopUpUnit) => {
+    if (next === unit || !usdRate) return;
+    // Same money, shown the other way.
+    const shown = next === "usd" ? dollarsForNaira(naira, usdRate) : naira ? String(naira) : "";
+    setInput(shown);
+    setCarry(next === "usd" && naira ? { shown, naira } : null);
+    setUnitPref(next);
+    try { localStorage.setItem(UNIT_KEY, next); } catch { /* private mode */ }
+    track("topup_unit", { unit: next });
+  };
   const [quote, setQuote] = useState<TopUpQuote | null>(null);
   const [quoteErr, setQuoteErr] = useState("");
   const [quoting, setQuoting] = useState(false);
@@ -200,19 +236,28 @@ export function TopUpPanel({ address, available = true, onClose }: {
         <>
           <div className="flex flex-col items-center gap-4 pt-1">
             <label htmlFor="topup-amount" className="text-sm/none text-nav-muted">How much do you want to add?</label>
-            <BigAmountInput id="topup-amount" value={input} display={groupDigits(input)} onChange={(v) => setInput(cleanNaira(v))}
-              prefix="₦" unit="" label="Amount in naira" />
-            <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Quick amounts">
-              {PRESETS_NAIRA.map((n) => {
-                const on = naira === n;
-                return (
-                  <button key={n} type="button" aria-pressed={on} onClick={() => { setInput(String(n)); track("topup_preset", { amount: n }); }}
-                    className={`${CHIP} ${on ? "bg-brand text-white" : "bg-surface text-heading hover:bg-[#ECECEC]"}`}>
-                    {formatNaira(n)}
+            <BigAmountInput id="topup-amount" value={input}
+              display={unit === "usd" ? groupDollars(input) : groupDigits(input)}
+              onChange={(v) => setInput(unit === "usd" ? cleanDollars(v) : cleanNaira(v))}
+              prefix={unit === "usd" ? "$" : "₦"} unit="" label={unit === "usd" ? "Amount in dollars" : "Amount in naira"} />
+            {usdRate && (
+              /* Naira or dollars: one quiet switch. The pill slides under the choice. */
+              <div role="group" aria-label="Type the amount in" className="relative grid grid-cols-2 h-9 p-0.5 rounded-full bg-surface">
+                <span aria-hidden className={`absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-white shadow-[0px_1px_4px_0px_#0000001A]
+                  motion-safe:transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${unit === "usd" ? "translate-x-full" : ""}`} />
+                {(["ngn", "usd"] as const).map((u) => (
+                  <button key={u} type="button" aria-pressed={unit === u} onClick={() => switchUnit(u)}
+                    className={`relative z-10 px-4 text-[13px]/none cursor-pointer motion-safe:transition-colors ${unit === u ? "text-heading" : "text-nav-muted hover:text-heading"}`}>
+                    {u === "ngn" ? "Naira" : "Dollars"}
                   </button>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            )}
+            {unit === "usd" && validNaira(naira) && !problem && (
+              <p className="text-[13px]/none text-nav-muted tabular-nums -mt-1">
+                You pay <span className="text-heading">{formatNaira(naira)}</span> by bank transfer
+              </p>
+            )}
           </div>
 
           <TopUpQuoteCard
@@ -222,13 +267,6 @@ export function TopUpPanel({ address, available = true, onClose }: {
             empty={!naira}
             asset="g"
           />
-
-          <div className="flex items-center gap-3 -mt-1 px-1">
-            <span className="w-8 h-8 rounded-full bg-brand-soft text-brand flex items-center justify-center shrink-0"><Wallet className="w-4 h-4" /></span>
-            <p className="text-[13px]/[140%] text-nav-muted min-w-0">
-              Arrives in this wallet <span className="text-heading tabular-nums">{shortAddr(address)}</span>. Nothing to confirm.
-            </p>
-          </div>
 
           <button className={BTN} disabled={!quote || !!problem || !!quoteErr || quote.amountNaira !== naira} onClick={() => startPaying(naira)}>
             {quoting && !quote ? <Loader2 className="w-4 h-4 animate-spin" /> : null}

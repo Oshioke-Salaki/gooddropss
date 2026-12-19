@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  cleanDollars, nairaForDollars, dollarsForNaira, dollarProblem, groupDollars,
   amountProblem, cleanNaira, formatUsd, keyMode, parseTopUpQuote, partnerRefFor, perNaira, toTopUpView,
   topUpFromEvent, topUpKey, topUpStage, validNaira,
 } from "@/lib/topup";
@@ -32,6 +33,35 @@ describe("amounts", () => {
     expect(amountProblem(500)).toMatch(/smallest amount is ₦1,000/);
     expect(amountProblem(3_000_000)).toMatch(/most at once/);
     expect(amountProblem(5000)).toBeNull();
+  });
+});
+
+describe("typing the amount in dollars", () => {
+  it("cleans dollar input to digits and two decimals", () => {
+    expect(cleanDollars("1,250.509")).toBe("1250.50");
+    expect(cleanDollars("$50")).toBe("50");
+    expect(cleanDollars(".5")).toBe("0.5");
+    expect(cleanDollars("007")).toBe("7");
+    expect(cleanDollars("1.2.3")).toBe("1.23");
+    expect(cleanDollars("")).toBe("");
+  });
+  it("turns dollars into whole naira at GoodCash's rate, and back", () => {
+    expect(nairaForDollars(50, 1486.14)).toBe(74307);
+    expect(nairaForDollars(0, 1486.14)).toBe(0);
+    expect(nairaForDollars(50, null)).toBe(0);
+    expect(dollarsForNaira(74307, 1486.14)).toBe("50");
+    expect(dollarsForNaira(100000, 1486.14)).toBe("67.29");
+    expect(dollarsForNaira(5000, null)).toBe("");
+  });
+  it("states the limits in dollars, with the naira beside them", () => {
+    expect(dollarProblem(500, 1486.14)).toBe("The smallest amount is about $0.68 (₦1,000).");
+    expect(dollarProblem(3_000_000, 1486.14)).toBe("The most at once is about $1,345.76 (₦2,000,000).");
+    expect(dollarProblem(74307, 1486.14)).toBeNull();
+  });
+  it("groups thousands and keeps typed decimals", () => {
+    expect(groupDollars("1250.5")).toBe("1,250.5");
+    expect(groupDollars("1250.")).toBe("1,250.");
+    expect(groupDollars("12")).toBe("12");
   });
 });
 

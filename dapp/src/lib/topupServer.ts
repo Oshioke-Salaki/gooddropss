@@ -50,6 +50,22 @@ export async function quoteTopUp(amountNaira: number, asset: TopUpAsset): Promis
   return { ok: true, data: q, status: 200 };
 }
 
+// ── GoodCash's naira-per-dollar rate (for typing the amount in dollars) ──────
+
+const RATE_TTL_MS = 5 * 60_000;
+let rateCache: { at: number; rate: number } | null = null;
+
+/** GoodCash's own naira per dollar, read from a withdrawal price (the only place
+ *  their API gives it), cached for 5 minutes. Null when it can't be read. */
+export async function nairaPerDollar(): Promise<number | null> {
+  if (rateCache && Date.now() - rateCache.at < RATE_TTL_MS) return rateCache.rate;
+  const r = await gc<{ nairaPerDollar?: unknown }>("/v1/quote?amountG=100000", { timeoutMs: 8_000 });
+  const rate = r.ok ? Number(r.data?.nairaPerDollar) : NaN;
+  if (!(rate > 100 && rate < 100_000)) return rateCache?.rate ?? null; // keep the last good one
+  rateCache = { at: Date.now(), rate };
+  return rate;
+}
+
 // ── Records ───────────────────────────────────────────────────────────────────
 
 async function getRecord(s: Store, id: string): Promise<TopUpRecord | null> {

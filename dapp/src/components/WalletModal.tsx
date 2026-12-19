@@ -23,6 +23,7 @@ import { Avatar } from "@/components/Avatar";
 import { SendGModal } from "@/components/SendGModal";
 import { CashOutPanel } from "@/components/cashout/CashOutPanel";
 import { TopUpPanel } from "@/components/topup/TopUpPanel";
+import { WalletActions } from "@/components/wallet/WalletActions";
 import { topUpKey } from "@/lib/topup";
 import { getWithdrawAvailability, getWithdrawInfo, peekWithdrawInfo } from "@/lib/withdrawInfo";
 import { getStreak, peekStreak } from "@/lib/streakCache";
@@ -49,7 +50,6 @@ function Skeleton({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded-full bg-line ${className}`} />;
 }
 
-const ACTION = "h-12 min-w-0 px-2 rounded-full flex items-center justify-center gap-1.5 min-[400px]:gap-2 text-[14px]/none min-[400px]:text-[15px]/none whitespace-nowrap cursor-pointer transition-[transform,background-color] duration-150 active:scale-[0.97]";
 
 export function WalletModal({
   address,
@@ -470,38 +470,17 @@ export function WalletModal({
           </div>
 
           {/* ── Actions ──────────────────────────────────────────────────────── */}
-          {/* Add money sits between Send and Withdraw when GoodCash top-ups are on
-              (our publishable key is set) for someone in Nigeria. */}
-          <div className={`grid gap-2 ${cashOutOn ? (topUpOn ? "grid-cols-3" : "grid-cols-2") : "grid-cols-1"}`}>
-            <button
-              onClick={() => setSendOpen((v) => !v)}
-              aria-pressed={side === "send"}
-              className={`${ACTION} text-heading ${side === "send" ? "bg-[#E6E6E6]" : "bg-surface hover:bg-[#ECECEC]"}`}
-            >
-              <Send className="w-4 h-4 shrink-0" />
-              Send
-            </button>
-            {cashOutOn && topUpOn && (
-              <button
-                onClick={() => setSide((v) => (v === "topup" ? null : "topup"))}
-                aria-pressed={side === "topup"}
-                className={`${ACTION} text-brand ${side === "topup" ? "bg-[#DADAF8]" : "bg-brand-soft hover:bg-[#DFDFFA]"}`}
-              >
-                <Plus className="w-4 h-4 shrink-0" strokeWidth={2.25} />
-                Add money
-              </button>
-            )}
-            {cashOutOn && (
-              <button
-                onClick={() => setSide((v) => (v === "cashout" ? null : "cashout"))}
-                aria-pressed={side === "cashout"}
-                className={`${ACTION} text-white ${side === "cashout" ? "bg-brand/85" : "bg-brand hover:bg-brand/90"}`}
-              >
-                <Landmark className="w-4 h-4 shrink-0" />
-                Withdraw
-              </button>
-            )}
-          </div>
+          {/* Round icon buttons; one shows its name, pointing at another grows it
+              (components/wallet/WalletActions). Add money sits between Send and
+              Withdraw when GoodCash top-ups are on for someone in Nigeria. */}
+          <WalletActions
+            featured={topUpOn ? "topup" : "cashout"}
+            actions={[
+              { id: "send", label: "Send", Icon: Send, tone: "neutral", pressed: side === "send", onClick: () => setSendOpen((v) => !v) },
+              ...(cashOutOn && topUpOn ? [{ id: "topup", label: "Add money", Icon: Plus, tone: "soft" as const, pressed: side === "topup", onClick: () => setSide((v) => (v === "topup" ? null : "topup")) }] : []),
+              ...(cashOutOn ? [{ id: "cashout", label: "Withdraw", Icon: Landmark, tone: "solid" as const, pressed: side === "cashout", onClick: () => setSide((v) => (v === "cashout" ? null : "cashout")) }] : []),
+            ]}
+          />
 
           {/* ── Details: hairline rows, no boxes ─────────────────────────────── */}
           <div className="border-t border-line divide-y divide-line -mb-2">
