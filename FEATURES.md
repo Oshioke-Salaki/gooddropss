@@ -1133,7 +1133,9 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
     `topup.paid_in`, `topup.delivered`, `topup.failed`; totals count once, on
     delivery.
   - Hidden until `NEXT_PUBLIC_GOODCASH_PK` (a `gc_pk_live_` key) is set and its
-    mode matches the secret key. GoodCash must allow https://www.gooddrops.xyz.
+    mode matches the secret key. Live on 19 Dec: key set on Vercel, and GoodCash
+    lists both https://gooddrops.xyz and https://www.gooddrops.xyz (their check is
+    an exact match). A new key needs a rebuild (NEXT_PUBLIC values are baked in).
 - **Pay a GoodSpot in naira.** In Nigeria the pay sheet has a ₦ / G$ switch
   (naira by default, choice remembered). A naira amount is turned into whole
   G$ at the live rate and sent as the same free G$ payment as before

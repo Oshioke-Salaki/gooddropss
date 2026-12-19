@@ -147,6 +147,11 @@ export function topUpFromEvent(e: WidgetEvent): TopUpView | null {
 /**
  * Our GoodCash PUBLISHABLE key (gc_pk_…, public by design), which GoodCash's
  * panel needs. Add money is offered only when it is set.
+ *
+ * Live since 19 Dec 2026 (set on Vercel). GoodCash stores keys only as hashes, so
+ * a lost key can't be looked up: they issue a new one (partners.mjs rotate --kind pk),
+ * which leaves the secret key and all history alone. Their allowed-site check is an
+ * exact match, so both https://gooddrops.xyz and https://www.gooddrops.xyz are listed.
  */
 export function topUpKey(env: string | undefined = process.env.NEXT_PUBLIC_GOODCASH_PK): string | null {
   const k = env?.trim();
