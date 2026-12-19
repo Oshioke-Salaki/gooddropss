@@ -150,6 +150,15 @@ describe("server records (test mode keeps them in memory)", () => {
     expect(await m.usedTodayWei(s, "0xr2")).toBe(0n);
   });
 
+  it("lets a webhook retry through after a failed attempt, and still drops true duplicates", async () => {
+    const m = await import("@/lib/goodcashServer");
+    const s = m.store()!;
+    expect(await m.firstSight(s, "evt_r")).toBe(true);
+    expect(await m.firstSight(s, "evt_r")).toBe(false); // a plain duplicate
+    await m.forgetEvent(s, "evt_r"); // what the webhook does when saving fails
+    expect(await m.firstSight(s, "evt_r")).toBe(true); // GoodCash's retry is handled
+  });
+
   it("ignores cash outs that aren't ours", async () => {
     const m = await import("@/lib/goodcashServer");
     const s = m.store()!;

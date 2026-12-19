@@ -28,9 +28,12 @@ export function shortAddr(addr: string): string {
 }
 
 // G$ → USD rate. Configurable so it can track the real oracle price without a
-// code change; falls back to a conservative default when unset.
+// code change. Default checked 19 Dec 2026 against two real prices: a GoodCash
+// top-up quote (₦5,000 → 28,915 G$ at ₦1,488 per dollar, about $0.000116) and a
+// returned withdrawal (6,534 G$ → 0.707 dollars after GoodDollar's 10%). The
+// old default, 0.0000117, was ten times too low.
 const GDOLLAR_USD_RATE = Number(
-  process.env.NEXT_PUBLIC_GDOLLAR_USD ?? "0.0000117",
+  process.env.NEXT_PUBLIC_GDOLLAR_USD ?? "0.000115",
 );
 
 /** USD value of a G$ (wei) amount as a number. */

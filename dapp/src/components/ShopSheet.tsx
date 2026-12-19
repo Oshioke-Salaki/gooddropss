@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSponsoredWrite } from "@/lib/useSponsoredWrite";
 import { useAuth } from "@/hooks/useAuth";
 import { parseUnits, WaitForTransactionReceiptTimeoutError, type Hex } from "viem";
@@ -22,6 +22,8 @@ import { track } from "@/lib/analytics";
 import { isSpotActive } from "@/lib/spotStatus";
 // How close a customer must be to pay (shared with "Spend it nearby").
 import { PAY_RADIUS_M } from "@/lib/spendNearby";
+import { getWithdrawInfo, nairaFor, peekWithdrawInfo } from "@/lib/withdrawInfo";
+import { cleanNairaInput, gForNaira, groupNaira, loadPayUnit, savePayUnit, type PayUnit } from "@/lib/shopPrice";
 
 
 /** "2685" → "2.7km", "640" → "640m" — distances read better at a glance. */
@@ -67,7 +69,44 @@ function ShopSheetBody({
   const { balance } = useGoodDollarProfile();
   const { writeContractAsync } = useSponsoredWrite();
 
-  const [amount, setAmount] = useState("");
+  // What they typed, in `unit`. People in Nigeria can type the price in naira:
+  // we send the G$ the shop would turn back into that naira (lib/shopPrice).
+  const [input, setInput] = useState("");
+  const [nairaPerG, setNairaPerG] = useState<number | null>(() => peekWithdrawInfo()?.nairaPerG ?? null);
+  const [inNigeria, setInNigeria] = useState(() => peekWithdrawInfo()?.inNigeria ?? false);
+  const [unitPref, setUnitPref] = useState<PayUnit>("g");
+  useEffect(() => {
+    let cancelled = false;
+    getWithdrawInfo().then((i) => {
+      if (cancelled) return;
+      setNairaPerG(i.nairaPerG);
+      setInNigeria(i.inNigeria);
+      setUnitPref(loadPayUnit(i.inNigeria));
+    });
+    return () => { cancelled = true; };
+  }, []);
+  // Naira only when we know today's rate; otherwise G$, whatever they chose.
+  const nairaOn = inNigeria && !!nairaPerG;
+  const unit: PayUnit = nairaOn ? unitPref : "g";
+  const amount = unit === "ngn" ? gForNaira(Number(input || 0), nairaPerG) : input;
+  // If the unit changes without them choosing it (the rate arrives late, or goes away),
+  // the number they typed would silently mean something else: clear it instead.
+  const chosenUnit = useRef<PayUnit>(unit);
+  useEffect(() => {
+    if (chosenUnit.current !== unit) { chosenUnit.current = unit; setInput(""); }
+  }, [unit]);
+  const setAmount = setInput;
+  const switchUnit = () => {
+    if (!nairaOn || status !== "idle" && status !== "error") return;
+    const next: PayUnit = unit === "g" ? "ngn" : "g";
+    // Same money, shown the other way.
+    const g = Number(amount || 0);
+    setInput(g > 0 ? (next === "ngn" ? String(nairaFor(g, nairaPerG!)) : amount) : "");
+    chosenUnit.current = next; // their choice: keep the converted amount
+    setUnitPref(next);
+    savePayUnit(next);
+    track("shop_pay_unit", { unit: next });
+  };
   const [status, setStatus] = useState<PayStatus>("idle");
   const [errMsg, setErrMsg] = useState("");
   const [paidTx, setPaidTx] = useState("");
@@ -165,6 +204,7 @@ function ShopSheetBody({
     : !inRange ? "Get closer to pay"
     : amountWei === 0n ? "Enter an amount"
     : insufficient ? "Not enough G$"
+    : unit === "ngn" ? `Pay ₦${groupNaira(input)}`
     : `Pay ${amount} G$`;
 
   return (
@@ -302,22 +342,43 @@ function ShopSheetBody({
             {/* ── Amount ───────────────────────────────────────────────────── */}
             <div>
               <label className="relative block">
-                <span className="sr-only">Amount to pay in G$</span>
+                <span className="sr-only">{unit === "ngn" ? "Amount to pay in naira" : "Amount to pay in G$"}</span>
+                {unit === "ngn" && (
+                  <span aria-hidden className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-base/none text-heading">₦</span>
+                )}
                 <input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
+                  type="text"
+                  inputMode={unit === "ngn" ? "numeric" : "decimal"}
+                  autoComplete="off"
                   placeholder="0"
-                  value={amount}
+                  value={unit === "ngn" ? groupNaira(input) : input}
                   disabled={status === "paying"}
-                  onChange={(e) => { setAmount(e.target.value); if (status === "error") { setStatus("idle"); setErrMsg(""); } }}
-                  className="w-full h-12 rounded-full bg-surface pl-5 pr-14 text-base/none text-heading
+                  onChange={(e) => {
+                    const v = unit === "ngn" ? cleanNairaInput(e.target.value) : e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+                    setInput(v);
+                    if (status === "error") { setStatus("idle"); setErrMsg(""); }
+                  }}
+                  className={`w-full h-12 rounded-full bg-surface ${unit === "ngn" ? "pl-9" : "pl-5"} ${nairaOn ? "pr-[104px]" : "pr-14"} text-base/none text-heading tabular-nums
                     placeholder:text-nav-muted border border-transparent outline-none
-                    motion-safe:transition-colors focus:border-brand disabled:opacity-60"
+                    motion-safe:transition-colors focus:border-brand disabled:opacity-60`}
                 />
-                <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-base/none text-nav-muted">
-                  G$
-                </span>
+                {nairaOn ? (
+                  /* Type in naira or G$: a two-way switch inside the field. */
+                  <span role="group" aria-label="Type the amount in" className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 p-0.5 rounded-full bg-white flex items-center">
+                    {(["ngn", "g"] as const).map((u) => (
+                      <button key={u} type="button" aria-pressed={unit === u} disabled={status === "paying"}
+                        onClick={() => { if (unit !== u) switchUnit(); }}
+                        className={`h-8 min-w-11 px-2.5 rounded-full text-[13px]/none cursor-pointer motion-safe:transition-colors
+                          ${unit === u ? "bg-brand text-white" : "text-nav-muted hover:text-heading"}`}>
+                        {u === "ngn" ? "₦" : "G$"}
+                      </button>
+                    ))}
+                  </span>
+                ) : (
+                  <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-base/none text-nav-muted">
+                    G$
+                  </span>
+                )}
               </label>
               <p
                 role="status"
@@ -329,7 +390,9 @@ function ShopSheetBody({
                 <span className="truncate">
                   {errMsg ? errMsg : insufficient ? "Not enough G$" : `Balance: ${balance === 0n ? "0" : formatG$(balance)} G$`}
                 </span>
-                {!errMsg && usd && <span className="shrink-0">{usd}</span>}
+                {!errMsg && (unit === "ngn"
+                  ? amount && <span className="shrink-0 tabular-nums text-heading">{Number(amount).toLocaleString("en-US")} G$</span>
+                  : usd && <span className="shrink-0">{usd}</span>)}
               </p>
             </div>
             </>

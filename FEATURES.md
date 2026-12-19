@@ -1115,6 +1115,40 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
 - **Three partners fit one row.** With three, the doors sit three across with
   the logo above the name, so nothing is cut off on a 360px phone.
 
+### Add money with naira, pay GoodSpots in naira, admin tidy-up (19 Dec)
+
+- **Add money (GoodCash top-ups).** Wallet has a third action, "Add money",
+  for people in Nigeria. They type a naira amount (₦1,000 to ₦2,000,000, chips
+  for 1k/2k/5k/10k), see a live quote ("about X G$, at least Y"), then pay
+  inside GoodCash's own panel (bank transfer; GoodCash handles identity and
+  bank details, we never collect them). A tracker follows the payment: waiting
+  for your transfer, naira received, G$ arrived (confetti and a count-up).
+  Status never moves backwards; polling slows after 3 minutes and stops after
+  2 hours. Recent top-ups list under the form.
+  - Files: `lib/topup.ts` (shared rules), `lib/topupServer.ts` (quote cache,
+    tracking, Redis `gd:topup:*`), `lib/goodcashWidget.ts` (widget.js >= 0.4.0),
+    `hooks/useTopUp.ts`, `components/topup/*`, `api/topup`, `api/topup/quote`.
+  - A top-up is only stored for the wallet it pays into (checked against
+    GoodCash, partnerRef `gd:<wallet>`). The GoodCash webhook now also handles
+    `topup.paid_in`, `topup.delivered`, `topup.failed`; totals count once, on
+    delivery.
+  - Hidden until `NEXT_PUBLIC_GOODCASH_PK` (a `gc_pk_live_` key) is set and its
+    mode matches the secret key. GoodCash must allow https://www.gooddrops.xyz.
+- **Pay a GoodSpot in naira.** In Nigeria the pay sheet has a ₦ / G$ switch
+  (naira by default, choice remembered). A naira amount is turned into whole
+  G$ at the live rate and sent as the same free G$ payment as before
+  (`lib/shopPrice.ts`).
+- **Dollar figures fixed.** The default G$ to dollar rate was ten times too
+  low (0.0000117); it is now 0.000115, so every "about $" in the app moved.
+  `NEXT_PUBLIC_GDOLLAR_USD` still overrides it.
+- **Admin "Money in & out"** (was Withdrawals): money added with naira (total,
+  top-ups, people, average, recent with receipts) above withdrawals to bank.
+- **Admin sidebar in groups.** Analytics, then Money, Map, Businesses, Players,
+  System. Each group folds (remembered; the group you are in always stays
+  open and a folded group still shows its waiting count). The whole sidebar
+  slims to an icon rail with the Collapse button or the `[` key. The phone
+  menu shows the same groups.
+
 ## 31. Build your hunter: the avatar studio
 
 **More options (later on 12 Dec).** Dyed hair and beards (platinum, pink,

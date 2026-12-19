@@ -108,7 +108,7 @@ export interface GcCashOut {
 
 // ── Storage: Redis when live, memory when testing ─────────────────────────────
 
-interface Store {
+export interface Store {
   get(k: string): Promise<string | null>;
   set(k: string, v: string, opt?: { nx?: boolean; ex?: number }): Promise<boolean>;
   del(k: string): Promise<void>;
@@ -312,6 +312,12 @@ export async function totals(s: Store, recentN = 50): Promise<Totals> {
 /** True the first time we see this webhook event id. */
 export async function firstSight(s: Store, eventId: string): Promise<boolean> {
   return s.set(K.event(eventId), "1", { nx: true, ex: 30 * 86_400 });
+}
+
+/** Undo firstSight when handling failed, so GoodCash's retry is processed instead of
+ *  dropped as a duplicate. Safe: the sync functions have their own count-once guards. */
+export async function forgetEvent(s: Store, eventId: string): Promise<void> {
+  await s.del(K.event(eventId));
 }
 
 // ── Webhook signatures ────────────────────────────────────────────────────────

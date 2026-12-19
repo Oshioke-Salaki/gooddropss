@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Landmark } from "lucide-react";
 import { formatNaira } from "@/lib/goodcash";
 import { Button, Card, EmptyState, Hint, SectionTitle, Stat, Tag } from "./ui";
+import { loadMoney } from "./moneyData";
 
 interface Health { mode: "live" | "test"; partnerName: string | null; partnerFeePercent: number | null; webhookUrl: string | null; webhookReady: boolean }
 interface Data { configured: boolean; paused?: boolean; mode?: "live" | "test"; count?: number; g?: number; naira?: number; people?: number; health?: Health; error?: string }
@@ -20,8 +21,7 @@ export function CashOutsCard() {
   const [err, setErr] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [hookMsg, setHookMsg] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
-  const load = () => fetch("/api/admin/cashouts")
-    .then(async (r) => { if (!r.ok) throw new Error(); return r.json(); })
+  const load = (force = false) => loadMoney<Data>(force)
     .then(setData)
     .catch(() => setErr("Couldn't load withdrawals. Refresh to try again."));
   useEffect(() => { void load(); }, []);
@@ -37,7 +37,7 @@ export function CashOutsCard() {
         setHookMsg({ text: "Connected. GoodCash will now tell us the moment each bank is paid.", tone: "ok" });
       } else {
         setHookMsg({ text: d.error ?? "Couldn't connect. Try again.", tone: "bad" });
-        await load();
+        await load(true);
       }
     } finally { setConnecting(false); }
   };
@@ -62,6 +62,7 @@ export function CashOutsCard() {
   const loading = !data && !err;
   return (
     <Card className="mb-6">
+      <SectionTitle className="mb-2">Withdrawals to bank</SectionTitle>
       <p className="text-sm/[145%] text-nav-muted mb-5">
         Valued in naira at the moment of each withdrawal. Counted once GoodCash confirms the bank was paid.
       </p>

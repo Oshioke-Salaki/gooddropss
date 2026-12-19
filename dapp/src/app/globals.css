@@ -466,3 +466,38 @@
     font-size: 16px;
   }
 }
+
+/* ── Add money (GoodCash top-up) ─────────────────────────────────────────────
+   GoodCash's panel is a frame inside our sheet: fill the box we give it. */
+.gc-host iframe {
+  width: 100% !important;
+  max-width: none !important;
+  height: min(680px, calc(100dvh - 190px)) !important;
+  border-radius: 20px !important;
+  display: block;
+}
+/* Loading placeholder: a soft light sweep. */
+@keyframes tu-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.tu-shimmer {
+  background: linear-gradient(100deg, #F3F3F3 30%, #FAFAFA 50%, #F3F3F3 70%);
+  background-size: 200% 100%;
+  animation: tu-shimmer 1.3s linear infinite;
+}
+/* A new figure slides up into place when the quote changes. */
+@keyframes tu-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tu-rise { animation: tu-rise .32s cubic-bezier(.2,.8,.2,1) both; }
+/* The live step's dot breathes. */
+@keyframes tu-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(39,39,226,.28); } 50% { box-shadow: 0 0 0 7px rgba(39,39,226,0); } }
+.tu-breathe { animation: tu-breathe 1.8s ease-in-out infinite; }
+/* Coins falling into the wallet once the G$ lands. */
+@keyframes tu-coin-drop {
+  0%   { transform: translate(var(--x), -46px) rotate(var(--r)); opacity: 0; }
+  20%  { opacity: 1; }
+  80%  { transform: translate(calc(var(--x) * .2), 6px) rotate(0deg); opacity: 1; }
+  100% { transform: translate(0, 12px) scale(.6); opacity: 0; }
+}
+.tu-coin { animation: tu-coin-drop 1.1s cubic-bezier(.3,.7,.4,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .tu-shimmer, .tu-rise, .tu-breathe, .tu-coin { animation: none; }
+  .tu-coin { opacity: 0; }
+}

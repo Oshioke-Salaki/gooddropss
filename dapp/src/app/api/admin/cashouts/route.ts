@@ -4,22 +4,37 @@ import { getRedis } from "@/lib/redis";
 import { isOwnerAddress } from "@/lib/admins";
 import { sessionAddress } from "@/lib/walletSession";
 import { cashOutHealth, cashOutPaused, connectWebhook, gcConfig, setCashOutPaused, store, totals } from "@/lib/goodcashServer";
+import { topUpEnabled, topUpTotals } from "@/lib/topupServer";
+import { keyMode, topUpKey } from "@/lib/topup";
 
 export const runtime = "nodejs";
 
 const WEBHOOK_URL = "https://www.gooddrops.xyz/api/goodcash/webhook";
 
 // GET /api/admin/cashouts[?all=1] → the central cash-out figure (everything our users have
-// cashed out, in G$ and in naira at the time of each cash out) plus a health check.
+// cashed out, in G$ and in naira at the time of each cash out), money added with naira
+// (GoodCash top-ups), plus a health check.
 export async function GET(req: NextRequest) {
   const denied = await ownerOnly();
   if (denied) return denied;
   const cfg = gcConfig();
   const s = store();
   if (!cfg || !s) return NextResponse.json({ configured: false });
-  const [t, health, paused] = await Promise.all([totals(s, new URL(req.url).searchParams.get("all") === "1" ? 5000 : 50), cashOutHealth(), cashOutPaused()]);
-  const recent = await withUsernames(t.recent);
-  return NextResponse.json({ configured: true, mode: cfg.mode, paused, ...t, recent, health }, { headers: { "Cache-Control": "private, no-store" } });
+  const all = new URL(req.url).searchParams.get("all") === "1";
+  const [t, health, paused, tu] = await Promise.all([totals(s, all ? 5000 : 50), cashOutHealth(), cashOutPaused(), topUpTotals(s, all ? 2000 : 50).catch((e) => {
+    // Top-up figures are extra: if they can't load, the withdrawal figures still must.
+    console.error("[admin cashouts] top-ups", e);
+    return { count: 0, naira: 0, people: 0, recent: [] };
+  })]);
+  const [recent, topUpRecent] = await Promise.all([withUsernames(t.recent), withUsernames(tu.recent.map((r) => ({ ...r, root: r.wallet })))]);
+  // Add money (naira in): on only with our publishable key in the same mode as the secret key.
+  const pk = topUpKey();
+  const topUps = {
+    ...tu, recent: topUpRecent,
+    enabled: topUpEnabled(),
+    why: topUpEnabled() ? null : !pk ? "missing_key" : keyMode(pk) !== cfg.mode ? "mode_mismatch" : "off",
+  };
+  return NextResponse.json({ configured: true, mode: cfg.mode, paused, ...t, recent, health, topUps }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 // POST /api/admin/cashouts { action: "connect-webhook" } → register our webhook

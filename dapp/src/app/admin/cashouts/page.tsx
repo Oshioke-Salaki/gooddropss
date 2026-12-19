@@ -4,16 +4,18 @@ import { Lock, ShieldCheck } from "lucide-react";
 import { AdminGate, AdminPage, Button, Card, Hint } from "@/components/admin/ui";
 import { CashOutsCard } from "@/components/admin/CashOutsCard";
 import { WithdrawalHistory } from "@/components/admin/WithdrawalHistory";
+import { TopUpsCard } from "@/components/admin/TopUpsCard";
 import { isOwnerAddress } from "@/lib/admins";
 import { useWalletSession } from "@/hooks/useWalletSession";
 
-// Withdrawals are the owner's alone. Other admins see a lock; the owner confirms
+// Money in & out: naira in (Add money, GoodCash top-ups) and G$ out to banks
+// (withdrawals). The owner's alone. Other admins see a lock; the owner confirms
 // their wallet once (a 30-day session), because the server only hands out this
 // data to a browser that has proven it holds the owner wallet.
 export default function CashOutsPage() {
   return (
     <AdminGate>
-      <AdminPage title="Withdrawals" subtitle="G$ our users have turned into naira in their own bank accounts, through GoodCash.">
+      <AdminPage title="Money in & out" subtitle="Naira people turned into G$, and G$ they turned into naira in their own bank accounts, through GoodCash.">
         <OwnerOnly />
       </AdminPage>
     </AdminGate>
@@ -28,14 +30,14 @@ function OwnerOnly() {
   if (!owner) {
     return (
       <Notice icon={<Lock className="w-6 h-6" strokeWidth={1.75} />} title="Only the owner can see this"
-        body="Withdrawals are visible to the GoodDrops owner wallet only." />
+        body="Money in & out is visible to the GoodDrops owner wallet only." />
     );
   }
   if (checking) return null;
   if (!verified) {
     return (
       <Notice icon={<ShieldCheck className="w-6 h-6" strokeWidth={1.75} />} title="Confirm it's you"
-        body="Sign once with your wallet to open withdrawals on this device. It stays open for 30 days.">
+        body="Sign once with your wallet to open this page on this device. It stays open for 30 days.">
         <Button variant="primary" busy={verifying} onClick={() => void verify()}>{verifying ? "Check your wallet…" : "Confirm with wallet"}</Button>
         <Hint text={error} tone="bad" />
       </Notice>
@@ -43,6 +45,7 @@ function OwnerOnly() {
   }
   return (
     <>
+      <TopUpsCard />
       <CashOutsCard />
       <WithdrawalHistory />
     </>

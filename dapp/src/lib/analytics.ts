@@ -55,6 +55,13 @@ type Events = {
   tx_sponsor_fallback: { fn: string };
   cashout_opened: Record<string, never>;
   cashout_unit: { unit: "g" | "usd" };
+  topup_sheet_opened: Record<string, never>;
+  shop_pay_unit: { unit: "g" | "ngn" };
+  topup_preset: { amount: number };
+  topup_opened: { amount: number; asset: string };
+  topup_created: { amount: number; asset: string };
+  topup_delivered: Record<string, never>;
+  topup_back: Record<string, never>;
   cashout_started: { amountG: number };
   cashout_sent: { amountG: number };
   cashout_paid: { amountG: number };

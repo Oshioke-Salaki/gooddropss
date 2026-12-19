@@ -15,12 +15,15 @@ import {
   Send,
   Landmark,
   ShieldCheck,
+  Plus,
 } from "lucide-react";
 import { useGoodDollarProfile } from "@/hooks/useGoodDollarProfile";
 import { useProfile, invalidateProfile } from "@/hooks/useProfile";
 import { Avatar } from "@/components/Avatar";
 import { SendGModal } from "@/components/SendGModal";
 import { CashOutPanel } from "@/components/cashout/CashOutPanel";
+import { TopUpPanel } from "@/components/topup/TopUpPanel";
+import { topUpKey } from "@/lib/topup";
 import { getWithdrawAvailability, getWithdrawInfo, peekWithdrawInfo } from "@/lib/withdrawInfo";
 import { getStreak, peekStreak } from "@/lib/streakCache";
 import { useRouter } from "next/navigation";
@@ -46,6 +49,8 @@ function Skeleton({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded-full bg-line ${className}`} />;
 }
 
+const ACTION = "h-12 min-w-0 px-2 rounded-full flex items-center justify-center gap-1.5 min-[400px]:gap-2 text-[14px]/none min-[400px]:text-[15px]/none whitespace-nowrap cursor-pointer transition-[transform,background-color] duration-150 active:scale-[0.97]";
+
 export function WalletModal({
   address,
   isVerified,
@@ -61,8 +66,8 @@ export function WalletModal({
   >("idle");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  // One side panel at a time: Send G$ or Cash out.
-  const [side, setSide] = useState<null | "send" | "cashout">(null);
+  // One side panel at a time: Send G$, Add money or Cash out.
+  const [side, setSide] = useState<null | "send" | "cashout" | "topup">(null);
   const sendOpen = side !== null;
   const setSendOpen = (v: boolean | ((x: boolean) => boolean)) =>
     setSide((cur) => ((typeof v === "function" ? v(cur === "send") : v) ? "send" : null));
@@ -72,6 +77,8 @@ export function WalletModal({
   const [cashOutOn, setCashOutOn] = useState(() => !!peekWithdrawInfo()?.enabled);
   const [inNigeria, setInNigeria] = useState(() => peekWithdrawInfo()?.inNigeria ?? true);
   const [nairaPerG, setNairaPerG] = useState<number | null>(() => peekWithdrawInfo()?.nairaPerG ?? null);
+  // Add money (GoodCash top-ups): needs our publishable key, and pays from a Nigerian bank.
+  const topUpOn = !!topUpKey() && inNigeria;
   useEffect(() => {
     let cancelled = false;
     // Availability first (the Withdraw button), then the rate (the ₦ line).
@@ -277,7 +284,9 @@ export function WalletModal({
               lg:static lg:w-[400px] lg:max-w-[calc(100vw-24px)]"
             style={{ bottom: kbInset, transition: "bottom 0.12s ease-out" }}
           >
-            {side === "cashout" ? (
+            {side === "topup" ? (
+              <TopUpPanel address={address} available={inNigeria} onClose={() => setSide(null)} />
+            ) : side === "cashout" ? (
               <CashOutPanel
                 address={address}
                 balance={balance}
@@ -461,22 +470,34 @@ export function WalletModal({
           </div>
 
           {/* ── Actions ──────────────────────────────────────────────────────── */}
-          <div className={`grid gap-2 ${cashOutOn ? "grid-cols-2" : "grid-cols-1"}`}>
+          {/* Add money sits between Send and Withdraw when GoodCash top-ups are on
+              (our publishable key is set) for someone in Nigeria. */}
+          <div className={`grid gap-2 ${cashOutOn ? (topUpOn ? "grid-cols-3" : "grid-cols-2") : "grid-cols-1"}`}>
             <button
               onClick={() => setSendOpen((v) => !v)}
               aria-pressed={side === "send"}
-              className={`h-12 rounded-full flex items-center justify-center gap-2 text-[15px]/none text-heading cursor-pointer transition-[transform,background-color] duration-150 active:scale-[0.97] ${side === "send" ? "bg-[#E6E6E6]" : "bg-surface hover:bg-[#ECECEC]"}`}
+              className={`${ACTION} text-heading ${side === "send" ? "bg-[#E6E6E6]" : "bg-surface hover:bg-[#ECECEC]"}`}
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-4 h-4 shrink-0" />
               Send
             </button>
+            {cashOutOn && topUpOn && (
+              <button
+                onClick={() => setSide((v) => (v === "topup" ? null : "topup"))}
+                aria-pressed={side === "topup"}
+                className={`${ACTION} text-brand ${side === "topup" ? "bg-[#DADAF8]" : "bg-brand-soft hover:bg-[#DFDFFA]"}`}
+              >
+                <Plus className="w-4 h-4 shrink-0" strokeWidth={2.25} />
+                Add money
+              </button>
+            )}
             {cashOutOn && (
               <button
                 onClick={() => setSide((v) => (v === "cashout" ? null : "cashout"))}
                 aria-pressed={side === "cashout"}
-                className={`h-12 rounded-full flex items-center justify-center gap-2 text-[15px]/none text-white cursor-pointer transition-[transform,background-color] duration-150 active:scale-[0.97] ${side === "cashout" ? "bg-brand/85" : "bg-brand hover:bg-brand/90"}`}
+                className={`${ACTION} text-white ${side === "cashout" ? "bg-brand/85" : "bg-brand hover:bg-brand/90"}`}
               >
-                <Landmark className="w-4 h-4" />
+                <Landmark className="w-4 h-4 shrink-0" />
                 Withdraw
               </button>
             )}
