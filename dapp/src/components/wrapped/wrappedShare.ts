@@ -5,6 +5,7 @@
 // Phones hand the story image to the share sheet; computers open an X post
 // whose link unfurls into the card.
 import { copyText, prefersNativeShare } from "@/lib/share";
+import { wrappedPost } from "@/lib/wrapped/share";
 
 const SITE = "https://gooddrops.xyz";
 
@@ -33,7 +34,7 @@ export async function shareWrapped(
   { text, address, image, card }: { text: string; address: string; image: Blob | null; card?: string | null },
 ): Promise<"shared" | "opened" | "cancelled"> {
   const url = cardUrl(address, card);
-  const post = `${text} @gooddropss`;
+  const post = wrappedPost(text);
   if (image && prefersNativeShare()) {
     const file = new File([image], "gooddrops-wrapped.png", { type: "image/png" });
     try {

@@ -1695,7 +1695,7 @@ A story-style recap of each player's year at `/wrapped` (their own) and `/wrappe
 18. Summary.
 19. Rating (your own Wrapped only).
 
-Every card has its own Share button and a 1080x1920 image (`/wrapped/[address]/story-image?card=`). X gets a 1200x630 preview (`card-image`).
+Every card has its own Share button and a 1080x1920 image (`/wrapped/[address]/story-image?card=`). X gets a 1200x630 preview (`card-image`). Posts tag @gooddropss, @Celo and @gooddollarorg (`lib/wrapped/share.ts`).
 
 **The numbers** (`lib/wrapped/stats`, tested)
 - Each player is counted as one person (identity root), so linked wallets count together. The year is 1 Jan to 31 Dec.
