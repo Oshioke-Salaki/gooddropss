@@ -997,7 +997,7 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
 - **Every competition in one place.** `/competition` opens with "All competitions
   this season": points races, the referral race, the content competition, the
   feedback challenge and the hunt streak, each with its prize, a live status
-  ("Live, until 19 Dec", "Race 2 starts Sat 26 Dec", "Ended") and where to go.
+  ("Live, until 19 Dec", "Race 2 starts Mon 21 Dec", "Ended") and where to go.
   Points and referrals open their board below; the forms open their page. The
   dates live in `lib/seasonLineup.ts`.
 - **Feedback challenge (`/feedback`).** Six questions for verified players with a
@@ -1023,7 +1023,7 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
 - **Every state says what to do next.** The competition page:
   - retries its settings once, then shows "We couldn't load the competitions" with Try again, rather than guessing that nothing is running;
   - names the race on the points board ("Race 1 · 12 Dec to 20 Dec");
-  - during the 21 to 25 Dec break, says race 1 is over, counts down to race 2, gives the payday and says everyone starts from zero, then loads race 2 when it opens;
+  - during the short break before race 2 (brought forward from 26 Dec to Mon 21 Dec, 9 am WAT), says race 1 is over, counts down to race 2, gives the payday and says everyone starts from zero, then loads race 2 when it opens;
   - flags a board that couldn't refresh;
   - asks signed-in players who aren't verified to verify before they can score;
   - after the season, says it has finished and when the last prizes are paid.

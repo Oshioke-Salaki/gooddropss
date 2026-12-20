@@ -28,7 +28,7 @@ export const LINEUP: LineupItem[] = [
     blurb: "Top 10 in each race. Drop, find and bring friends to score.",
     windows: [
       { opens: OPEN, closes: wat(2026, 12, 21) - 1, label: "Race 1", paid: "Monday 21 December" },
-      { opens: wat(2026, 12, 26), closes: wat(2027, 1, 4) - 1, label: "Race 2", paid: "Monday 4 January" },
+      { opens: wat(2026, 12, 21, 9), closes: wat(2027, 1, 4) - 1, label: "Race 2", paid: "Monday 4 January" },
     ],
     to: { tab: "points" },
   },
