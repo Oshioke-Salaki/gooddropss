@@ -33,6 +33,7 @@ import { useUbiClaim } from "@/hooks/useUbiClaim";
 import { useIdentityStatus } from "@/hooks/useIdentityStatus";
 import { verificationCopy } from "@/lib/verificationCopy";
 import { WalletProgressRow } from "@/components/wallet/WalletProgressRow";
+import { WrappedWalletRow } from "@/components/wrapped/WrappedEntry";
 
 interface Props {
   address: `0x${string}`;
@@ -484,6 +485,9 @@ export function WalletModal({
 
           {/* ── Details: hairline rows, no boxes ─────────────────────────────── */}
           <div className="border-t border-line divide-y divide-line -mb-2">
+            {/* Wrapped, through January: the way back in after the popup is closed. */}
+            <WrappedWalletRow onOpen={onClose} />
+
             {/* Next badge and race place; opens the full panel on the profile. */}
             <WalletProgressRow address={address} onOpen={() => { onClose(); router.push("/me"); }} />
 

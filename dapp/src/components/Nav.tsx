@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAccount, useSwitchChain } from "wagmi";
 import { useAuth } from "@/hooks/useAuth";
 import { celo } from "viem/chains";
-import { Map, CalendarDays, Trophy, Gift, Store, Equal, X, ShieldCheck, RefreshCw, Clock, Ban } from "lucide-react";
+import { Map, CalendarDays, Trophy, Gift, Store, Equal, X, ShieldCheck, RefreshCw, Clock, Ban, PartyPopper } from "lucide-react";
 import dynamic from "next/dynamic";
 
 // The wallet (with Send and Withdraw) is a big piece that only shows after a
@@ -32,6 +32,7 @@ const links = [
   { href: "/events", label: "Events", Icon: CalendarDays },
   { href: "/leaderboard", label: "Rankings", Icon: Trophy },
   { href: "/competition", label: "Competition", Icon: Gift },
+  { href: "/wrapped", label: "Wrapped 2026", Icon: PartyPopper },
   { href: "/merchant", label: "For shops", Icon: Store },
 ];
 

@@ -218,4 +218,15 @@ export const keys = {
   valoraSteps:       (day: string)    => `gd:valora:steps:${day}`,
   // NX cooldown: one Flow State voter claim in flight per wallet.
   flowClaimRl:       (address: string) => `gd:flow:claim:${address.toLowerCase()}`,
+  // Wrapped (lib/wrapped/load): a person's year, its Claude-written words, and a daily cap on writing them.
+  wrappedStats:      (year: number, root: string) => `gd:wrapped:${year}:stats:${root.toLowerCase()}`,
+  wrappedWords:      (year: number, root: string) => `gd:wrapped:${year}:words:${root.toLowerCase()}`,
+  wrappedWritten:    (day: string)    => `gd:wrapped:written:${day}`,
+  // Wrapped reach (lib/wrapped/track): opens, who opened their own, who reached the end,
+  // shares, opens per day, and one rating per wallet.
+  wrappedCount:      (year: number)   => `gd:wrapped:${year}:count`,
+  wrappedOpeners:    (year: number)   => `gd:wrapped:${year}:openers`,
+  wrappedFinishers:  (year: number)   => `gd:wrapped:${year}:finishers`,
+  wrappedDays:       (year: number)   => `gd:wrapped:${year}:days`,
+  wrappedFeedback:   (year: number)   => `gd:wrapped:${year}:feedback`,
 };

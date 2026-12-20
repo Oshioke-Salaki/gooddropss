@@ -309,6 +309,11 @@ export async function totals(s: Store, recentN = 50): Promise<Totals> {
   };
 }
 
+/** Every paid cash out on record (newest first; the log keeps the last 5000). */
+export async function paidRecords(s: Store): Promise<PaidRecord[]> {
+  return (await s.lrange(K.paidLog(), 5000)).flatMap((r) => { try { return [JSON.parse(r) as PaidRecord]; } catch { return []; } });
+}
+
 /** True the first time we see this webhook event id. */
 export async function firstSight(s: Store, eventId: string): Promise<boolean> {
   return s.set(K.event(eventId), "1", { nx: true, ex: 30 * 86_400 });

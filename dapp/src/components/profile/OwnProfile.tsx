@@ -19,6 +19,7 @@ import { EditProfileModal } from "./EditProfileModal";
 import { InviteQrSheet } from "./InviteQrSheet";
 import { FlexOnX } from "./FlexOnX";
 import { ProgressPanel } from "./ProgressPanel";
+import { WrappedProfileCard } from "@/components/wrapped/WrappedEntry";
 import { InvitedBySheet } from "@/components/referral/InviteSheets";
 import { WaitingNote, MyInviteNote } from "./ReferralNotes";
 import { useReferral } from "@/hooks/useReferral";
@@ -145,6 +146,9 @@ export function OwnProfile({ address }: { address: string }) {
           {shareButton("")}
         </div>
       </div>
+
+      {/* Wrapped, through January. */}
+      <WrappedProfileCard />
 
       {/* Verification, streak, this race, what you've found, and the next badge. */}
       <div className="mb-6">

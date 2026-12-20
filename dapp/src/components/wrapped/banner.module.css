@@ -1,0 +1,77 @@
+/* Ways into Wrapped: the dark card on the profile and the small fan icon in
+   the wallet row. */
+
+.banner {
+  pointer-events: auto;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 14px 10px 12px;
+  gap: 14px;
+  border-radius: 24px;
+  background: #160f3a;
+  color: #fff;
+  text-decoration: none;
+  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  box-shadow: 0 10px 30px rgb(14 11 61 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.banner:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgb(14 11 61 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.banner:active { transform: scale(0.98); }
+.banner:focus-visible { outline: 3px solid #c6f432; outline-offset: 3px; }
+
+.fan { position: relative; width: 64px; height: 48px; flex-shrink: 0; }
+.card {
+  position: absolute;
+  top: 2px;
+  left: 18px;
+  width: 27px;
+  height: 44px;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 5px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  transition: rotate 300ms ease, translate 300ms ease;
+}
+.card i { display: block; height: 3px; border-radius: 3px; background: currentColor; opacity: 0.75; }
+.card i:last-child { width: 60%; }
+.card b { font-size: 8px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; margin-bottom: auto; }
+.c1 { background: #ff4fa3; color: #160f3a; rotate: -16deg; translate: -14px 2px; }
+.c2 { background: #ff9a1f; color: #160f3a; rotate: -4deg; translate: -4px 0; }
+.c3 { background: #c6f432; color: #160f3a; rotate: 10deg; translate: 8px 1px; }
+.banner:hover .c1 { rotate: -22deg; translate: -18px 2px; }
+.banner:hover .c3 { rotate: 16deg; translate: 12px 1px; }
+
+.text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.label { font-size: 12px; font-weight: 700; color: #c6f432; line-height: 1.1; }
+.title { font-size: 18px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.go { width: 40px; height: 40px; border-radius: 50%; background: #c6f432; color: #160f3a; display: grid; place-items: center; flex-shrink: 0; transition: transform 180ms ease; }
+.banner:hover .go { transform: translateX(2px); }
+
+.shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.14) 50%, transparent 65%);
+  translate: -120% 0;
+  animation: shine 5.5s 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes shine { 0%, 70% { translate: -120% 0; } 100% { translate: 120% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .shine { animation: none; display: none; }
+  .card, .banner, .go { transition: none; }
+}
+
+/* Wallet row icon: the same fan, shrunk into a 36px tile. */
+.rowIcon { width: 36px; height: 36px; flex-shrink: 0; border-radius: 12px; background: #160f3a; display: grid; place-items: center; overflow: hidden; }
+.fanSmall { transform: scale(0.52); margin-left: -4px; }
+a:hover .fanSmall .c1 { rotate: -22deg; translate: -18px 2px; }
+a:hover .fanSmall .c3 { rotate: 16deg; translate: 12px 1px; }

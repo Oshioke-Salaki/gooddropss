@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Lightbulb, Flag, Tag, Store, Medal, Repeat, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX, ClipboardList, Smartphone,
+  Lightbulb, Flag, Tag, Store, Medal, Repeat, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX, ClipboardList, Smartphone, PartyPopper,
   ChevronDown, PanelLeftClose, PanelLeftOpen,
   type LucideIcon,
 } from "lucide-react";
@@ -49,6 +49,7 @@ const GROUPS: NavGroup[] = [
     { href: "/admin/season",      label: "Season forms", Icon: ClipboardList },
     { href: "/admin/badges",      label: "Badges",       Icon: Medal },
     { href: "/admin/valora",      label: "Valora",       Icon: Smartphone },
+    { href: "/admin/wrapped",     label: "Wrapped",      Icon: PartyPopper },
     { href: "/admin/paused",      label: "Paused",       Icon: UserX },
   ] },
   { id: "system", label: "System", items: [

@@ -1667,3 +1667,62 @@ Every contract call GoodDrops sends on Celo ends with a 27-byte tag saying "good
 - **Outside Valora nothing mentions Valora.** Ordinary phone and laptop browsers, GoodDrops opened from the iPhone home screen, and browsers built on Android's WebView (Phoenix, Opera Mini, the Google app) get the normal sheet, and WalletConnect's list no longer puts Valora first. Detection is `isValoraBrowser` in `lib/valora`: the bare WebView user-agent with nothing added at the end.
 
 Code: `lib/valoraStats` (maths, tested), `lib/valoraStore` (storage), `lib/valoraClient` and `ValoraRecorder` (browser), `POST /api/valora/seen`, `GET /api/admin/valora`.
+
+---
+
+## 41. GoodDrops Wrapped 2026
+
+A story-style recap of each player's year at `/wrapped` (their own) and `/wrapped/[address]` (anyone's, to share). It works like a phone story: tap right for the next card, tap left to go back, hold to pause. It fills the screen on a phone and shows as a 9:16 card on a tablet or laptop. A phone on its side is asked to turn upright.
+
+**The cards** (`lib/wrapped/slides`, `slidesFor`) show only what a player actually did, in this order:
+1. Intro.
+2. First find.
+3. First hide.
+4. Guess your drops (a game).
+5. Found.
+6. Chest: tap it open to see your biggest single find.
+7. Distance covered.
+8. Hour guess (a game).
+9. Rhythm.
+10. Hidden.
+11. Your people: your top 3 finders as avatars, and your favourite hider.
+12. Shops.
+13. "You actually did this" moments.
+14. Friends brought in.
+15. Rank, shown only in the top half.
+16. Persona.
+17. Next year's goals.
+18. Summary.
+19. Rating (your own Wrapped only).
+
+Every card has its own Share button and a 1080x1920 image (`/wrapped/[address]/story-image?card=`). X gets a 1200x630 preview (`card-image`).
+
+**The numbers** (`lib/wrapped/stats`, tested)
+- Each player is counted as one person (identity root), so linked wallets count together. The year is 1 Jan to 31 Dec.
+- The summary includes G$ cashed out to naira through GoodCash.
+- **Distance is kept honest.** Places that are only test pins don't count: whole-degree pins, and finds that sit far from both neighbours while the neighbours are close together. Neither does any hop over 1,000 km, or one faster than 130 km/h over 2 km.
+- An audit of every player with a 2026 year (1,274) found 0 problems.
+
+**The words**
+- Claude (`claude-opus-5-5`, low effort, json schema) writes them once per person per year (`lib/wrapped/ai`). The model only ever sees numbers. Other players' wallets and names are never sent.
+- Every number in the words is checked against the stats (`checkWords`). If a check fails, hand-written words (`fallbackWords`) are used instead.
+- **Cost guards:** a daily cap of 1,500, an IP limit, one writer per person at a time (a Redis lock), and no writing from the image routes.
+- **The wait is capped:** a first open waits at most 12 s. After that the hand-written words show, and Claude's finish in the background (`after`) for the next open.
+- About $0.02 a player. It needs `ANTHROPIC_API_KEY` on Vercel; without it, everyone gets the hand-written words.
+
+**Ways in**
+- **A one-time popup**, `WrappedPrompt`. It appears for signed-in players after onboarding, only when nothing else is open.
+- **A row in the wallet panel** and **a card on your own profile** (`WrappedEntry`), shown until 31 Jan 2027.
+- These start loading the Wrapped as soon as a pointer or finger heads for them (`lib/wrapped/client`, one request per person per visit).
+
+**Admin** (`/admin/wrapped`):
+- how many people opened theirs and how many watched to the end,
+- shares and views,
+- opens per day,
+- star ratings and written feedback.
+
+Counts come from `POST /api/wrapped/event`; ratings from `POST /api/wrapped/feedback`, one per wallet, at most 400 characters.
+
+**Motion:** each new card floods out from where you tapped, headlines rise word by word from behind a mask, and the one big number on a card pulls into focus. All of it is off under reduced motion.
+
+Code: `lib/wrapped/*` (stats, slides, copy, ai, load, track, promo, client, image), `components/wrapped/*`, `app/wrapped/*`, `app/api/wrapped/*`.

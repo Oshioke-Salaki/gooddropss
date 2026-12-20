@@ -14,6 +14,7 @@
     "e2e:api": "node --env-file=.env.local ./node_modules/vitest/vitest.mjs run --config vitest.api.config.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@goodsdks/citizen-sdk": "^1.2.5",
     "@goodsdks/identity-sdk": "^1.0.5",
     "@magic-ext/smart-account": "^1.7.0",
