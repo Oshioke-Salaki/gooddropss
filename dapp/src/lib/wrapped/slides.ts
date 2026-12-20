@@ -5,7 +5,7 @@ import type { WrappedStats } from "@/lib/wrapped/stats";
 
 export type SlideId =
   | "intro" | "first" | "firsthide" | "guess" | "found" | "chest" | "travel" | "hourguess" | "rhythm"
-  | "hid" | "fans" | "shops" | "moments" | "squad" | "rank" | "persona" | "goals" | "share" | "rate";
+  | "hid" | "fans" | "shops" | "cashout" | "moments" | "squad" | "rank" | "persona" | "goals" | "share" | "rate";
 
 /** Each card's colours: ground, ink and accent. Shared by the story and the share images. */
 export const COLORS: Record<SlideId, { bg: string; ink: string; acc: string }> = {
@@ -21,6 +21,7 @@ export const COLORS: Record<SlideId, { bg: string; ink: string; acc: string }> =
   hid:       { bg: "#5CF2B4", ink: "#0E0B3D", acc: "#2727E2" },
   fans:      { bg: "#7B5CFF", ink: "#FFFFFF", acc: "#C6F432" },
   shops:     { bg: "#FF6B4A", ink: "#160F3A", acc: "#FFE14D" },
+  cashout:   { bg: "#0B5D3B", ink: "#FFFFFF", acc: "#C6F432" },
   moments:   { bg: "#FFFFFF", ink: "#2727E2", acc: "#FF4FA3" },
   squad:     { bg: "#2727E2", ink: "#FFFFFF", acc: "#FF9A1F" },
   rank:      { bg: "#160F3A", ink: "#FFFFFF", acc: "#C6F432" },
@@ -45,6 +46,9 @@ export const proudRank = (s: WrappedStats) => !!s.rank && s.found.count > 0 && s
 
 /** The tap-to-open chest: their biggest single find, once there are a few to compare. */
 export const hasChest = (s: WrappedStats) => s.found.count >= 2 && !!s.found.biggest && s.found.biggest.g >= 1;
+
+/** Naira they cashed out to their bank this year. Private: their own Wrapped only, never on a share image. */
+export const hasCashOut = (s: WrappedStats) => (s.cashOut?.naira ?? 0) >= 1;
 
 /** "Your people": who found their drops most, and the hider they found most from. */
 export const hasFans = (s: WrappedStats) => (s.hid.topFinders?.length ?? 0) > 0 || (s.found.topHider?.count ?? 0) >= 3;
@@ -74,6 +78,7 @@ export function slidesFor(s: WrappedStats): SlideId[] {
   if (s.hid.count > 0) out.push("hid");
   if (hasFans(s)) out.push("fans");
   if (s.shops.visits > 0) out.push("shops");
+  if (hasCashOut(s)) out.push("cashout"); // the story shows it only on your own Wrapped
   if (momentsFor(s).length >= 3) out.push("moments");
   if (s.friends > 0 || s.badges > 0 || s.bestStreak >= 2) out.push("squad");
   if (proudRank(s)) out.push("rank");
@@ -185,7 +190,6 @@ export function summaryStats(s: WrappedStats): Stat[] {
   if (s.found.g >= 1) out.push({ value: `${fmtNum(s.found.g)} G$`, label: "found" });
   if (s.travel.km >= 1) out.push({ value: `${fmtNum(Math.round(s.travel.km))} km`, label: "covered" });
   if (proudRank(s)) out.push({ value: `Top ${s.rank!.topPercent}%`, label: "of all hunters" });
-  if ((s.cashOut?.naira ?? 0) >= 1) out.push({ value: `₦${fmtNum(s.cashOut.naira)}`, label: "cashed out" });
   if (s.hid.count) out.push({ value: fmtNum(s.hid.count), label: `${plural(s.hid.count, "drop")} hidden` });
   if (s.hid.g >= 1) out.push({ value: `${fmtNum(s.hid.g)} G$`, label: "given away" });
   if (s.shops.visits) out.push({ value: fmtNum(s.shops.visits), label: `shop ${plural(s.shops.visits, "visit")}` });

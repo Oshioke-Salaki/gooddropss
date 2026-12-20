@@ -1015,8 +1015,9 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   a later step fails.
 - **Safe to fill in on a cheap phone.** Answers are kept on the phone until sent,
   an expired sign-in asks once and resends, identity reads fail closed, and both
-  forms only accept entries inside their window (12 Dec 10 am to 19 Dec and
-  30 Dec, 11:59 pm WAT).
+  forms only accept entries inside their window (12 Dec 10 am to feedback's
+  close at noon on Mon 21 Dec, extended from 19 Dec, and content's at 11:59 pm
+  WAT on 30 Dec).
 - **Admin > Season forms** lists every answer and entry with Copy CSV for judging
   and the draws.
 - **Every state says what to do next.** The competition page:
@@ -1687,19 +1688,20 @@ A story-style recap of each player's year at `/wrapped` (their own) and `/wrappe
 10. Hidden.
 11. Your people: your top 3 finders as avatars, and your favourite hider.
 12. Shops.
-13. "You actually did this" moments.
-14. Friends brought in.
-15. Rank, shown only in the top half.
-16. Persona.
-17. Next year's goals.
-18. Summary.
-19. Rating (your own Wrapped only).
+13. Cashed out: naira sent to the bank through GoodCash, drawn as a credit alert. Only on your own Wrapped and never shared.
+14. "You actually did this" moments.
+15. Friends brought in.
+16. Rank, shown only in the top half.
+17. Persona.
+18. Next year's goals.
+19. Summary.
+20. Rating (your own Wrapped only).
 
 Every card has its own Share button and a 1080x1920 image (`/wrapped/[address]/story-image?card=`). X gets a 1200x630 preview (`card-image`). Posts tag @gooddropss, @Celo and @gooddollarorg (`lib/wrapped/share.ts`).
 
 **The numbers** (`lib/wrapped/stats`, tested)
 - Each player is counted as one person (identity root), so linked wallets count together. The year is 1 Jan to 31 Dec.
-- The summary includes G$ cashed out to naira through GoodCash.
+- Naira cashed out through GoodCash gets its own card (`hasCashOut`), not a tile on the summary, so it never lands on a shared image.
 - **Distance is kept honest.** Places that are only test pins don't count: whole-degree pins, and finds that sit far from both neighbours while the neighbours are close together. Neither does any hop over 1,000 km, or one faster than 130 km/h over 2 km.
 - An audit of every player with a 2026 year (1,274) found 0 problems.
 
@@ -1722,6 +1724,10 @@ Every card has its own Share button and a 1080x1920 image (`/wrapped/[address]/s
 - star ratings and written feedback.
 
 Counts come from `POST /api/wrapped/event`; ratings from `POST /api/wrapped/feedback`, one per wallet, at most 400 characters.
+
+**Music:** a quiet loop (`public/wrapped/music.mp3`, 58 s, about 700 KB) plays under the story, played by Web Audio so it loops without a gap and its volume works on iPhones. It starts on the first tap, fades out on the rating card and when the app goes to the background, and only loads once someone listens. The speaker button next to Close turns it off, and the choice is remembered on that phone (`lib/wrapped/music`, `components/wrapped/useWrappedMusic`).
+
+**In the menu,** the Wrapped 2026 link stands out: brand blue with confetti dots, a lime icon and a slow shine (`components/wrapped/navLink.module.css`, off under reduced motion).
 
 **Motion:** each new card floods out from where you tapped, headlines rise word by word from behind a mask, and the one big number on a card pulls into focus. All of it is off under reduced motion.
 

@@ -86,14 +86,16 @@ describe("cards you play", () => {
 });
 
 describe("summary", () => {
-  it("puts naira cashed out in the first six when there is some", () => {
+  it("keeps naira cashed out off the summary and gives it its own slide", () => {
     const s = computeWrapped(input({
       claimed: [drop({}), drop({}), drop({})],
       created: [drop({ dropper: ME, claimer: B })],
       cashOuts: [{ at: start + 3 * DAY, g: 100, naira: 2500 }, { at: start - DAY, g: 50, naira: 999 }],
     })) as WrappedStats;
-    const list = summaryStats(s).slice(0, 6).map((x) => x.value);
-    expect(list).toContain("₦2,500"); // last year's cash out is left out
+    expect(summaryStats(s).some((x) => x.value.startsWith("₦"))).toBe(false);
+    expect(slidesFor(s)).toContain("cashout");
+    expect(s.cashOut.naira).toBe(2500); // last year's cash out is left out
+    expect(cardShare("cashout", s, "The Collector")).toBeNull(); // never on a share image
   });
 });
 

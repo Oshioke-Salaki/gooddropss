@@ -14,14 +14,14 @@ import {
   displayName, fmtDay, fmtDuration, fmtHour, fmtIsoDay, fmtNum, fmtTime, fmtWeekday, guessOptions,
   hourBand, momentsFor, plural, summaryStats, COLORS, HOUR_BANDS, type HourBand, type SlideId,
 } from "@/lib/wrapped/slides";
-import { ClockArt, Motif, PinsArt, PodiumArt, ReceiptArt, RouteArt, StampArt, TreasureArt, type MotifKind } from "./WrappedArt";
+import { BankArt, ClockArt, Motif, PinsArt, PodiumArt, ReceiptArt, RouteArt, StampArt, TreasureArt, type MotifKind } from "./WrappedArt";
 import s from "./wrapped.module.css";
 
 export interface Theme { bg: string; ink: string; acc: string; motif: MotifKind }
 
 const MOTIFS: Record<SlideId, MotifKind> = {
   intro: "confetti", first: "zigzag", firsthide: "stripes", guess: "dots", found: "rays", chest: "rays",
-  travel: "contours", hourguess: "dots", rhythm: "rings", hid: "dots", fans: "confetti", shops: "stripes",
+  travel: "contours", hourguess: "dots", rhythm: "rings", hid: "dots", fans: "confetti", shops: "stripes", cashout: "rays",
   moments: "grid", squad: "confetti", rank: "rays", persona: "rays", goals: "grid", share: "zigzag", rate: "dots",
 };
 export const THEMES = Object.fromEntries(
@@ -280,6 +280,25 @@ export function Slide({ id, stats: st, words, address, own, share, onAnswered }:
         </>
       );
       break;
+
+    case "cashout": {
+      const c = st.cashOut;
+      ghost = "₦";
+      body = (
+        <>
+          <p className={`${s.kicker} ${s.in}`} style={I(0)}>You cashed out</p>
+          <p className={`${s.huge} ${s.in}`} style={I(1)}>₦<Count to={c.naira} /></p>
+          <p className={`${s.sub} ${s.in}`} style={I(2)}>Straight to your bank account{c.count > 1 ? `, in ${fmtNum(c.count)} cash outs` : ""}.</p>
+          {c.g > 0 && (
+            <div className={s.chips}>
+              <span className={`${s.chip} ${s.chipFill} ${s.in}`} style={I(3)}><b><Count to={c.g} /></b> G$ turned into naira</span>
+            </div>
+          )}
+          <div className={s.art}><BankArt naira={c.naira} count={c.count} /></div>
+        </>
+      );
+      break;
+    }
 
     case "moments":
       body = (

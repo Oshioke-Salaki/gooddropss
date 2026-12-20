@@ -201,6 +201,29 @@ export function ReceiptArt({ top, visits, places }: { top: string | null; visits
   );
 }
 
+/** A bank alert landing: the naira they cashed out this year. */
+export function BankArt({ naira, count }: { naira: number; count: number }) {
+  const amount = `₦${Math.round(naira).toLocaleString("en-US")}`;
+  return (
+    <svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMid meet" aria-hidden>
+      {count > 1 && (
+        <g className={s.in} style={{ ["--i" as string]: 3 }}>
+          <rect x="44" y="46" width="272" height="96" rx="22" fill="var(--paper, #fff)" opacity=".35" />
+          <rect x="32" y="70" width="296" height="104" rx="24" fill="var(--paper, #fff)" opacity=".6" />
+        </g>
+      )}
+      <g className={s.pop} style={{ ["--i" as string]: 4, transformOrigin: "180px 170px" }}>
+        <rect x="20" y="96" width="320" height="132" rx="26" fill="var(--paper, #fff)" />
+        <circle cx="66" cy="142" r="22" fill="var(--acc)" />
+        <path d="M56 142 l7 7 l13 -14" stroke="#0B3D27" strokeWidth="4.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <text x="102" y="134" fontSize="17" fontWeight="600" fill="#5b5b73">Credit alert</text>
+        <text x="102" y="164" fontSize="28" fontWeight="700" fill="#160f3a">{amount}</text>
+        <text x="40" y="208" fontSize="15" fontWeight="600" fill="#5b5b73">From your GoodDrops wallet</text>
+      </g>
+    </svg>
+  );
+}
+
 /** Bars rising: their spot among everyone who found a drop this year. */
 export function PodiumArt({ topPercent }: { topPercent: number }) {
   const heights = [62, 90, 120, 160, 210, 270];

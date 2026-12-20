@@ -12,6 +12,7 @@ import { useEscapeLayer, useScrollLock } from "@/components/ui/layers";
 import { useProfiles } from "@/hooks/useProfile";
 import { ShareIcon, Slide, THEMES, themeStyle } from "./WrappedSlides";
 import { copyWrappedLink, fetchStoryImage, saveImage, shareWrapped } from "./wrappedShare";
+import { useWrappedMusic } from "./useWrappedMusic";
 import s from "./wrapped.module.css";
 
 const SLIDE_MS = 7000;
@@ -31,7 +32,10 @@ function shareKey(id: SlideId, st: WrappedStats, persona: string): SlideId | nul
 }
 
 export function WrappedStory({ stats, words, address, own, onClose }: Props) {
-  const slides = useMemo<SlideId[]>(() => [...slidesFor(stats), ...(own ? ["rate" as const] : [])], [stats, own]);
+  const slides = useMemo<SlideId[]>(
+    () => [...slidesFor(stats).filter((x) => own || x !== "cashout"), ...(own ? ["rate" as const] : [])],
+    [stats, own],
+  );
   const [idx, setIdx] = useState(0);
   const [held, setHeld] = useState(false);
   const [run, setRun] = useState(0); // bumps on replay so every slide re-animates
@@ -52,6 +56,7 @@ export function WrappedStory({ stats, words, address, own, onClose }: Props) {
   const theme = THEMES[id];
   const waits = WAITS.has(id);
   const last = idx === slides.length - 1;
+  const music = useWrappedMusic(id);
 
   useScrollLock(true);
   useEscapeLayer(true, onClose);
@@ -190,6 +195,10 @@ export function WrappedStory({ stats, words, address, own, onClose }: Props) {
                 <ShareIcon /> Share
               </button>
             )}
+            <button type="button" className={s.iconBtn} onClick={music.toggle}
+              aria-label={music.muted ? "Turn music on" : "Turn music off"} aria-pressed={!music.muted}>
+              <SoundIcon off={music.muted} />
+            </button>
             <button type="button" className={s.iconBtn} onClick={onClose} aria-label="Close">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
@@ -214,6 +223,17 @@ export function WrappedStory({ stats, words, address, own, onClose }: Props) {
         <button type="button" className={s.rotateClose} onClick={onClose}>Close</button>
       </div>
     </div>
+  );
+}
+
+function SoundIcon({ off }: { off: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" strokeWidth="1.6" />
+      {off
+        ? <path d="M16 9.5l5 5M21 9.5l-5 5" />
+        : <path d="M16 9a4.2 4.2 0 0 1 0 6M18.6 6.4a8 8 0 0 1 0 11.2" />}
+    </svg>
   );
 }
 

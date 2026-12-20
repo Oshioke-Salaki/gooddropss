@@ -1,0 +1,45 @@
+/* The Wrapped link in the top menu: a small piece of the Wrapped story itself.
+   Brand blue, confetti in the story's colours, a slow shine now and then. */
+a.link {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #2727E2;
+  background-image:
+    radial-gradient(circle at 12% 22%, #C6F432 0 2px, transparent 2.5px),
+    radial-gradient(circle at 26% 82%, #FF4FA3 0 1.8px, transparent 2.3px),
+    radial-gradient(circle at 74% 16%, #FF9A1F 0 1.8px, transparent 2.3px),
+    radial-gradient(circle at 90% 74%, #5CF2B4 0 2px, transparent 2.5px),
+    radial-gradient(circle at 58% 90%, #FFE14D 0 1.5px, transparent 2px);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.16), 0 2px 8px -4px rgba(39, 39, 226, 0.6);
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+a.link:hover { background-color: #1f1fc9; transform: translateY(-1px); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22), 0 3px 10px -4px rgba(39, 39, 226, 0.75); }
+a.link:active { transform: translateY(0) scale(0.98); }
+a.link:focus-visible { outline: 2px solid #2727E2; outline-offset: 3px; }
+a.link[aria-current="page"] { box-shadow: inset 0 0 0 2px #C6F432, 0 2px 8px -4px rgba(39, 39, 226, 0.6); }
+
+.icon { color: #C6F432; }
+
+/* The shine: a soft band that crosses the pill every few seconds. */
+a.link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: shine 4.8s ease-in-out 1.2s infinite;
+  pointer-events: none;
+}
+@keyframes shine {
+  0% { transform: translateX(-120%); }
+  28%, 100% { transform: translateX(120%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.link, a.link:hover, a.link:active { transition: none; transform: none; }
+  a.link::after { animation: none; display: none; }
+}

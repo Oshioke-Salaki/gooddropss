@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { celo } from "viem/chains";
 import { Map, CalendarDays, Trophy, Gift, Store, Equal, X, ShieldCheck, RefreshCw, Clock, Ban, PartyPopper } from "lucide-react";
 import dynamic from "next/dynamic";
+import wrappedLink from "@/components/wrapped/navLink.module.css";
 
 // The wallet (with Send and Withdraw) is a big piece that only shows after a
 // tap, so it isn't in every page's first load. It's fetched quietly once the
@@ -467,10 +468,11 @@ export function Nav() {
                 aria-current={(path === href || (href !== "/" && path.startsWith(`${href}/`))) ? "page" : undefined}
                 className={clsx(
                   NAV_LINK_BASE,
-                  (path === href || (href !== "/" && path.startsWith(`${href}/`))) ? NAV_LINK_ACTIVE : NAV_LINK_IDLE,
+                  href === "/wrapped" ? wrappedLink.link
+                    : (path === href || (href !== "/" && path.startsWith(`${href}/`))) ? NAV_LINK_ACTIVE : NAV_LINK_IDLE,
                 )}
               >
-                <Icon size={18} strokeWidth={1.75} className="shrink-0" />
+                <Icon size={18} strokeWidth={href === "/wrapped" ? 2.1 : 1.75} className={clsx("shrink-0", href === "/wrapped" && wrappedLink.icon)} />
                 {label}
               </Link>
             ))}
@@ -536,10 +538,11 @@ export function Nav() {
                   className={clsx(
                     NAV_LINK_BASE,
                     "w-full h-11 py-0 px-4 text-[15px]",
-                    (path === href || (href !== "/" && path.startsWith(`${href}/`))) ? NAV_LINK_ACTIVE : NAV_LINK_IDLE,
+                    href === "/wrapped" ? wrappedLink.link
+                      : (path === href || (href !== "/" && path.startsWith(`${href}/`))) ? NAV_LINK_ACTIVE : NAV_LINK_IDLE,
                   )}
                 >
-                  <Icon size={18} strokeWidth={1.75} className="shrink-0" />
+                  <Icon size={18} strokeWidth={href === "/wrapped" ? 2.1 : 1.75} className={clsx("shrink-0", href === "/wrapped" && wrappedLink.icon)} />
                   {label}
                 </Link>
               ))}
