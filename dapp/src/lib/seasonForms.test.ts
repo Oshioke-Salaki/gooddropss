@@ -11,8 +11,8 @@ describe("formWindow", () => {
     expect(formWindow(FEEDBACK_CLOSES, FEEDBACK_CLOSES)).toBe("open");
     expect(formWindow(FEEDBACK_CLOSES, FEEDBACK_CLOSES + 1)).toBe("closed");
   });
-  it("closes feedback at 23:59:59 WAT on 19 Dec and content on 30 Dec", () => {
-    expect(new Date(FEEDBACK_CLOSES * 1000).toISOString()).toBe("2026-12-19T22:59:59.000Z");
+  it("closes feedback at noon WAT on 21 Dec and content on 30 Dec", () => {
+    expect(new Date(FEEDBACK_CLOSES * 1000).toISOString()).toBe("2026-12-21T11:00:00.000Z");
     expect(new Date(CONTENT_CLOSES * 1000).toISOString()).toBe("2026-12-30T22:59:59.000Z");
     expect(new Date(SEASON_FORMS_OPEN * 1000).toISOString()).toBe("2026-12-12T09:00:00.000Z");
   });

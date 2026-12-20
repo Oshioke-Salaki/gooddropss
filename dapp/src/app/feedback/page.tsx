@@ -22,7 +22,7 @@ export default function FeedbackPage() {
       title="Thanks, we've got your answers"
       body={status?.window === "closed"
         ? "The challenge has closed. Winners are paid on Monday 21 December, straight to their GoodDrops wallet."
-        : "Winners are picked after the challenge closes on 19 December and paid on Monday 21 December."}
+        : "Winners are picked after the challenge closes at noon on Monday 21 December and paid the same day."}
     >
       <Link href="/competition" className="mt-6 h-11 px-6 rounded-full border border-line text-sm/none text-heading flex items-center hover:bg-surface">
         See the competitions
@@ -44,7 +44,7 @@ export default function FeedbackPage() {
           needVerified
           onRetry={reload}
           opens="The feedback challenge opens at 10 am on Saturday 12 December."
-          closed="The feedback challenge closed on 19 December. Winners are paid on Monday 21 December."
+          closed="The feedback challenge closed at noon on Monday 21 December. Winners are paid the same day."
         >
           {status && (status.sent?.player
             ? thanks
@@ -82,7 +82,7 @@ function Prizes() {
       <div className={CARD}>
         <p className="text-xl/none text-heading">How it works</p>
         <ul className="mt-4 flex flex-col gap-3 text-sm/[150%] text-nav-muted">
-          <li>Open until Saturday 19 December, 11:59 pm.</li>
+          <li>Open until Monday 21 December, 12 noon.</li>
           <li>One entry per person. Honest answers count more than long ones.</li>
           <li>The draw is done on a shared screen and posted in the group.</li>
           <li>Winners are paid on Monday 21 December, straight to their GoodDrops wallet.</li>

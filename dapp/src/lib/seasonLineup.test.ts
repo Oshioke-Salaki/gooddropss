@@ -13,7 +13,7 @@ describe("lineupStatus", () => {
   it("is live once open, with its end date", () => {
     const now = at("2026-12-12T09:00:00Z"); // 10 am WAT
     expect(lineupStatus(item("points"), now)).toEqual({ state: "live", text: "Race 1 · until 20 Dec" });
-    expect(lineupStatus(item("feedback"), now)).toEqual({ state: "live", text: "until 19 Dec" });
+    expect(lineupStatus(item("feedback"), now)).toEqual({ state: "live", text: "until 21 Dec" });
     expect(lineupStatus(item("content"), now)).toEqual({ state: "live", text: "until 30 Dec" });
     expect(lineupStatus(item("referrals"), now)).toEqual({ state: "live", text: "until 3 Jan" });
   });
@@ -23,8 +23,8 @@ describe("lineupStatus", () => {
     expect(lineupStatus(item("points"), at("2026-12-26T00:00:00Z"))).toEqual({ state: "live", text: "Race 2 · until 3 Jan" });
   });
   it("ends at 11:59 pm WAT on the last day", () => {
-    expect(lineupStatus(item("feedback"), at("2026-12-19T22:59:59Z")).state).toBe("live");
-    expect(lineupStatus(item("feedback"), at("2026-12-19T23:00:00Z"))).toEqual({ state: "ended", text: "Ended" });
+    expect(lineupStatus(item("feedback"), at("2026-12-21T11:00:00Z")).state).toBe("live");
+    expect(lineupStatus(item("feedback"), at("2026-12-21T11:00:01Z"))).toEqual({ state: "ended", text: "Ended" });
     expect(lineupStatus(item("points"), at("2027-01-03T22:59:59Z")).state).toBe("live");
     expect(lineupStatus(item("points"), at("2027-01-03T23:00:00Z")).state).toBe("ended");
   });
