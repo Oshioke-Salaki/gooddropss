@@ -71,6 +71,8 @@ export const keys = {
   // Hunt streak rewards (lib/streakReward), written by scripts/pay-streak-week.mjs after each confirmed payment.
   streakPaid:       (week: number, root: string) => `gd:hs:paid:${week}:${root.toLowerCase()}`, // JSON StreakReward
   streakPaidG:      ()                => `gd:hs:paid:g`,                         // integer whole G$ paid (for G$ circulated)
+  compPrize:        (race: string, root: string) => `gd:comp:prize:${race}:${root.toLowerCase()}`, // JSON CompPrize: a points race prize, paid
+  compPrizeG:       ()                => `gd:comp:prize:g`,                      // integer whole G$ of points race prizes paid (for G$ circulated)
   privateDrop:      (token: string)   => `gd:privdrop:${token}`,
   velocity:         (address: string) => `gd:velocity:${address.toLowerCase()}`,
   // Riddle-locked drops

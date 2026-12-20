@@ -1020,6 +1020,7 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   WAT on 30 Dec).
 - **Admin > Season forms** lists every answer and entry with Copy CSV for judging
   and the draws.
+- **"Congratulations!" prize card.** After a points race is paid, each winner sees one card the next time they open the app: a drawn medal (gold, silver, bronze, then white for 4th to 10th) with their place, the amount, and "Done". Players in Nigeria also see that GoodCash withdraws it to their bank instantly (only while withdrawals are on). The pay script (`scripts/pay-points-race1.mjs`, not committed) records each prize at `gd:comp:prize:<race>:<root>` after the transfer confirms and adds it once to `gd:comp:prize:g`, which G$ circulated counts. `GET /api/comp/prize?address=` serves them; each phone shows a race once.
 - **Every state says what to do next.** The competition page:
   - retries its settings once, then shows "We couldn't load the competitions" with Try again, rather than guessing that nothing is running;
   - names the race on the points board ("Race 1 · 12 Dec to 20 Dec");

@@ -1,0 +1,13 @@
+/* The points race prize card: the streak card's layout (streakReward.module.css)
+   with a drawn medal (PrizeMedal) for the place. */
+
+.medal { position: relative; display: block; margin: 14px auto 0; width: 132px; height: auto; filter: drop-shadow(0 10px 18px rgb(7 5 28 / 0.3)); transform-origin: 50% 0; animation: medal 900ms cubic-bezier(0.2, 0.9, 0.2, 1.2) 80ms both; }
+@keyframes medal { 0% { opacity: 0; transform: translateY(-30px) rotate(-10deg); } 60% { opacity: 1; transform: translateY(0) rotate(5deg); } 100% { transform: rotate(0); } }
+
+.amount { margin-top: 10px; }
+.title { text-wrap: balance; }
+
+/* The one sentence stays on short screens (the streak card hides its paragraph there). */
+@media (max-height: 640px) { .say.say { display: block; } .medal { width: 84px; margin-top: 10px; } }
+
+@media (prefers-reduced-motion: reduce) { .medal { animation: none; } }
