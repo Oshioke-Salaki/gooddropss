@@ -18,10 +18,10 @@ describe("lineupStatus", () => {
     expect(lineupStatus(item("referrals"), now)).toEqual({ state: "live", text: "until 3 Jan" });
   });
   it("shows the short break between the two points races", () => {
-    const now = at("2026-12-21T01:00:00Z");
-    expect(lineupStatus(item("points"), now)).toEqual({ state: "break", text: "Race 2 starts Mon 21 Dec" });
-    expect(lineupStatus(item("points"), at("2026-12-21T07:59:59Z")).state).toBe("break");
-    expect(lineupStatus(item("points"), at("2026-12-21T08:00:00Z"))).toEqual({ state: "live", text: "Race 2 · until 3 Jan" });
+    const now = at("2026-12-21T12:00:00Z");
+    expect(lineupStatus(item("points"), now)).toEqual({ state: "break", text: "Race 2 starts Wed 23 Dec" });
+    expect(lineupStatus(item("points"), at("2026-12-23T07:59:59Z")).state).toBe("break");
+    expect(lineupStatus(item("points"), at("2026-12-23T08:00:00Z"))).toEqual({ state: "live", text: "Race 2 · until 3 Jan" });
   });
   it("ends at 11:59 pm WAT on the last day", () => {
     expect(lineupStatus(item("feedback"), at("2026-12-21T11:00:00Z")).state).toBe("live");
@@ -46,13 +46,13 @@ describe("pointsRaceFor", () => {
     expect(r.label).toBe("Race 1");
     expect(r.dates).toBe("12 Dec to 20 Dec");
     expect(r.paid).toBe("Monday 21 December");
-    expect(r.next).toMatchObject({ label: "Race 2", short: "Mon 21 Dec" });
+    expect(r.next).toMatchObject({ label: "Race 2", short: "Wed 23 Dec" });
   });
   it("matches a start the admin nudged by a few hours", () => {
-    expect(pointsRaceFor(at("2026-12-21T05:00:00Z"))?.label).toBe("Race 2");
+    expect(pointsRaceFor(at("2026-12-23T05:00:00Z"))?.label).toBe("Race 2");
   });
   it("race 2 is the last one", () => {
-    expect(pointsRaceFor(at("2026-12-21T08:00:00Z"))?.next).toBeNull();
+    expect(pointsRaceFor(at("2026-12-23T08:00:00Z"))?.next).toBeNull();
   });
   it("returns null for dates outside the lineup", () => {
     expect(pointsRaceFor(at("2026-12-02T16:00:00Z"))).toBeNull();

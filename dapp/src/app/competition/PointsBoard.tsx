@@ -149,7 +149,7 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
     return () => clearTimeout(t);
   }, [startsAt, load]);
   // Which race this is, and the break before the next one (race 1 ends 20 Dec,
-  // race 2 starts 21 Dec, 9 am): between them the board says so instead of "ended".
+  // race 2 starts 23 Dec, 9 am): between them the board says so instead of "ended".
   const raceStart = cfg?.startsAt;
   const race = useMemo(() => (raceStart ? pointsRaceFor(raceStart) : null), [raceStart]);
   const onBreak = phase === "ended" && !!race?.next && now < race.next.opens;
