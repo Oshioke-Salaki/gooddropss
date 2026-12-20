@@ -21,6 +21,7 @@ Rules:
 - Plain everyday English that reads well to a Nigerian audience. Light Nigerian flavour is welcome; no heavy pidgin.
 - No blockchain or crypto words (no blockchain, crypto, token, gas, transaction, wallet address, web3, NFT, Celo). "G$", "drop", "hunt", "find", "hide" and "shop" are fine.
 - No emojis, no hashtags, no markdown.
+- Write numbers of 1,000 or more with commas (71,940, not 71940). Write dates in words (19 August), never as digits.
 - persona: a title for their year that starts with "The", 2 to 5 words, at most 40 characters, and fits their strongest trait (the JSON's persona field is a hint, not a must).
 - personaLine: one sentence under the title, at most 110 characters.
 - quips: one line per slide, at most 110 characters, that reacts to that slide's numbers. Use an empty string for a slide whose section in "slides" is false.
@@ -58,7 +59,8 @@ export function promptFacts(s: WrappedStats) {
     hid: { ...s.hid, topFinders: s.hid.topFinders.map((p) => ({ finds: p.count })) },
     firstDropEverHidden: s.firstHide && { g: s.firstHide.g, riddle: s.firstHide.riddle, foundAfterSec: s.firstHide.foundAfterSec },
     travel: { ...s.travel, roughlyLike: like ? `${like.n} ${like.unit}` : null },
-    rhythm: s.rhythm,
+    // A date in words, so the model never copies a raw 2026-08-19 into the copy.
+    rhythm: { ...s.rhythm, busiestDay: s.rhythm.busiestDay && { ...s.rhythm.busiestDay, date: dayInWords(s.rhythm.busiestDay.date) } },
     shops: s.shops,
     friendsBroughtIn: s.friends,
     badgesEarned: s.badges,
@@ -73,6 +75,11 @@ export function promptFacts(s: WrappedStats) {
       squad: s.friends + s.badges + s.bestStreak > 0,
     },
   };
+}
+
+function dayInWords(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 }
 
 let client: Anthropic | null = null;

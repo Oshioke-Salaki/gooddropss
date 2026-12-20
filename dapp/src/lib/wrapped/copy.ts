@@ -64,7 +64,20 @@ export function checkWords(raw: unknown, s: WrappedStats): WrappedWords | null {
       if (!known.has(m.replace(/[,.]$/, "").replace(/,/g, ""))) return null;
     }
   }
-  return { persona, personaLine, quips, goals, shareLine };
+  const p = polishNumbers;
+  return {
+    persona: p(persona), personaLine: p(personaLine), shareLine: p(shareLine), goals: goals.map(p),
+    quips: Object.fromEntries(QUIP_KEYS.map((k) => [k, p(quips[k])])) as Record<QuipKey, string>,
+  };
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Reads like a person wrote it: "2026-08-19" becomes "19 August" and 71940 becomes 71,940. Years stay as they are. */
+export function polishNumbers(text: string): string {
+  return text
+    .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (m, _y, mo, d) => (MONTHS[+mo - 1] && +d >= 1 && +d <= 31 ? `${+d} ${MONTHS[+mo - 1]}` : m))
+    .replace(/(?<![\d.,])\d{4,}(?![\d,])/g, (m) => (m.length === 4 && +m >= 1900 && +m <= 2100 ? m : Number(m).toLocaleString("en-US")));
 }
 
 // Straight quotes, no emoji or stray markup, single spaces.

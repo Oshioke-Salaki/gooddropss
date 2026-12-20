@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Drop } from "@/types";
 import { computeWrapped, distanceLike, hasYear, yearBounds, type WrappedInput } from "@/lib/wrapped/stats";
-import { checkWords, fallbackWords } from "@/lib/wrapped/copy";
+import { checkWords, fallbackWords, polishNumbers } from "@/lib/wrapped/copy";
 import { fmtDuration, fmtHour, fmtIsoDay, fmtNum, slidesFor } from "@/lib/wrapped/slides";
 import { wordsFingerprint } from "@/lib/wrapped/load";
 
@@ -135,6 +135,13 @@ describe("words", () => {
     expect(checkWords({ ...good, goals: ["Only one"] }, s)).toBeNull();
     expect(checkWords({ ...good, persona: "Steady Collector" }, s)).toBeNull();
     expect(checkWords("not json", s)).toBeNull();
+  });
+
+  it("writes numbers with commas and dates in words", () => {
+    const out = checkWords({ ...good, quips: { ...good.quips, found: "1200 G$ in your pocket." } }, s);
+    expect(out?.quips.found).toBe("1,200 G$ in your pocket.");
+    expect(polishNumbers("On 2026-08-19 you found 71940 G$ in 2026.")).toBe("On 19 August you found 71,940 G$ in 2026.");
+    expect(polishNumbers("At least 1234.5 km, 214.6 km, 12 drops, 4,500 G$.")).toBe("At least 1,234.5 km, 214.6 km, 12 drops, 4,500 G$.");
   });
 
   it("passes its own hand-written words", () => {
