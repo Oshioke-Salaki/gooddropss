@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Content competition with GoodCash",
-  description: "Post a video, a thread or your cash-out story about GoodDrops and win from 300,000 G$. Entries close 30 December.",
+  description: "Make a video, a thread or a flyer about GoodDrops, post it on X and enter the link here. Win from 300,000 G$. Entries close 30 December.",
   alternates: { canonical: "/content" },
   openGraph: {
     title: "GoodDrops content competition with GoodCash: 300,000 G$",

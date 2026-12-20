@@ -107,8 +107,8 @@ export interface FeedbackEntry {
 export type ContentCategory = "video" | "thread" | "cashout";
 
 export const CONTENT_CATEGORIES: { id: ContentCategory; label: string; hint: string }[] = [
-  { id: "video", label: "Video", hint: "A video of you hunting, hiding or finding drops." },
-  { id: "thread", label: "Thread", hint: "A thread or post that explains GoodDrops to someone new." },
+  { id: "video", label: "Video", hint: "A short video of you hunting, hiding or finding drops in the app." },
+  { id: "thread", label: "Thread or flyer", hint: "A thread, or a flyer you designed, that explains GoodDrops to someone new." },
   { id: "cashout", label: "Cash-out story", hint: "A real cash-out from G$ in the app to naira in your bank. Hide account numbers and balances." },
 ];
 
