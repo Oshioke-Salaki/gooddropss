@@ -190,7 +190,7 @@ export function WrappedStory({ stats, words, address, own, onClose }: Props) {
         <div className={s.top} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
           <div className={s.brand}><span className={s.brandMark}><i /></span>Wrapped {stats.year}</div>
           <div className={s.topRight}>
-            {own && id !== "share" && id !== "rate" && (
+            {own && id !== "share" && id !== "rate" && id !== "cashout" && (
               <button type="button" className={s.shareBtn} onClick={() => shareThis(key)} aria-label="Share this card">
                 <ShareIcon /> Share
               </button>

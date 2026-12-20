@@ -287,7 +287,7 @@ export function Slide({ id, stats: st, words, address, own, share, onAnswered }:
       body = (
         <>
           <p className={`${s.kicker} ${s.in}`} style={I(0)}>You cashed out</p>
-          <p className={`${s.huge} ${s.in}`} style={I(1)}>₦<Count to={c.naira} /></p>
+          <p className={`${s.huge} ${s.in}`} style={{ ...I(1), fontSize: hugeFit(`₦${fmtNum(c.naira)}`) }}>₦<Count to={c.naira} /></p>
           <p className={`${s.sub} ${s.in}`} style={I(2)}>Straight to your bank account{c.count > 1 ? `, in ${fmtNum(c.count)} cash outs` : ""}.</p>
           {c.g > 0 && (
             <div className={s.chips}>
@@ -640,6 +640,14 @@ function HourGuess({ st, own, onAnswered }: { st: WrappedStats; own: boolean; on
       </p>
     </>
   );
+}
+
+/** A huge number that shrinks with its length so long amounts (₦1,947,336) stay on the card. */
+function hugeFit(text: string): string {
+  // Rough glyph widths in em at this weight and tracking: digits, commas, everything else (₦).
+  const em = [...text].reduce((w, ch) => w + (/\d/.test(ch) ? 0.52 : ch === "," || ch === "." ? 0.26 : 0.78), 0);
+  const u = Math.min(30, 80 / em);
+  return `max(40px, calc(var(--u) * ${u.toFixed(2)}))`;
 }
 
 function BandIcon({ band }: { band: HourBand }) {
