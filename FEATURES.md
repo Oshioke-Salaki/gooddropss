@@ -1062,6 +1062,19 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   right now. Signed out: the rules and a sign-in button. It has its own loading,
   error (Try again; finds still count) and stale states, shows from 11 Dec to
   6 Jan only, and uses `brief=1` so it never downloads the full player list.
+- **"Your streak paid off".** After a Monday payout, each paid player sees a
+  card once on the map: the amount, the week's days as seven pills, and "keep
+  it up" with this week's dates and next payday (streak rewards are paid every
+  Monday). It waits until nothing else is open and is remembered per phone
+  (`components/season/StreakRewardPrompt`, `lib/streakReward`,
+  `GET /api/comp/streak/reward?address=`). Players who weren't paid never see it.
+  Paying is `node --env-file=.env.local scripts/pay-streak-week.mjs <week>`
+  (dry run, then `--send`; kept out of git like the other pay scripts): it
+  checks the live count matches the list, pays each person's payout wallet if
+  the app has one, else their own, skips anyone not verified, keeps a ledger,
+  and after each confirmed payment stores the record the card reads
+  (`gd:hs:paid:<week>:<root>`) and adds it to `gd:hs:paid:g`, which G$
+  circulated counts by itself.
 - **All six ways to win are on the lineup**, including the always-on welcome
   chest. Two rows of three from laptop width, a sideways scroller below it.
 - **Background tabs don't poll.** Every board's 60-second refresh pauses while

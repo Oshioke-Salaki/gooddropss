@@ -15,6 +15,7 @@ import { isAdminAddress } from "@/lib/admins";
 import { ClaimSheet } from "@/components/ClaimSheet";
 import { ActivityTicker } from "@/components/ActivityTicker";
 import { WrappedPrompt } from "@/components/wrapped/WrappedPrompt";
+import { StreakRewardPrompt } from "@/components/season/StreakRewardPrompt";
 import { OnboardingOverlay } from "@/components/OnboardingOverlay";
 import { PushPermissionBanner } from "@/components/PushPermissionBanner";
 import { NearbyLocationReporter } from "@/components/NearbyLocationReporter";
@@ -304,6 +305,7 @@ export default function HomePage() {
 
       {/* Wrapped 2026: a one-time "your Wrapped is ready" popup (the wallet and profile keep a way in). */}
       <WrappedPrompt hidden={navMenuOpen || placingLandmark || !!pickedCoord || !!selectedDrop || !!huntingDrop || !!chestHunt || showCreate || showChain || !!selectedSpot} />
+      <StreakRewardPrompt hidden={navMenuOpen || placingLandmark || !!pickedCoord || !!selectedDrop || !!huntingDrop || !!chestHunt || showCreate || showChain || !!selectedSpot} />
 
       <ActivityTicker />
       <PushPermissionBanner />

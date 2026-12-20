@@ -68,6 +68,9 @@ export const keys = {
   campaignsByOwner: (addr: string)    => `gd:campaigns:owner:${addr.toLowerCase()}`,
   campaignClaims:   (id: string)      => `gd:campaign:claims:${id}`,
   streak:           (address: string) => `gd:streak:${address.toLowerCase()}`,
+  // Hunt streak rewards (lib/streakReward), written by scripts/pay-streak-week.mjs after each confirmed payment.
+  streakPaid:       (week: number, root: string) => `gd:hs:paid:${week}:${root.toLowerCase()}`, // JSON StreakReward
+  streakPaidG:      ()                => `gd:hs:paid:g`,                         // integer whole G$ paid (for G$ circulated)
   privateDrop:      (token: string)   => `gd:privdrop:${token}`,
   velocity:         (address: string) => `gd:velocity:${address.toLowerCase()}`,
   // Riddle-locked drops

@@ -9,7 +9,8 @@
 //   • autoRewardsG(): everything the app pays by itself, read live, so the
 //     total rises with every payment: referral competition payouts (each
 //     competition's running spend), first-drop bonuses and invite welcome
-//     bonuses (each run's paid total). Counted the moment the send is made.
+//     bonuses (each run's paid total), and hunt streak rewards. Counted the
+//     moment the send is made.
 
 import { getRedis, keys } from "@/lib/redis";
 
@@ -68,16 +69,18 @@ export async function autoRewardsG(): Promise<number> {
     const prefix = keys.refPotSpent("");
     const ibPrefix = keys.ibPaidG("");
     const [spentKeys, ibKeys] = await Promise.all([scanKeys(prefix), scanKeys(ibPrefix)]);
-    const [values, ibValues, fd] = await Promise.all([
+    const [values, ibValues, fd, hs] = await Promise.all([
       spentKeys.length ? redis.mget<(string | number | null)[]>(...spentKeys) : Promise.resolve([] as (string | number | null)[]),
       ibKeys.length ? redis.mget<(string | number | null)[]>(...ibKeys) : Promise.resolve([] as (string | number | null)[]),
       redis.get<string | number>(keys.firstDropPaidG()),
+      redis.get<string | number>(keys.streakPaidG()),
     ]);
     const byComp: Record<string, string | number | null> = {};
     spentKeys.forEach((k, i) => { byComp[k.slice(prefix.length)] = values[i]; });
     // Whole G$ per invite-bonus run; a junk value counts as nothing, never as negative.
     const ibG = ibValues.reduce<number>((t, v) => t + Math.max(0, Math.trunc(Number(v ?? 0)) || 0), 0);
-    return sumAutoRewardsG(byComp, (Math.max(0, Math.trunc(Number(fd ?? 0))) || 0) + ibG);
+    const whole = (v: string | number | null | undefined) => Math.max(0, Math.trunc(Number(v ?? 0))) || 0;
+    return sumAutoRewardsG(byComp, whole(fd) + ibG + whole(hs));
   } catch (e) {
     console.warn("[circulation] live rewards unavailable", e);
     return AUTO_REWARDS_FLOOR_G;
