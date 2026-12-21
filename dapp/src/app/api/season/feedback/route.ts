@@ -4,7 +4,7 @@ import { sessionAddress } from "@/lib/walletSession";
 import { isVerifiedHuman, resolveIdentityRoot, resolveIdentityRootStrict } from "@/lib/identityRoot";
 import { getUsername } from "@/lib/serverProfile";
 import {
-  checkAnswers, formWindow, isFeedbackKind, FEEDBACK_CLOSES, type FeedbackEntry,
+  checkAnswers, feedbackField, formWindow, isFeedbackKind, FEEDBACK_CLOSES, FEEDBACK_PER_PERSON, type FeedbackEntry,
 } from "@/lib/seasonForms";
 
 export const runtime = "nodejs";
@@ -30,8 +30,9 @@ export async function GET() {
 }
 
 // POST /api/season/feedback  Body: { kind: "player", answers }
-// One answer per person, from verified players with a username (they're the
-// ones who can win).
+// From verified players with a username (they're the ones who can win). A
+// person can send more than once, up to FEEDBACK_PER_PERSON; each answer takes
+// the next free slot under their identity, so the admin list can count people.
 export async function POST(req: NextRequest) {
   let body: { kind?: unknown; answers?: unknown };
   try { body = await req.json(); }
@@ -63,12 +64,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Set a username in your profile first, so we can name you if you win." }, { status: 403 });
 
   const entry: FeedbackEntry = {
-    kind, wallet: address, username, verified, answers: checked.answers, ts: Math.floor(Date.now() / 1000),
+    kind, person: root, wallet: address, username, verified, answers: checked.answers, ts: Math.floor(Date.now() / 1000),
   };
   try {
-    const added = await redis.hsetnx(keys.seasonFeedback(kind), root, JSON.stringify(entry));
-    if (!added) return NextResponse.json({ error: "You've already sent this form. Thank you!" }, { status: 409 });
-    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+    // HSETNX per slot: two sends at once can't land in the same slot.
+    for (let n = 1; n <= FEEDBACK_PER_PERSON; n++) {
+      if (await redis.hsetnx(keys.seasonFeedback(kind), feedbackField(root, n), JSON.stringify(entry))) {
+        return NextResponse.json({ ok: true }, { headers: NO_STORE });
+      }
+    }
+    return NextResponse.json({ error: "We've got plenty of answers from you. Thank you!" }, { status: 409 });
   } catch (e) {
     console.error("[season/feedback]", e);
     return NextResponse.json({ error: "Couldn't save. Try again." }, { status: 500 });

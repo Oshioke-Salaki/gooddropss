@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import {
   CARD, Done, PrizeRow, SeasonGate, SeasonPage, useSeasonStatus, type SeasonStatus,
@@ -9,11 +10,14 @@ interface Status extends SeasonStatus { sent?: { player: boolean } }
 
 export default function FeedbackPage() {
   const { data: status, setData, reload } = useSeasonStatus<Status>("/api/season/feedback");
+  // After sending, the thanks shows; "Send more feedback" brings the form back.
+  const [again, setAgain] = useState(false);
 
   // Show the thanks straight away, then re-read in the background: on slow data
   // the player shouldn't wait on a second request to see that it worked.
   function sent() {
     setData((s) => (s ? { ...s, sent: { player: true } } : s));
+    setAgain(false);
     reload();
   }
 
@@ -22,11 +26,18 @@ export default function FeedbackPage() {
       title="Thanks, we've got your answers"
       body={status?.window === "closed"
         ? "The challenge has closed. Winners are paid on Monday 21 December, straight to their GoodDrops wallet."
-        : "Winners are picked after the challenge closes at 6 pm on Monday 21 December and paid the same day."}
+        : "Thought of something else? You can send more feedback any time before 6 pm on Monday 21 December. Winners are picked after it closes and paid the same day."}
     >
-      <Link href="/competition" className="mt-6 h-11 px-6 rounded-full border border-line text-sm/none text-heading flex items-center hover:bg-surface">
-        See the competitions
-      </Link>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        {status?.window === "open" && (
+          <button type="button" onClick={() => setAgain(true)} className="h-11 px-6 rounded-full bg-brand text-white text-sm/none flex items-center hover:bg-brand/90">
+            Send more feedback
+          </button>
+        )}
+        <Link href="/competition" className="h-11 px-6 rounded-full border border-line text-sm/none text-heading flex items-center hover:bg-surface">
+          See the competitions
+        </Link>
+      </div>
     </Done>
   );
 
@@ -46,7 +57,7 @@ export default function FeedbackPage() {
           opens="The feedback challenge opens at 10 am on Saturday 12 December."
           closed="The feedback challenge closed at 6 pm on Monday 21 December. Winners are paid the same day."
         >
-          {status && (status.sent?.player
+          {status && (status.sent?.player && !again
             ? thanks
             : !status.username
               ? <NeedsUsername />
@@ -83,7 +94,7 @@ function Prizes() {
         <p className="text-xl/none text-heading">How it works</p>
         <ul className="mt-4 flex flex-col gap-3 text-sm/[150%] text-nav-muted">
           <li>Open until Monday 21 December, 6 pm.</li>
-          <li>One entry per person. Honest answers count more than long ones.</li>
+          <li>Honest answers count more than long ones. Thought of something else later? Send more.</li>
           <li>The draw is done on a shared screen and posted in the group.</li>
           <li>Winners are paid on Monday 21 December, straight to their GoodDrops wallet.</li>
         </ul>

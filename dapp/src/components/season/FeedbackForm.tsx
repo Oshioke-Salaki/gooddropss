@@ -66,7 +66,7 @@ export function FeedbackForm({ kind, address, onSent, onWindowChanged }: {
         <p className="text-sm/[140%] text-nav-muted">
           {missing.length > 0
             ? `${missing.length} question${missing.length === 1 ? "" : "s"} left to answer.`
-            : "One entry per person. Your answers are saved on this phone until you send them."}
+            : "Your answers are saved on this phone until you send them."}
         </p>
       </div>
     </form>

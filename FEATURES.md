@@ -1001,8 +1001,11 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
   Points and referrals open their board below; the forms open their page. The
   dates live in `lib/seasonLineup.ts`.
 - **Feedback challenge (`/feedback`).** Six questions for verified players with a
-  username; anyone not verified yet gets the verify step first. One answer per
-  person (keyed to the GoodDollar identity with HSETNX). Prizes: 5 most useful
+  username; anyone not verified yet gets the verify step first. Players can send
+  feedback more than once (up to 10 answers each, in numbered slots under their
+  GoodDollar identity, each written with HSETNX); after sending, the thanks has
+  "Send more feedback". Admin > Season forms shows who sent each answer and how
+  many people answered, so each person counts once for prizes. Prizes: 5 most useful
   answers at 8,000 G$ and 30 drawn at 2,000 G$.
 - **Content competition (`/content`).** X only. Pick video, thread or cash-out
   story, paste the X post link and the X username. Posts must tag @gooddropss,

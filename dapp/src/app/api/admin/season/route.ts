@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getRedis, keys } from "@/lib/redis";
 import { isAdminAuthed } from "@/lib/adminAuth";
-import { parseContentEntries, parseFeedbackEntry, type FeedbackEntry } from "@/lib/seasonForms";
+import { parseContentEntries, parseFeedbackEntry, personOfField, type FeedbackEntry } from "@/lib/seasonForms";
 
 export const runtime = "nodejs";
 
@@ -25,8 +25,12 @@ export async function GET() {
       content = (await p.exec()).flatMap((r) => parseContentEntries(r));
     }
 
+    // A person can answer more than once; each answer carries who sent it.
     const answers = (h: Record<string, unknown> | null) =>
-      Object.values(h ?? {}).map(parseFeedbackEntry).filter((v): v is FeedbackEntry => !!v);
+      Object.entries(h ?? {}).flatMap(([field, raw]) => {
+        const e = parseFeedbackEntry(raw);
+        return e ? [{ ...e, person: personOfField(field) }] : [];
+      });
     const byTime = (a: { ts: number }, b: { ts: number }) => b.ts - a.ts;
     return NextResponse.json({
       player: answers(player).sort(byTime),

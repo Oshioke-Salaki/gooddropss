@@ -31,8 +31,8 @@ function toCsv(tab: Tab, d: Data): string {
     return [head, ...rows].map((r) => r.map(cell).join(",")).join("\n");
   }
   const qs = PLAYER_QUESTIONS;
-  const head = ["time", "username", "wallet", "verified", ...qs.map((q) => q.id)];
-  const rows = d.player.map((e) => [new Date(e.ts * 1000).toISOString(), e.username, e.wallet, e.verified ? "yes" : "no", ...qs.map((q) => answerText(q, e.answers[q.id]))]);
+  const head = ["time", "person", "username", "wallet", "verified", ...qs.map((q) => q.id)];
+  const rows = d.player.map((e) => [new Date(e.ts * 1000).toISOString(), e.person ?? e.wallet, e.username, e.wallet, e.verified ? "yes" : "no", ...qs.map((q) => answerText(q, e.answers[q.id]))]);
   return [head, ...rows].map((r) => r.map(cell).join(",")).join("\n");
 }
 
@@ -63,14 +63,15 @@ export default function AdminSeasonPage() {
   return (
     <AdminPage
       title="Season forms"
-      subtitle="Feedback challenge answers and content competition entries. Copy a tab as CSV to paste into a spreadsheet for judging and the draw."
+      subtitle="Feedback challenge answers and content competition entries. Players can send feedback more than once: the person column says who sent each answer, so count each person once in the draw and for prizes. Copy a tab as CSV to paste into a spreadsheet."
       actions={data && count > 0 ? (
         <Button onClick={copy}>{copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}{copied ? "Copied" : "Copy CSV"}</Button>
       ) : undefined}
       width="max-w-[1040px]"
     >
-      <div className="grid grid-cols-2 gap-3 mb-6">
+      <div className="grid grid-cols-3 gap-3 mb-6">
         <Stat label="Player feedback" value={data?.player.length ?? 0} loading={data === undefined} />
+        <Stat label="People who sent feedback" value={data ? new Set(data.player.map((e) => e.person ?? e.wallet)).size : 0} loading={data === undefined} />
         <Stat label="Content entries" value={data?.content.length ?? 0} loading={data === undefined} />
       </div>
 

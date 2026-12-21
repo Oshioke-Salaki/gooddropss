@@ -95,6 +95,8 @@ export function checkAnswers(kind: FeedbackKind, raw: unknown):
 
 export interface FeedbackEntry {
   kind: FeedbackKind;
+  /** The person (GoodDollar identity) who sent it; filled from the storage slot when read. */
+  person?: string;
   wallet: string;
   username: string | null;
   verified: boolean;
@@ -185,6 +187,19 @@ export function parseContentEntries(raw: unknown): ContentEntry[] {
 }
 
 /** A stored feedback answer, or null if it's malformed. */
+/** Most feedback answers one person can send (they can come back and add more). */
+export const FEEDBACK_PER_PERSON = 10;
+
+/** Storage slot for a person's nth answer: the first keeps the plain identity, later ones are numbered. */
+export function feedbackField(root: string, n: number): string {
+  return n <= 1 ? root : `${root}#${n}`;
+}
+
+/** The person a storage slot belongs to. */
+export function personOfField(field: string): string {
+  return field.split("#")[0];
+}
+
 export function parseFeedbackEntry(raw: unknown): FeedbackEntry | null {
   try {
     const v = typeof raw === "string" ? JSON.parse(raw) : raw;

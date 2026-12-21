@@ -107,3 +107,15 @@ describe("stored entries", () => {
     expect(parseFeedbackEntry({ kind: "other", answers: {} })).toBeNull();
   });
 });
+
+describe("feedback slots", () => {
+  it("keeps a person's first answer in the plain slot and numbers the rest", async () => {
+    const { feedbackField, personOfField, FEEDBACK_PER_PERSON } = await import("./seasonForms");
+    const root = "0xabc0000000000000000000000000000000000001";
+    expect(feedbackField(root, 1)).toBe(root);
+    expect(feedbackField(root, 2)).toBe(`${root}#2`);
+    expect(personOfField(feedbackField(root, 7))).toBe(root);
+    expect(personOfField(root)).toBe(root);
+    expect(FEEDBACK_PER_PERSON).toBeGreaterThan(1);
+  });
+});
