@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Feedback challenge",
-  description: "Tell us what you love, what's confusing and what you'd add to GoodDrops. 100,000 G$ in prizes for players' feedback, until noon on 21 December.",
+  description: "Tell us what you love, what's confusing and what you'd add to GoodDrops. 100,000 G$ in prizes for players' feedback, until 6 pm on 21 December.",
   alternates: { canonical: "/feedback" },
   openGraph: {
     title: "GoodDrops feedback challenge: 100,000 G$",

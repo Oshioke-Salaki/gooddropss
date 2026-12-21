@@ -1016,7 +1016,7 @@ which they ignore; and a GoodDollar root change split one referrer's count in tw
 - **Safe to fill in on a cheap phone.** Answers are kept on the phone until sent,
   an expired sign-in asks once and resends, identity reads fail closed, and both
   forms only accept entries inside their window (12 Dec 10 am to feedback's
-  close at noon on Mon 21 Dec, extended from 19 Dec, and content's at 11:59 pm
+  close at 6 pm on Mon 21 Dec, extended from 19 Dec and then from noon, and content's at 11:59 pm
   WAT on 30 Dec).
 - **Admin > Season forms** lists every answer and entry with Copy CSV for judging
   and the draws.

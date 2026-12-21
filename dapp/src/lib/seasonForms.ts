@@ -3,8 +3,8 @@
 
 /** Sat 12 Dec 2026, 10:00 WAT. */
 export const SEASON_FORMS_OPEN = 1797066000;
-/** Feedback closes Mon 21 Dec 2026, 12:00 noon WAT (extended from 19 Dec). */
-export const FEEDBACK_CLOSES = Date.UTC(2026, 11, 21, 11, 0, 0) / 1000;
+/** Feedback closes Mon 21 Dec 2026, 6 pm WAT (extended from 19 Dec, then from noon on 21 Dec). */
+export const FEEDBACK_CLOSES = Date.UTC(2026, 11, 21, 17, 0, 0) / 1000;
 /** Content entries close Wed 30 Dec 2026, 23:59:59 WAT. */
 export const CONTENT_CLOSES = Date.UTC(2026, 11, 30, 22, 59, 59) / 1000;
 

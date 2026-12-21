@@ -24,8 +24,8 @@ describe("lineupStatus", () => {
     expect(lineupStatus(item("points"), at("2026-12-23T08:00:00Z"))).toEqual({ state: "live", text: "Race 2 · until 3 Jan" });
   });
   it("ends at 11:59 pm WAT on the last day", () => {
-    expect(lineupStatus(item("feedback"), at("2026-12-21T11:00:00Z")).state).toBe("live");
-    expect(lineupStatus(item("feedback"), at("2026-12-21T11:00:01Z"))).toEqual({ state: "ended", text: "Ended" });
+    expect(lineupStatus(item("feedback"), at("2026-12-21T17:00:00Z")).state).toBe("live");
+    expect(lineupStatus(item("feedback"), at("2026-12-21T17:00:01Z"))).toEqual({ state: "ended", text: "Ended" });
     expect(lineupStatus(item("points"), at("2027-01-03T22:59:59Z")).state).toBe("live");
     expect(lineupStatus(item("points"), at("2027-01-03T23:00:00Z")).state).toBe("ended");
   });
