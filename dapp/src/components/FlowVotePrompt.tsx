@@ -20,9 +20,10 @@ import {
 // Asks every verified person to give GoodDrops all of their free Flow State
 // votes, with one button. Checked on every visit, so anyone with votes not yet
 // given out is asked (for email sign-ups that's all of them). Votes someone
-// already gave other projects are never touched. It can't be dismissed while a vote is possible. The moment it turns out a
-// vote isn't (identity votes from another wallet, Flow State refusing or down),
-// it explains and lets them go, so nobody is ever locked out of the app.
+// already gave other projects are never touched. It can be closed at any time
+// except while a vote is being sent; closing it leaves them be until the next
+// visit. If a vote isn't possible (identity votes from another wallet, Flow
+// State refusing or down), it explains why.
 
 const blockedKey = (a: string) => `gd:flow-blocked:${a.toLowerCase()}`;
 const BLOCKED_FOR_MS = 7 * 86_400_000;
@@ -31,7 +32,7 @@ function read(k: string) { try { return localStorage.getItem(k); } catch { retur
 function write(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private mode */ } }
 function recentlyBlocked(a: string) { const t = Number(read(blockedKey(a))); return Number.isFinite(t) && Date.now() - t < BLOCKED_FOR_MS; }
 
-/** Closed after a problem: leave them be until the next visit. */
+/** Closed without voting: leave them be until the next visit. */
 let dismissedThisVisit = false;
 
 const anyDialogOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
@@ -242,9 +243,9 @@ export function FlowVotePrompt() {
   if (!open) return null;
 
   const working = phase === "enabling" || phase === "voting" || phase === "toppingUp";
-  const closable = phase === "done" || phase === "stopped" || !!error;
+  const closable = !working;
   const close = () => {
-    if (!closable || working) return;
+    if (!closable) return;
     if (phase !== "done") dismissedThisVisit = true;
     setOpen(false);
   };
