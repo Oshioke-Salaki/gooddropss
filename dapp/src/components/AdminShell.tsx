@@ -22,7 +22,7 @@ import { CountBadge } from "@/components/admin/ui";
 // bar below lg whose menu opens as the same groups. It
 // wraps every /admin/* page after the password gate, so the whole console shares
 // one navigation surface and one background.
-type BadgeKey = "suggestions" | "reports" | "businesses" | "events" | "aon";
+type BadgeKey = "suggestions" | "reports" | "businesses" | "events" | "aon" | "connections";
 interface NavItem { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey; allow?: (address?: string | null) => boolean }
 interface NavGroup { id: string; label: string; items: NavItem[] }
 
@@ -51,7 +51,7 @@ const GROUPS: NavGroup[] = [
     { href: "/admin/badges",      label: "Badges",       Icon: Medal },
     { href: "/admin/valora",      label: "Valora",       Icon: Smartphone },
     { href: "/admin/wrapped",     label: "Wrapped",      Icon: PartyPopper },
-    { href: "/admin/paused",      label: "Paused",       Icon: UserX },
+    { href: "/admin/paused",      label: "Paused",       Icon: UserX, badge: "connections" },
   ] },
   { id: "system", label: "System", items: [
     { href: "/admin/health", label: "Health", Icon: HeartPulse },
@@ -78,6 +78,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [pendingBiz, setPendingBiz] = useState(0);
   const [eventReview, setEventReview] = useState(0);
   const [aonReview, setAonReview] = useState(0);
+  const [connections, setConnections] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -135,13 +136,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { if (alive && d && "low" in d) setGasWalletLow(d.low); })
         .catch(() => {});
-    const loadAll = () => { loadSuggestions(); loadReports(); loadBusinesses(); loadEvents(); loadAon(); loadGas(); loadGasWallet(); };
+    // Accounts claiming far apart on one internet connection.
+    const loadConnections = () =>
+      fetch("/api/admin/connections?count=1", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && typeof d?.count === "number") setConnections(d.count); })
+        .catch(() => {});
+    const loadAll = () => { loadSuggestions(); loadReports(); loadBusinesses(); loadEvents(); loadAon(); loadGas(); loadGasWallet(); loadConnections(); };
     loadAll();
     window.addEventListener("gd:landmarks-updated", loadSuggestions);
     window.addEventListener("gd:moderation-updated", loadReports);
     window.addEventListener("gd:businesses-updated", loadBusinesses);
     window.addEventListener("gd:events-updated", loadEvents);
     window.addEventListener("gd:aon-updated", loadAon);
+    window.addEventListener("gd:connections-updated", loadConnections);
     const t = setInterval(loadAll, 120_000);
     return () => {
       alive = false;
@@ -150,6 +158,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("gd:businesses-updated", loadBusinesses);
       window.removeEventListener("gd:events-updated", loadEvents);
       window.removeEventListener("gd:aon-updated", loadAon);
+      window.removeEventListener("gd:connections-updated", loadConnections);
       clearInterval(t);
     };
   }, []);
@@ -172,8 +181,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const countFor = (badge?: BadgeKey) =>
     badge === "suggestions" ? pending : badge === "reports" ? reports : badge === "businesses" ? pendingBiz
-      : badge === "events" ? eventReview : badge === "aon" ? aonReview : 0;
-  const totalWaiting = pending + reports + pendingBiz + eventReview + aonReview;
+      : badge === "events" ? eventReview : badge === "aon" ? aonReview : badge === "connections" ? connections : 0;
+  const totalWaiting = pending + reports + pendingBiz + eventReview + aonReview + connections;
 
   // ── Folding and the icon rail ───────────────────────────────────────────────
   // Read after mount (the server can't see localStorage), so the first paint

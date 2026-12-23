@@ -1777,6 +1777,7 @@ Code: `lib/compScoring` (`shopDays`, `basePoints`, tested), `lib/competitionV2` 
 - **The answer first:** one of "Using it", "One person finds them", "Using some of it", "Spent at shops", "Sitting on it", "Moved it out" or "Too early to tell" (under a day old). The rules are in `lib/playerMoney/trail` (`verdictFor`, tested). Drops they took back don't count as hidden. A player's own G$ counts as spent first (`oursLeft`), so cashing out their own winnings never counts against them.
 - **The proof:** wallet balance, where G$ went since, drops they hid and who found them, everything the team sent, and recent activity. "Check from here" judges an earlier transfer, or one from someone else. All of a person's linked wallets count as one, and moves between them are ignored.
 - **Worth a second look:** when one person finds most of their drops, when the two find each other's drops, when finders send G$ back, and drops made for one person.
+- **Paused players:** a red warning at the top says not to send them G$ or CELO, and Ask Claude is hidden. The list of G$ you sent lately tags them too.
 - **Ask Claude:** runs only when the button is pressed. Claude gets amounts, times and "Person A", never a wallet, username, shop or clue. Its answer is kept for a day unless the player's activity changes; at most 100 questions a day.
 
 **Kept light.** Drops, names and linked wallets come from data the app already holds. Only G$ transfers are read from the chain: one shared list of what the team sent (30 days the first time), and the player's own transfers from their last top-up. Both are saved (`gd:pm:*`), so later checks read only new blocks. If any read fails, nothing is shown, because a history with holes could make an honest player look bad.
@@ -1809,3 +1810,22 @@ Pays the network fee for email and partner sign-ins from a small CELO wallet we 
 - Optional limits: `GAS_DAILY_CELO`, `GAS_DAILY_JOIN_CELO`, `GAS_PERSON_CELO`, `GAS_IP_PER_MINUTE`, `GAS_IP_PER_DAY`, `GAS_TRY_PER_MINUTE`, `GAS_MAX_GWEI`, `GAS_LOW_CELO`.
 
 Code: `lib/gas/*` (browser), `lib/gasServer/*` (server; the storage rules are in `scripts.ts`), `components/admin/GasServerCard`, `app/api/gas/send`, `app/api/admin/gas`, `app/api/cron/gas`. Tests: `lib/gasServer/*.test.ts` and `e2e-chain/gasServer.test.ts`.
+
+## 45. Paused players and the shared-connection warning
+
+**A pause** (`/admin/paused`, `lib/bans`) covers a person's every linked wallet. In the app they can't claim, hide drops, pay, send or withdraw G$. They can still take back their own expired drops, and withdrawals already sent still finish. We can't freeze G$ that they move with a wallet outside GoodDrops.
+
+Where it's enforced:
+- **Claims:** `api/claim-proof` gives no proof.
+- **Withdrawals:** `api/cashout` creates no order.
+- **Paid by us:** both the Alchemy check (`api/sponsor/approve`) and our gas server (`lib/gasServer/pay`) refuse anything that moves G$ out.
+- **Paid by the player:** the app asks `GET /api/paused` before sending (`refusePaused` in `lib/paused`, used by `useSponsoredWrite` and the switch-to-email page). An all-clear is kept for a minute. If the check can't be reached, the player isn't blocked.
+
+`movesG` in `lib/paused` decides what counts as moving G$ out.
+
+**Worth checking** (top of `/admin/paused`, with a count in the menu). Lists accounts that claimed 50 km or more apart, within an hour, on the same internet connection: the sign of one person faking GPS for several accounts. It only warns, because phone networks can put strangers on one connection.
+- "Keeps happening": seen 3 separate times, or on 2 connections. Only these count in the menu.
+- "Could be chance": anything less.
+- "Looks fine" hides a warning until it happens again. Groups where everyone is paused aren't shown.
+
+Connections are stored as a hash, never the address, with positions to about a kilometre, for two hours. Matches are used for 30 days. Code: `lib/sharedConnection` (rules), `lib/sharedConnectionStore`, `components/admin/SharedConnections`, `app/api/admin/connections`.

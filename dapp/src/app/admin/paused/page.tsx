@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { RefreshCw, UserX } from "lucide-react";
 import { AdminPage, Button, Card, EmptyState, Field, Hint, Input, RowsSkeleton, SectionTitle, Tag, timeAgo } from "@/components/admin/ui";
+import { SharedConnections } from "@/components/admin/SharedConnections";
 import { shortAddr } from "@/lib/utils";
 
 interface Paused {
@@ -60,7 +61,7 @@ export default function AdminPausedPage() {
 
   async function unpause(root: string) {
     setUnpausing(root); setNote(null);
-    try { await post({ action: "unpause", root }); setConfirming(null); await load(); setNote({ text: "Unpaused. They can claim again.", tone: "ok" }); }
+    try { await post({ action: "unpause", root }); setConfirming(null); await load(); setNote({ text: "Unpaused. They can claim and send again.", tone: "ok" }); }
     catch (e) { setNote({ text: (e as Error).message, tone: "bad" }); }
     finally { setUnpausing(null); }
   }
@@ -68,9 +69,11 @@ export default function AdminPausedPage() {
   return (
     <AdminPage
       title={<>Paused players {players && players.length > 0 && <Tag tone="bad">{players.length} paused</Tag>}</>}
-      subtitle="Players paused for proven cheating, such as faking their location. They can't claim drops on any linked wallet, earn no competition points and don't show in Rankings. Nothing is announced; they see a short message only when they try to claim."
+      subtitle="Players paused for proven cheating, such as faking their location. On all their linked wallets, they can't claim, hide drops, pay, send or withdraw G$ in the app. They earn no competition points and don't show in Rankings. They can still take back their own expired drops. Nothing is announced; they see a short message only when they try. We can't freeze G$ in a wallet they use outside GoodDrops."
       actions={<Button onClick={load} busy={loading} aria-label="Refresh">{!loading && <RefreshCw className="w-4 h-4" strokeWidth={2} />} Refresh</Button>}
     >
+      <SharedConnections onPause={async (root, why) => { await post({ action: "pause", who: root, reason: why }); await load(); }} />
+
       <Card className="mb-6">
         <SectionTitle>Pause a player</SectionTitle>
         <form onSubmit={pause} className="grid gap-4 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end mt-4">
@@ -104,7 +107,7 @@ export default function AdminPausedPage() {
                 </div>
                 {confirming === p.root ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-nav-muted">Let them claim again?</span>
+                    <span className="text-sm text-nav-muted">Let them claim and send again?</span>
                     <Button size="sm" variant="quiet" onClick={() => setConfirming(null)}>Cancel</Button>
                     <Button size="sm" variant="dark" busy={unpausing === p.root} onClick={() => unpause(p.root)}>Unpause</Button>
                   </div>

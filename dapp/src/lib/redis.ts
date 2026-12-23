@@ -53,6 +53,10 @@ export const keys = {
   // Identity roots paused from claiming (proven location cheating). See lib/bans.
   banned:           ()                => `gd:banned`,
   bannedMeta:       ()                => `gd:banned:meta`,   // Hash root → JSON { at, reason }
+  // Accounts claiming far apart on one connection (lib/sharedConnection)
+  connClaims:       (conn: string)    => `gd:conn:c:${conn}`,
+  connMatches:      ()                => `gd:conn:matches`,
+  connDismissed:    ()                => `gd:conn:dismissed`,  // Hash "root|root" → when an admin said it's fine
   // Player money check (lib/playerMoney): G$ history already read, so no block is asked for twice
   teamSent:         ()                => `gd:pm:sent`,
   playerMoney:      (root: string)    => `gd:pm:p:${root.toLowerCase()}`,

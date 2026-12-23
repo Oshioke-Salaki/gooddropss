@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { createPublicClient, http } from "viem";
 import { signClaimProof } from "@/lib/claimProof";
 import { eventClaimGate, eventIdOf, hostsOf, type GdEvent } from "@/lib/events";
@@ -16,6 +16,7 @@ import { normalizePk } from "@/lib/pk";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
 import { antispoofMode, connectionIsFarAway, evaluateSpoofSignals, FAR_CONNECTION_MESSAGE, travelIsPlausible, type SpoofFlag } from "@/lib/antispoof";
 import { isBanned, BANNED_MESSAGE } from "@/lib/bans";
+import { noteClaim } from "@/lib/sharedConnectionStore";
 import {
   hashAnswer, hashesEqual,
   RIDDLE_LOCK_SECONDS, RIDDLE_MAX_TRIES, RIDDLE_TRY_WINDOW_S,
@@ -423,6 +424,9 @@ export async function POST(req: NextRequest) {
       redis
         .set(keys.velocity(root), { lat: userLat, lng: userLng, ts: nowS }, { ex: 48 * 3600 })
         .catch(() => {});
+
+      // Several accounts, one connection, far apart? Warns an admin, never blocks.
+      if (!isLocalIp) after(() => noteClaim(redis, ip, { root, lat: userLat, lng: userLng, t: nowS }).catch(() => {}));
 
       // Presence ledger — the substrate for badges/sets/the future presence API.
       // One entry per signed proof, identity-scoped, coords coarsened to ~110m
