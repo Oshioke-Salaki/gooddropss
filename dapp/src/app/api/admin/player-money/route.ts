@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isBanned } from "@/lib/bans";
 import { canLookUp, playerChecker } from "@/lib/ownerOnly";
 import { findPlayer, moneyReport, recentlySent } from "@/lib/playerMoney/report";
 import { getRedis } from "@/lib/redis";
@@ -22,7 +23,9 @@ export async function GET(req: NextRequest) {
     const address = await findPlayer(redis, who);
     if (!address) return NextResponse.json({ error: "No player found. Check the address or username." }, { status: 404 });
     if (!(await canLookUp(access.viewer, address))) return NextResponse.json({ error: "The owner's own money is private." }, { status: 403 });
-    return NextResponse.json(await moneyReport(redis, address, q.get("from")), { headers: NO_STORE });
+    const report = await moneyReport(redis, address, q.get("from"));
+    // The report is kept for 30 seconds; a pause must show at once.
+    return NextResponse.json({ ...report, paused: await isBanned(redis, report.root) }, { headers: NO_STORE });
   } catch (e) {
     console.error("[player-money]", e);
     return NextResponse.json({ error: "Couldn't read all of their G$ history, so nothing is shown. Try again." }, { status: 502 });

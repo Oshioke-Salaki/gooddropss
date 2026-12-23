@@ -22,6 +22,7 @@ import { confirmTx, StillPendingError, TxFailedError } from "@/lib/txOutcome";
 import { weiNeeded } from "@/lib/gasNeeds";
 import { magicOf } from "@/lib/lazyMagicConnector";
 import { isMagicConnector, rememberLogin } from "@/lib/partner";
+import { PausedError, refusePaused } from "@/lib/paused";
 import { toast } from "@/lib/toast";
 
 // ── The switch, in plain terms ───────────────────────────────────────────────
@@ -380,6 +381,7 @@ export function SwitchFlow() {
       step = "move";
       if (moveG) {
         setTask("move", "active");
+        await refusePaused(oldAddr);
         const bal = (await publicClient.readContract({
           address: G_TOKEN_ADDRESS, abi: ERC20_ABI, functionName: "balanceOf", args: [oldAddr as `0x${string}`],
         })) as bigint;
@@ -418,7 +420,7 @@ export function SwitchFlow() {
         setPending(null);
         const msg = (e as Error)?.message === "link not confirmed"
           ? "The link was sent but hasn't shown up yet. Tap Check again in a moment."
-          : plainError(e);
+          : e instanceof PausedError ? e.message : plainError(e);
         setTask(step, msg ? "failed" : "todo");
         setRunErr(msg);
       }

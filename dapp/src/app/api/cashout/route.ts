@@ -5,7 +5,10 @@ import {
   ACCOUNT_RE, ADDR_RE, AMOUNT_RE, type GcCashOut, type GcLimits,
 } from "@/lib/goodcashServer";
 import { checkCashOutTx, withdrawCapG, type CashOutOrder, type CashOutTx, type FeeLine, type Quote } from "@/lib/goodcash";
+import { isBanned } from "@/lib/bans";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
+import { PAUSED_SEND_MESSAGE } from "@/lib/paused";
+import { getRedis } from "@/lib/redis";
 import { clientIp } from "@/lib/eventAuth";
 
 export const runtime = "nodejs";
@@ -51,6 +54,7 @@ export async function POST(req: NextRequest) {
   }
 
   const root = await resolveIdentityRoot(wallet);
+  if (await isBanned(getRedis(), root)) return fail(PAUSED_SEND_MESSAGE, 403, "account_paused");
   const result = await withPersonLock(s, root, async () => {
     // One withdrawal is at most our cap for this wallet (no daily limit).
     // GoodCash's own maximum is checked below for everyone.

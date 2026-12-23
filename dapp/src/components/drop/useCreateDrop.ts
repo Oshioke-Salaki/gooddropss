@@ -44,7 +44,7 @@ function dropErrorMessage(e: unknown): string {
   const fe = friendlyClaimError(e);
   if (fe.kind === "dailyLimit") return fe.message;
   if (fe.kind === "gas") return "Your wallet needs a small top-up to hide this. Ask in the GoodDrops Telegram community and we'll help, then try again. Nothing was spent.";
-  if (fe.kind === "network") return fe.message;
+  if (fe.kind === "network" || fe.kind === "paused") return fe.message;
   return "That drop didn't go through, and none of your G$ was spent. Please try again.";
 }
 

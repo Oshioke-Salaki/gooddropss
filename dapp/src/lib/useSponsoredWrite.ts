@@ -7,10 +7,14 @@ import { publicClient } from "@/lib/publicClient";
 import { ensureGasAfterSponsor, ensureGasForClaim } from "@/lib/ensureGas";
 import { track } from "@/lib/analytics";
 import { isMagicConnector } from "@/lib/partner";
+import { movesG, refusePaused } from "@/lib/paused";
+import { classify } from "@/lib/sponsorPolicy";
 import { useTaggedWrite } from "@/lib/useTaggedWrite";
 import {
-  canSponsor, policyAllows, sendSponsored, settleEarlier, toCall, SponsorUnavailableError, type WriteParams,
+  canSponsor, policyAllows, sendSponsored, settleEarlier, toCall, SponsorUnavailableError, type SponsoredCall, type WriteParams,
 } from "@/lib/sponsor";
+
+const takesG = (calls: SponsoredCall[]) => movesG(calls.map((c) => classify({ target: c.to, value: c.value ?? 0n, data: c.data })));
 
 export type WriteOptions = {
   /** Called if we fall back to the user's own gas and start a faucet top-up. */
@@ -58,6 +62,7 @@ export function useSponsoredWrite() {
     };
 
     const call = toCall(p);
+    if (address && takesG([call])) await refusePaused(address);
     if (address && isMagicConnector(connectorId)) {
       const done = await settleEarlier(address as Address, [call]);
       if (done) return done;
@@ -99,6 +104,7 @@ export function useSponsoredWrite() {
    */
   const writeBatchAsync = useCallback(async (steps: WriteParams[], opts?: WriteOptions): Promise<Hex[]> => {
     const calls = steps.map(toCall);
+    if (address && takesG(calls)) await refusePaused(address);
     let refused = false;
     if (address && isMagicConnector(connectorId)) {
       const done = await settleEarlier(address as Address, calls);

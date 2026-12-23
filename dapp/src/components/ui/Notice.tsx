@@ -1,5 +1,6 @@
 "use client";
 import { AlertCircle, CheckCircle2, Info, Loader2, RotateCw } from "lucide-react";
+import { PausedError } from "@/lib/paused";
 
 // One look for every message on money screens (always-on, cashback): success,
 // failure, warning or a heads-up. Errors interrupt screen readers; the rest wait.
@@ -36,5 +37,6 @@ export function RetryLink({ onClick, busy }: { onClick: () => void; busy?: boole
 /** A wallet transaction that failed, in words: a cancel is not an error. */
 export function walletErrorWords(e: unknown): string {
   const m = (e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? "";
+  if (e instanceof PausedError) return e.message;
   return /reject|denied|cancel/i.test(m) ? "You cancelled in your wallet. Nothing changed." : "That didn't go through. Please try again.";
 }

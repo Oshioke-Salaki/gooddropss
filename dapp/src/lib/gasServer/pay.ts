@@ -9,7 +9,9 @@
 import { randomUUID } from "node:crypto";
 import { decodeErrorResult, type Hex, type PrivateKeyAccount } from "viem";
 import { ENTRY_POINT, ENTRY_POINT_ABI, handleOpsData, type GasAnswer, type Refusal } from "@/lib/gas/op";
-import { keys } from "@/lib/redis";
+import { isBanned } from "@/lib/bans";
+import { movesG } from "@/lib/paused";
+import { getRedis, keys } from "@/lib/redis";
 import { SPONSOR_MAX_PER_DAY, SPONSOR_PER_PERSON, sponsorDay } from "@/lib/sponsorLimits";
 import { GWEI, broadcast, feesFor, gasLimit, look, sign, tryCalls, tryOp, type View } from "./chain";
 import { LIMITS, MAX_WAITING, MICRO, gasWallet, isOn, readMode, toMicro } from "./config";
@@ -103,7 +105,7 @@ async function refuse(d: Db, account: PrivateKeyAccount, ref: OpRef, no: Refuse,
 type Ready = { view: View; joining: boolean; gas: bigint; data: Hex; queue: Waiting[]; next: number };
 
 /** Everything that must be true before we spend: who, what, price, balance, and a trial run. */
-async function prepare(d: Db, account: PrivateKeyAccount, { op, auth }: Checked): Promise<Ready> {
+async function prepare(d: Db, account: PrivateKeyAccount, { op, auth, kinds }: Checked): Promise<Ready> {
   let view!: View;
   let joining = false;
   const [queue, next] = await Promise.all([waiting(d, account.address), nextNonce(d, account.address)]);
@@ -120,6 +122,8 @@ async function prepare(d: Db, account: PrivateKeyAccount, { op, auth }: Checked)
     if (i === 4) throw new Refuse("stale", authOk ? "nonce ahead" : "authorization");
     await sleep(700);
   }
+
+  if (movesG(kinds) && (await isBanned(getRedis(), view.root!))) throw new Refuse("paused", "paused player");
 
   // Some may be on chain already and only waiting to be written down.
   const ahead = queue.filter((w) => w.nonce >= view.walletNonce);

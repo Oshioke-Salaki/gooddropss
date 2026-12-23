@@ -15,7 +15,7 @@ const MODES: { id: ModeName; label: string; says: string }[] = [
   { id: "everyone", label: "Everyone", says: "We pay for every email wallet. Alchemy steps in when we can't." },
 ];
 const WHY: Record<string, string> = {
-  off: "switched off", bad_request: "not something we pay for", unverified: "not face-verified", limit: "over their daily limit", busy: "already doing something",
+  off: "switched off", bad_request: "not something we pay for", unverified: "not face-verified", paused: "paused players", limit: "over their daily limit", busy: "already doing something",
   stale: "out of date, asked again", reverted: "would have failed", slow_down: "too many at once", cancelled: "called off", unavailable: "we couldn't pay",
 };
 const n = (x: number, places = 0) => x.toLocaleString("en-US", { maximumFractionDigits: places });

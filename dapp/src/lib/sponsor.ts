@@ -35,6 +35,7 @@ import { loadPending } from "@/lib/gas/pending";
 import { ownGasOn } from "@/lib/gas/switch";
 import { decideCalls, classify } from "@/lib/sponsorPolicy";
 import { partnerByConnector } from "@/lib/partner";
+import { PausedError } from "@/lib/paused";
 import { tagCalldata } from "@/lib/attribution";
 import { reportClientError } from "@/lib/clientErrors";
 
@@ -281,6 +282,7 @@ export async function sendSponsored(
     try { return await own.sendOwn(sender, toInner(calls), own.magicSigner(m), simulate); }
     catch (e) {
       if (!(e instanceof own.NotSentError)) throw e;
+      if (e.why === "paused") throw new PausedError();
       if (e.why === "limit") throw new SponsorUnavailableError("daily limit"); // the same limit applies there
     }
   }

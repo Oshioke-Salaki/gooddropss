@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import type { Hex } from "viem";
+import { isBanned } from "@/lib/bans";
+import { movesG } from "@/lib/paused";
 import { getRedis, keys } from "@/lib/redis";
 import { isVerifiedHuman, resolveIdentityRoot } from "@/lib/identityRoot";
 import { memo } from "@/lib/serverCache";
@@ -75,12 +77,15 @@ export async function POST(req: NextRequest) {
   if (!redis) return no("storage_unavailable", sender);
 
   try {
+    const who = (await memo(`sp:root:${sender}`, 60 * 60_000, () => resolveIdentityRoot(sender))).toLowerCase();
+    // Paused players can't move G$ out (lib/paused). Before the op is noted, so asking twice can't pass.
+    if (movesG(d.kinds) && (await isBanned(redis, who))) return no("paused", sender);
+
     // Same operation asked about again: already counted and approved.
     const first = await redis.set(keys.sponsorOp(sender, nonce), "1", { nx: true, ex: 3600 });
     if (first === null) return NextResponse.json({ approved: true });
 
     const today = sponsorDay();
-    const who = (await memo(`sp:root:${sender}`, 60 * 60_000, () => resolveIdentityRoot(sender))).toLowerCase();
     const limits: [string, number][] = [
       [keys.sponsorDay(today), MAX_PER_DAY],
       [keys.sponsorWho(who, today), PER_PERSON],

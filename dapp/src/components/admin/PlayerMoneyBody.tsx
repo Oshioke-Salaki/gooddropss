@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Search } from "lucide-react";
-import { Button, Card, EmptyState, Hint, Input, RowsSkeleton, SectionTitle, timeAgo } from "@/components/admin/ui";
+import { Button, Card, EmptyState, Hint, Input, RowsSkeleton, SectionTitle, Tag, timeAgo } from "@/components/admin/ui";
 import { PlayerMoneyReport } from "@/components/admin/PlayerMoneyReport";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import type { MoneyReport, SentRow } from "@/lib/playerMoney/report";
@@ -70,6 +70,7 @@ export function PlayerMoneyBody() {
                         <span className="block text-sm/none text-heading truncate">{s.username ? `@${s.username}` : shortAddr(s.address)}</span>
                         <span className="block text-xs/none text-nav-muted mt-1.5">{timeAgo(s.ts)}</span>
                       </span>
+                      {s.paused && <Tag tone="bad">Paused</Tag>}
                       <span className="text-sm/none text-heading tabular-nums">{gText(s.g)}</span>
                     </button>
                   </li>

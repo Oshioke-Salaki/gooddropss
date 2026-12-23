@@ -2,6 +2,8 @@
 // short, honest, actionable messages. Never dump a raw "-32603 Load failed" or
 // "insufficient funds for gas * price + value: have 111…" at a hunter again.
 
+import { PAUSED_SEND_MESSAGE } from "@/lib/paused";
+
 /** Shown when a player has used today's free transactions and has too little CELO. */
 export const DAILY_LIMIT_MESSAGE =
   "You've used today's free actions. More unlock tomorrow, or ask for a small top-up in the GoodDrops Telegram community to keep going now.";
@@ -14,7 +16,7 @@ export type ClaimErrorKind =
   | "claimed"    // someone else already claimed it (terminal)
   | "expired"    // the drop expired (terminal)
   | "self"       // can't claim your own drop (terminal)
-  | "paused"     // this player is paused from claiming (terminal)
+  | "paused"     // an admin paused this player (terminal)
   | "gas"        // not enough CELO for the network fee / faucet couldn't top up
   | "dailyLimit" // used today's free (sponsored) transactions and short on CELO
   | "network"    // RPC/timeout/rate-limit — transient
@@ -90,6 +92,8 @@ export function friendlyClaimError(raw: unknown): FriendlyError {
     return { message: "Do the task first, then ask the shop to scan your code to unlock this drop.", terminal: false, kind: "task" };
   if (/private drop token/.test(m))
     return { message: "This is a private drop. Open it from the link you were sent to claim it.", terminal: true, kind: "expired" };
+  if (/paused, so it can't send/.test(m))
+    return { message: PAUSED_SEND_MESSAGE, terminal: true, kind: "paused" };
   if (/paused from claiming/.test(m))
     return { message: "This account has been paused from claiming drops. If you think this is a mistake, message the GoodDrops team.", terminal: true, kind: "paused" };
   if (/impossible travel/.test(m))

@@ -139,6 +139,7 @@ export type Refusal =
   | "off"          // our gas server isn't on for this wallet
   | "bad_request"  // malformed, wrong signer, or not something we pay for
   | "unverified"   // not a GoodDollar-verified person
+  | "paused"       // an admin paused this player: no G$ leaves through us
   | "limit"        // this person's free actions for today are used up
   | "busy"         // another action from this wallet is still going through
   | "stale"        // the wallet's nonce has moved on: sign again

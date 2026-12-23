@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, UserX } from "lucide-react";
 import { Button, Card, SectionTitle, Stat, Tag, timeAgo } from "@/components/admin/ui";
 import { gText } from "@/components/admin/PlayerMoneyBody";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
@@ -25,6 +26,12 @@ export function PlayerMoneyReport({ report: r, busy, onPick }: { report: MoneyRe
   const v = VERDICTS[s?.verdict ?? "none"];
   return (
     <>
+      {r.paused && (
+        <div role="alert" className="rounded-2xl bg-danger/10 px-4 py-3.5 flex items-start gap-3 text-sm/[145%] text-danger">
+          <UserX className="w-5 h-5 shrink-0" strokeWidth={1.9} />
+          <p><span className="text-heading">This player is paused. Don&apos;t send them G$ or CELO.</span> They can&apos;t claim, send or withdraw G$ in GoodDrops. <Link href="/admin/paused" className="underline">See why</Link></p>
+        </div>
+      )}
       <Card>
         <div className="flex items-center gap-3">
           <ProfileAvatar address={r.root} size={48} username={r.username} />
@@ -42,7 +49,7 @@ export function PlayerMoneyReport({ report: r, busy, onPick }: { report: MoneyRe
           <p className="text-base/[145%] text-heading mt-3">{v.line}</p>
           {s && <Signals s={s} />}
         </div>
-        {s && <AskClaude address={r.address} from={s.topUp.id} />}
+        {s && !r.paused && <AskClaude address={r.address} from={s.topUp.id} />}
       </Card>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

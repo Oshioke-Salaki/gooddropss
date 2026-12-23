@@ -9,7 +9,7 @@
 import type { Redis } from "@upstash/redis";
 import { ADMIN_ADDRESSES } from "@/lib/admins";
 import { AON_SEEDER } from "@/lib/alwaysOn/address";
-import { isBanned } from "@/lib/bans";
+import { bannedRoots, isBanned } from "@/lib/bans";
 import { getBoardSnapshot, type BoardSnapshot } from "@/lib/boardSnapshot";
 import { ERC20_ABI, G_TOKEN_ADDRESS, GOOD_DROPS_ADDRESS, REWARD_WALLET_ADDRESS } from "@/lib/contracts";
 import { GOODCASH_ROUTER, GOODDROPS_FEE_WALLET } from "@/lib/goodcash";
@@ -43,7 +43,7 @@ const TEAM = new Set(ADMIN_ADDRESSES);
 const toG = (wei: bigint | string) => Number(BigInt(wei) / 10n ** 16n) / 100;
 
 interface Profile { username?: string; avatar?: string }
-export interface SentRow { id: string; root: string; address: string; username: string | null; g: number; ts: number }
+export interface SentRow { id: string; root: string; address: string; username: string | null; g: number; ts: number; paused: boolean }
 
 export interface MoneyReport {
   root: string;
@@ -86,12 +86,12 @@ export async function recentlySent(redis: Redis, limit = 30): Promise<SentRow[]>
   for (const r of [...span.rows].reverse()) {
     if (apps.has(r.to)) continue;
     const root = snap.roots.get(r.to) ?? r.to;
-    if (!rows.has(root)) rows.set(root, { id: `${r.tx}:${r.logIndex}`, root, address: r.to, username: null, g: toG(r.wei), ts: r.ts });
+    if (!rows.has(root)) rows.set(root, { id: `${r.tx}:${r.logIndex}`, root, address: r.to, username: null, g: toG(r.wei), ts: r.ts, paused: false });
     if (rows.size >= limit) break;
   }
   const list = [...rows.values()];
-  const profiles = await profilesOf(redis, list.flatMap((r) => [r.root, r.address]));
-  return list.map((r) => ({ ...r, username: (profiles.get(r.root) ?? profiles.get(r.address))?.username ?? null }));
+  const [profiles, paused] = await Promise.all([profilesOf(redis, list.flatMap((r) => [r.root, r.address])), bannedRoots(redis)]);
+  return list.map((r) => ({ ...r, paused: paused.has(r.root), username: (profiles.get(r.root) ?? profiles.get(r.address))?.username ?? null }));
 }
 
 // ── One player ──────────────────────────────────────────────────────────────

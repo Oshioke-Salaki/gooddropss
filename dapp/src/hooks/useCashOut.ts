@@ -288,9 +288,9 @@ export function useCashOut() {
       const fe = friendlyClaimError(sendErr);
       const unfinished = unfinishedSend(sendErr);
       // This one was certainly never sent, so go back to whatever came before it.
-      if (fe.kind === "rejected" || isFeeShortfall(fe.kind) || unfinished === "earlier") write(UNSURE_KEY(wallet), before);
+      if (fe.kind === "rejected" || fe.kind === "paused" || isFeeShortfall(fe.kind) || unfinished === "earlier") write(UNSURE_KEY(wallet), before);
       if (fe.kind === "rejected") { setPhase({ kind: "idle" }); return; } // closed the wallet: nothing sent
-      if (isFeeShortfall(fe.kind)) { setPhase({ kind: "error", message: fe.message }); return; }
+      if (fe.kind === "paused" || isFeeShortfall(fe.kind)) { setPhase({ kind: "error", message: fe.message }); return; }
       if (unfinished === "earlier") {
         // If the earlier one was a cash out, show that instead.
         if (!(await findUnsure(wallet, 1))) setPhase({ kind: "error", message: fe.message });

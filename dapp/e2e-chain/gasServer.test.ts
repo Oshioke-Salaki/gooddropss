@@ -437,6 +437,15 @@ describe("attacks", () => {
     await nothingSent();
   });
 
+  it("a paused player sending or hiding G$", async () => {
+    const store = h.db as Record<string, unknown>;
+    h.db = new Proxy(store, { get: (t, p: string) => (p === "sismember" ? async () => 1 : t[p]) });
+    const k = await person();
+    expect(code(await post({ op: toWire(await signed(k, [sendG(stranger())])) }))).toBe("paused");
+    expect(code(await post({ op: toWire(await signed(k, [approve(5n), await hide(5n)])) }))).toBe("paused");
+    await nothingSent();
+  });
+
   it("a wallet pointed at a different account contract", async () => {
     const k = await person(); await test.setCode({ address: k.address, bytecode: concatHex(["0xef0100", G_TOKEN_ADDRESS]) });
     expect(code(await post({ op: toWire(await signed(k, [sendG(stranger())])) }))).toBe("unavailable");

@@ -100,7 +100,7 @@ export function TaskDropCreator({ spot, onClose, onCreated }: { spot: Spot; onCl
     } catch (e: unknown) {
       const fe = friendlyClaimError(e);
       if (fe.kind === "rejected") { setStatus("idle"); return; } // nothing was sent
-      setErr(fe.kind === "network" ? fe.message : "That didn't go through, and none of your G$ was spent. Please try again.");
+      setErr(fe.kind === "network" || fe.kind === "paused" ? fe.message : "That didn't go through, and none of your G$ was spent. Please try again.");
       setStatus("error");
       return;
     }
