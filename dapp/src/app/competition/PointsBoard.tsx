@@ -19,6 +19,7 @@ interface ClaimerRef { root: string; username: string | null; referred: boolean;
 interface Participant {
   root: string; username: string | null;
   reach: number; reachPts?: number; bigReach?: number; claims: number; claimPts?: number; refs: number;
+  shopDays?: number; shopPts?: number;
   depth: number; depthFresh?: number; downline: number; base: number;
   score: number; circleCut?: number; dropsClaimed: number; gDropped: number;
   rank: number; prizeG: number; claimers: ClaimerRef[];
@@ -34,6 +35,7 @@ interface Data {
     downlineWeights: number[] | null; legacyDownlineWeights?: number[] | null;
     bigDropWei?: string | null; bigDropPoints?: number | null; referralBonusWeight: number | null;
     circleOverlap?: number | null;
+    shopDayPoints?: number | null; shopMinWei?: string | null; shopMaxDays?: number | null;
   };
   participants: Participant[];
   you: (Participant & { rank: number | null }) | null;
@@ -186,6 +188,12 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
   const hasBig = bigDropG > 0 && bigPts > 1;
   const refWeight = cfg?.referralBonusWeight ?? 1;
   const refPts = `${refWeight} point${refWeight === 1 ? "" : "s"}`;
+  // Shop points: a little for paying a shop with G$, since shops aren't near everyone.
+  const shopDayPts = cfg?.shopDayPoints ?? 0;
+  const shopMaxDays = cfg?.shopMaxDays ?? 5;
+  const shopOn = shopDayPts > 0 && shopMaxDays > 0;
+  const shopMinG = cfg?.shopMinWei ? Math.round(Number(cfg.shopMinWei) / 1e18) : 50;
+  const plural = (n: number) => `${fmtScore(n)} point${n === 1 ? "" : "s"}`;
   const stats = data?.stats;
   const other = useOtherStanding(inviteBonus ? "/api/comp/invite-bonus" : "/api/comp/referrals", address);
   const you = data?.you ?? null;
@@ -220,6 +228,7 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
         <Chip tone="surface">{fmtScore(p.reachPts ?? p.reach)} drop pts{p.bigReach ? ` · ${p.bigReach} big` : ""}</Chip>
         <Chip tone="surface">{fmtScore(p.claimPts ?? p.claims)} claim pts</Chip>
         <Chip tone="surface">{fmtScore(p.refs * weight)} referral pts</Chip>
+        {(p.shopPts ?? 0) > 0 && <Chip tone="surface">{fmtScore(p.shopPts!)} shop pts</Chip>}
         {(p.circleCut ?? 0) > 0 && <Chip tone="surface">−{fmtScore(p.circleCut!)} closed circle</Chip>}
         {p.depth > 0 && <Chip tone="surface">+{fmtScore(p.depth)} team · {p.downline}{p.depthFresh ? ` · ${fmtScore(p.depthFresh)} from this season` : ""}</Chip>}
         {p.prizeG > 0 && <Chip tone="brand" icon={<Gift strokeWidth={2} />}>In the money · {p.prizeG.toLocaleString()} G$</Chip>}
@@ -288,8 +297,9 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
             </div>
 
             <p className="text-sm/[150%] text-nav-muted">
-              Move real G$ to real people. Earn points three ways — <span className="text-heading">drop</span>,{" "}
-              <span className="text-heading">claim</span> and <span className="text-heading">refer</span> — plus a bonus
+              Move real G$ to real people. Earn points by <span className="text-heading">dropping</span>,{" "}
+              <span className="text-heading">claiming</span> and <span className="text-heading">referring</span>
+              {shopOn ? <>, plus a little for <span className="text-heading">paying at shops</span></> : null}, and a bonus
               from everyone you bring in.
             </p>
 
@@ -347,12 +357,15 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                   <HowStep n={1}><b>Drop</b> G$ around town{minDropG > 0 ? <> (at least <b>{minDropG.toLocaleString()} G$</b> a drop)</> : ""} and get people to claim it. Each <b>different person</b> who claims your drop is <b>1 point</b>{hasBig ? <>, or <b>{bigPts} points</b> if they claimed a drop of <b>{bigDropG.toLocaleString()} G$ or more</b></> : ""}.</HowStep>
                   <HowStep n={2}><b>Claim</b> other people&apos;s drops too. Each <b>different person</b> whose drop you claim is <b>1 point</b>.</HowStep>
                   <HowStep n={3}><b>Refer</b> new people with your link. Each friend who joins, verifies and plays is <b>{refPts}</b>.{inviteBonus ? <> They also get <b>{inviteBonus.bonusG.toLocaleString()} G$</b> from {inviteBonus.sponsor} while spots last.</> : null}</HowStep>
+                  {shopOn && (
+                    <HowStep n={4}><b>Pay at a shop</b> on GoodDrops with G$ (at least <b>{shopMinG.toLocaleString()} G$</b>). Each day you pay is <b>{plural(shopDayPts)}</b>, up to <b>{plural(shopDayPts * shopMaxDays)}</b> this race. Paying your own shop doesn&apos;t count.</HowStep>
+                  )}
                   {splitTeam && !oldL1Pct && !oldL2Pct ? (
-                    <HowStep n={4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. People you referred before this season no longer add team points.{teamTip}</HowStep>
+                    <HowStep n={shopOn ? 5 : 4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. People you referred before this season no longer add team points.{teamTip}</HowStep>
                   ) : splitTeam ? (
-                    <HowStep n={4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. Your older team still counts, at <b>{oldL1Pct}%</b> and <b>{oldL2Pct}%</b>, so new players can win too.{teamTip}</HowStep>
+                    <HowStep n={shopOn ? 5 : 4}><b>Grow a team.</b> For friends you bring in <b>this season</b>, you earn <b>{l1Pct}%</b> of the points they score and <b>{l2Pct}%</b> of what their own referrals score. Your older team still counts, at <b>{oldL1Pct}%</b> and <b>{oldL2Pct}%</b>, so new players can win too.{teamTip}</HowStep>
                   ) : (
-                    <HowStep n={4}><b>Grow a team.</b> You also earn <b>{l1Pct}%</b> of the points your referrals score, and <b>{l2Pct}%</b> of the points their referrals score.{teamTip}</HowStep>
+                    <HowStep n={shopOn ? 5 : 4}><b>Grow a team.</b> You also earn <b>{l1Pct}%</b> of the points your referrals score, and <b>{l2Pct}%</b> of the points their referrals score.{teamTip}</HowStep>
                   )}
                 </ol>
                 <p className="text-sm/[150%] text-nav-muted">
@@ -401,6 +414,7 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                   <Chip>{you.reach} reached</Chip>
                   <Chip>{you.claims} claimed</Chip>
                   {you.refs > 0 && <Chip>{you.refs} referred</Chip>}
+                  {(you.shopDays ?? 0) > 0 && <Chip>{you.shopDays} shop day{you.shopDays === 1 ? "" : "s"}</Chip>}
                   {you.depth > 0 && <Chip>+{fmtScore(you.depth)} network</Chip>}
                   {you.prizeG > 0 && (
                     <Chip tone="brand" icon={<Gift strokeWidth={2} />}>In the money · {you.prizeG.toLocaleString()} G$</Chip>

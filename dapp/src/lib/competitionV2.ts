@@ -4,7 +4,11 @@ import { getRedis, keys } from "@/lib/redis";
 import { bannedRoots } from "@/lib/bans";
 import { DROP_STATUS } from "@/types";
 import type { CompConfig } from "@/lib/competition";
-import { scoringWeights, isBigDrop, dropPoints, basePoints, networkBonus, circleWeigher, round2 } from "@/lib/compScoring";
+import { scoringWeights, isBigDrop, dropPoints, basePoints, networkBonus, circleWeigher, round2, shopDays, type ShopPayment } from "@/lib/compScoring";
+import { listSpots } from "@/lib/spotStore";
+import { lagosDay } from "@/lib/cashback/config";
+import type { Redis } from "@upstash/redis";
+import type { SpotPayment } from "@/types";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 const ADDR_RE = /^0x[0-9a-f]{40}$/;
@@ -25,6 +29,8 @@ export interface ScoreEntry {
   claims: number;        // distinct verified people whose in-window drops YOU claimed
   claimPts: number;      // claim points from them (each scaled by the closed-circle rule)
   refs: number;          // verified people you referred DURING the window
+  shopDays?: number;     // days you paid a shop with G$ that count (capped)
+  shopPts?: number;      // points from them
   depth: number;         // network bonus points from your downline's activity
   depthFresh: number;    // of `depth`, from people referred during the window
   downline: number;      // how many downline members contributed to that bonus
@@ -49,6 +55,26 @@ export interface CompStats {
 export interface ScoreBoard { entries: ScoreEntry[]; stats: CompStats }
 
 const EMPTY: ScoreBoard = { entries: [], stats: { gCirculated: 0, drops: 0, claims: 0, referredUsers: 0 } };
+/** In-window G$ payments to live (or paused) shops, as recorded by the till. */
+async function shopPaymentsInWindow(redis: Redis, cfg: CompConfig): Promise<{ spotOwner: string; spotWallet: string; p: SpotPayment }[]> {
+  const spots = await listSpots(redis, ["active", "paused"], 5000);
+  if (!spots.length) return [];
+  const pipe = redis.pipeline();
+  for (const s of spots) pipe.lrange(keys.spotPayments(s.id), 0, -1);
+  const rows = await pipe.exec<(string | SpotPayment)[][]>();
+  const out: { spotOwner: string; spotWallet: string; p: SpotPayment }[] = [];
+  spots.forEach((s, i) => {
+    for (const r of rows[i] ?? []) {
+      try {
+        const p = typeof r === "string" ? (JSON.parse(r) as SpotPayment) : r;
+        if (!p?.payer || !p.verified || !(p.ts >= cfg.startsAt && p.ts < cfg.endsAt)) continue;
+        out.push({ spotOwner: (s.ownerAddress ?? "").toLowerCase(), spotWallet: (s.wallet ?? "").toLowerCase(), p });
+      } catch { /* skip a malformed row */ }
+    }
+  });
+  return out;
+}
+
 const addTo = (m: Map<string, Set<string>>, k: string, v: string) => {
   let s = m.get(k); if (!s) { s = new Set(); m.set(k, s); } s.add(v);
 };
@@ -100,10 +126,19 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
 
   // ── Scoring set: in-window claims of drops worth ≥ minDrop ──
   const claimed = claimsAll.filter((d) => d.amount >= minWei);
-  if (claimed.length === 0 && (await redis.scard(keys.compReferrers(cfg.id))) === 0) return { entries: [], stats };
+  // Shop payments only matter when the race gives points for them.
+  const shopPays = w.shopPoints > 0
+    ? (await shopPaymentsInWindow(redis, cfg).catch(() => [])).filter((x) => BigInt(x.p.amount) >= w.shopMinWei)
+    : [];
+  if (claimed.length === 0 && shopPays.length === 0 && (await redis.scard(keys.compReferrers(cfg.id))) === 0) return { entries: [], stats };
 
   const addrs = new Set<string>();
   for (const d of claimed) { addrs.add(d.dropper.toLowerCase()); addrs.add(d.claimer.toLowerCase()); }
+  for (const x of shopPays) {
+    addrs.add(x.p.payer.toLowerCase());
+    if (ADDR_RE.test(x.spotOwner)) addrs.add(x.spotOwner);
+    if (ADDR_RE.test(x.spotWallet)) addrs.add(x.spotWallet);
+  }
   const roots = await resolveRoots([...addrs]);
 
   // One person, one row. A GoodDollar root can change: when a verification lapses
@@ -147,10 +182,20 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     touch(dr, d.claimedAt); touch(cl, d.claimedAt);
   }
 
+  // Shop days per person. A payment into a shop the payer owns (any wallet of
+  // the same person) never counts.
+  const shopInput: ShopPayment[] = shopPays.map((x) => {
+    const payerRoot = rootOf(x.p.payer);
+    const own = [x.spotOwner, x.spotWallet].filter((a) => ADDR_RE.test(a)).map(rootOf);
+    return { payerRoot, ownerRoot: own.includes(payerRoot) ? payerRoot : own[0] ?? "", amountWei: BigInt(x.p.amount), day: lagosDay(x.p.ts) };
+  });
+  const shopDaysOf = shopDays(shopInput, w);
+  for (const x of shopPays) { const r = rootOf(x.p.payer); if (shopDaysOf.has(r)) touch(r, x.p.ts); }
+
   const enrolledReferrers = ((await redis.smembers<string[]>(keys.compReferrers(cfg.id))) ?? []).map((r) => r.toLowerCase());
 
   // ── Referral tree: parent (referredBy) of every candidate, then grandparents ──
-  const candidates = [...new Set([...dropperClaimers.keys(), ...claimerDroppers.keys(), ...enrolledReferrers])];
+  const candidates = [...new Set([...dropperClaimers.keys(), ...claimerDroppers.keys(), ...enrolledReferrers, ...shopDaysOf.keys()])];
   if (candidates.length === 0) return { entries: [], stats };
 
   const parentRaw = await redis.mget<(string | null)[]>(...candidates.map((c) => keys.referredBy(c)));
@@ -219,7 +264,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   for (const [dr, m] of dropperClaimers) for (const cl of m.keys()) { addTo(contacts, dr, cl); addTo(contacts, cl, dr); }
   const circle = circleWeigher(contacts, w.circleFull);
 
-  interface Base { reach: number; reachPts: number; bigReach: number; claims: number; claimPts: number; refs: number; base: number; circleCut: number; gDropped: number; dropsClaimed: number; claimers: ReachClaimer[] }
+  interface Base { reach: number; reachPts: number; bigReach: number; claims: number; claimPts: number; refs: number; shopDays: number; shopPts: number; base: number; circleCut: number; gDropped: number; dropsClaimed: number; claimers: ReachClaimer[] }
   const baseOf = new Map<string, Base>();
   for (const root of verifiedCandidates) {
     const cm = dropperClaimers.get(root);
@@ -237,12 +282,14 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     const claims = myDroppers.length;
     const claimPts = round2(myDroppers.reduce((t, dr) => t + circle(root, dr), 0));
     const refs = refsOf.get(root) ?? 0;
-    const base = basePoints({ dropPts: reachPts, claims: claimPts, refs }, w);
-    const fullBase = basePoints({ dropPts: dropPoints(claimers.map((c) => ({ big: c.big })), w), claims: myDroppers.length, refs }, w);
+    const sDays = shopDaysOf.get(root) ?? 0;
+    const shopPts = round2(w.shopPoints * sDays);
+    const base = basePoints({ dropPts: reachPts, claims: claimPts, refs, shopDays: sDays }, w);
+    const fullBase = basePoints({ dropPts: dropPoints(claimers.map((c) => ({ big: c.big })), w), claims: myDroppers.length, refs, shopDays: sDays }, w);
     const circleCut = round2(fullBase - base);
     const gDropped = claimers.reduce((s, c) => s + c.gG, 0);
     claimers.sort((a, b) => Number(b.referred) - Number(a.referred) || Number(b.big) - Number(a.big) || b.gG - a.gG);
-    baseOf.set(root, { reach, reachPts, bigReach, claims, claimPts, refs, base, circleCut, gDropped, dropsClaimed: dropCount.get(root) ?? 0, claimers });
+    baseOf.set(root, { reach, reachPts, bigReach, claims, claimPts, refs, shopDays: sDays, shopPts, base, circleCut, gDropped, dropsClaimed: dropCount.get(root) ?? 0, claimers });
   }
 
   // ── Depth (network) bonus ──
@@ -278,6 +325,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
       root,
       reach: b?.reach ?? 0, reachPts: b?.reachPts ?? 0, bigReach: b?.bigReach ?? 0,
       claims: b?.claims ?? 0, claimPts: b?.claimPts ?? 0, refs: b?.refs ?? refsOf.get(root) ?? 0,
+      shopDays: b?.shopDays ?? 0, shopPts: b?.shopPts ?? 0,
       depth, depthFresh: round2(net.fresh.get(root) ?? 0), downline: downlineOf.get(root)?.size ?? 0, base,
       score, circleCut: b?.circleCut ?? 0, dropsClaimed: b?.dropsClaimed ?? 0, gDropped: b?.gDropped ?? 0,
       lastAt: lastAt.get(root) ?? 0, claimers: b?.claimers ?? [],

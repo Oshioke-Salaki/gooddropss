@@ -25,6 +25,7 @@ const CLAIMERS_KEPT = 100;
 export interface FinalRow {
   root: string; aliases: string[]; username: string | null;
   reach: number; reachPts: number; bigReach: number; claims: number; claimPts: number; refs: number;
+  shopDays?: number; shopPts?: number;
   depth: number; depthFresh: number; downline: number; base: number; score: number; circleCut: number;
   dropsClaimed: number; gDropped: number; rank: number; prizeG: number;
   claimers: { root: string; username: string | null; referred: boolean; gG: number; big: boolean }[];
@@ -63,7 +64,7 @@ export function buildFinalBoard(
       // A row that folds in a person's newer identity shows the name they use now.
       username: (a.aliases ?? []).map(name).find((n) => !!n) ?? name(a.root),
       reach: a.reach, reachPts: a.reachPts, bigReach: a.bigReach, claims: a.claims, claimPts: a.claimPts,
-      refs: a.refs, depth: a.depth, depthFresh: a.depthFresh, downline: a.downline, base: a.base,
+      refs: a.refs, shopDays: a.shopDays ?? 0, shopPts: a.shopPts ?? 0, depth: a.depth, depthFresh: a.depthFresh, downline: a.downline, base: a.base,
       score: a.score, circleCut: a.circleCut, dropsClaimed: a.dropsClaimed, gDropped: a.gDropped,
       rank: i + 1,
       prizeG: tierPrizeG(cfg, i + 1),

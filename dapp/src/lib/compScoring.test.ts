@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { COMP_DEFAULT, type CompConfig } from "./competition";
-import { basePoints, circleWeigher, dropPoints, isBigDrop, networkBonus, scoringWeights, type NetworkInput } from "./compScoring";
+import { basePoints, circleWeigher, dropPoints, isBigDrop, networkBonus, scoringWeights, shopDays, type NetworkInput, type ShopPayment } from "./compScoring";
 
 const G = 10n ** 18n;
 const w = scoringWeights(COMP_DEFAULT);
@@ -148,5 +148,38 @@ describe("closed-circle rule", () => {
   });
   it("drop points scale by each claimer's weight", () => {
     expect(dropPoints([{ big: true, weight: 0.5 }, { big: false, weight: 0 }, { big: false }], w)).toBe(2);
+  });
+});
+
+describe("shop points", () => {
+  const on = scoringWeights({ ...COMP_DEFAULT, shopDayPoints: 1 });
+  const pay = (payerRoot: string, day: string, g = 50n, ownerRoot = "shop"): ShopPayment => ({ payerRoot, ownerRoot, amountWei: g * G, day });
+
+  it("off unless the race sets points: old races score exactly as before", () => {
+    expect(w.shopPoints).toBe(0);
+    expect(shopDays([pay("a", "2026-12-23")], w).size).toBe(0);
+    expect(basePoints({ dropPts: 4, claims: 2, refs: 3, shopDays: 5 }, w)).toBe(15);
+  });
+  it("one per day however many shops or payments, from 50 G$", () => {
+    const d = shopDays([
+      pay("a", "2026-12-23"), pay("a", "2026-12-23", 900n, "other"), pay("a", "2026-12-24"),
+      pay("b", "2026-12-23", 49n),
+    ], on);
+    expect(d.get("a")).toBe(2);
+    expect(d.has("b")).toBe(false);
+  });
+  it("at most 5 days a race", () => {
+    const many = Array.from({ length: 9 }, (_, i) => pay("a", `2026-12-${23 + i}`));
+    expect(shopDays(many, on).get("a")).toBe(5);
+    expect(basePoints({ dropPts: 0, claims: 0, refs: 0, shopDays: 5 }, on)).toBe(5);
+  });
+  it("paying your own shop never counts", () => {
+    expect(shopDays([pay("owner", "2026-12-23", 500n, "owner")], on).size).toBe(0);
+  });
+  it("junk settings fall back to the safe defaults", () => {
+    const j = scoringWeights({ ...COMP_DEFAULT, shopDayPoints: -2, shopMinWei: "abc", shopMaxDays: Number.NaN });
+    expect(j.shopPoints).toBe(0);
+    expect(j.shopMinWei).toBe(50n * G);
+    expect(j.shopMaxDays).toBe(5);
   });
 });

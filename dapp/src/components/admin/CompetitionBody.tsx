@@ -7,6 +7,7 @@ interface Config {
   id: string; startsAt: number; endsAt: number; potWei: string;
   tiers?: number[]; minDropWei?: string; referralBonusWeight?: number; downlineWeights?: number[];
   legacyDownlineWeights?: number[]; bigDropWei?: string; bigDropPoints?: number;
+  shopDayPoints?: number; shopMinWei?: string; shopMaxDays?: number;
 }
 interface IbConfig { id: string; startsAt: number; endsAt: number; potWei: string; perInviteWei: string; sponsor: string }
 interface IbStats { slots: number; slotsUsed: number; paidWei: string; referrals: number }
@@ -35,6 +36,9 @@ export function CompetitionBody() {
   const [legacy, setLegacy] = useState("");
   const [bigDrop, setBigDrop] = useState("");
   const [bigPts, setBigPts] = useState("");
+  const [shopPts, setShopPts] = useState("");
+  const [shopMin, setShopMin] = useState("");
+  const [shopMax, setShopMax] = useState("");
   // GoodCash-style sponsored invite bonus (the invitee gets a fixed welcome).
   const [ibCfg, setIbCfg] = useState<IbConfig | null>(null);
   const [ibStats, setIbStats] = useState<IbStats | null>(null);
@@ -82,6 +86,9 @@ export function CompetitionBody() {
       setLegacy(Array.isArray(c.legacyDownlineWeights) ? c.legacyDownlineWeights.join(", ") : "");
       setBigDrop(c.bigDropWei ? String(Math.round(Number(c.bigDropWei) / 1e18)) : "");
       setBigPts(c.bigDropPoints ? String(c.bigDropPoints) : "");
+      setShopPts(String(c.shopDayPoints ?? 0));
+      setShopMin(String(c.shopMinWei ? Math.round(Number(c.shopMinWei) / 1e18) : 50));
+      setShopMax(String(c.shopMaxDays ?? 5));
     }).catch(() => {});
     fetch("/api/comp/invite-bonus/config").then((r) => r.json()).then((c: IbConfig) => {
       if (!c?.potWei) return;
@@ -118,6 +125,9 @@ export function CompetitionBody() {
           ...(legacy.trim() ? { legacyDownlineWeights: legacy } : {}),
           ...(bigDrop.trim() ? { bigDrop: Number(bigDrop) } : {}),
           ...(bigPts.trim() ? { bigDropPoints: Number(bigPts) } : {}),
+          ...(shopPts.trim() ? { shopDayPoints: Number(shopPts) } : {}),
+          ...(shopMin.trim() ? { shopMin: Number(shopMin) } : {}),
+          ...(shopMax.trim() ? { shopMaxDays: Number(shopMax) } : {}),
         }),
       });
       const d = await res.json();
@@ -252,11 +262,17 @@ export function CompetitionBody() {
               <Field label="Big drop from (G$)"><Input type="number" value={bigDrop} onChange={(e) => setBigDrop(e.target.value)} placeholder="200" /></Field>
               <Field label="Points per person"><Input type="number" value={bigPts} onChange={(e) => setBigPts(e.target.value)} placeholder="2" /></Field>
             </div>
+            <div className="grid grid-cols-3 gap-4 sm:col-span-2">
+              <Field label="Shop points a day"><Input type="number" value={shopPts} onChange={(e) => setShopPts(e.target.value)} placeholder="0 = off" /></Field>
+              <Field label="Shop payment from (G$)"><Input type="number" value={shopMin} onChange={(e) => setShopMin(e.target.value)} placeholder="50" /></Field>
+              <Field label="Most shop days"><Input type="number" value={shopMax} onChange={(e) => setShopMax(e.target.value)} placeholder="5" /></Field>
+            </div>
           </div>
           <p className="text-xs/[150%] text-nav-muted px-1">
             Score = people who claimed your drops (a big drop&apos;s claimer counts &quot;points per person&quot;) + people whose drops you
             claimed + points-per-referral × people you referred this season + team bonus (a fraction of your referrals&apos; score and
-            their referrals&apos; score; people referred this season use the first pair, your older team the second). Fractions 0 to 1,
+            their referrals&apos; score; people referred this season use the first pair, your older team the second) + shop points
+            (each day a player pays a live shop at least the shop payment, never their own shop, up to the most shop days). Fractions 0 to 1,
             e.g. 0.4 = 40%. Every side must be verified; only drops at or above the min drop count.
           </p>
           <Button type="submit" variant="primary" size="lg" busy={busy === "save"}>

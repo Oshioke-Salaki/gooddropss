@@ -86,6 +86,23 @@ export async function POST(req: NextRequest) {
     patch.bigDropPoints = n;
   }
 
+  if (b.shopDayPoints !== undefined) {
+    // Points per day a player pays a shop with G$; 0 turns shop points off.
+    const n = Number(b.shopDayPoints);
+    if (!Number.isFinite(n) || n < 0 || n > 5) return bad("shopDayPoints");
+    patch.shopDayPoints = n;
+  }
+  if (b.shopMin !== undefined) {
+    const n = Number(b.shopMin);
+    if (!Number.isFinite(n) || n < 1) return bad("shopMin");
+    patch.shopMinWei = (BigInt(Math.round(n)) * 10n ** 18n).toString();
+  }
+  if (b.shopMaxDays !== undefined) {
+    const n = Number(b.shopMaxDays);
+    if (!Number.isFinite(n) || n < 0 || n > 60) return bad("shopMaxDays");
+    patch.shopMaxDays = Math.floor(n);
+  }
+
   // Check the dates as they will be saved, not only when both arrive together.
   const current = await getCompConfig(redis);
   const startsAt = patch.startsAt ?? current.startsAt, endsAt = patch.endsAt ?? current.endsAt;

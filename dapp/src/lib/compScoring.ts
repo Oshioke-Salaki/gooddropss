@@ -6,7 +6,9 @@
 //                    else 1
 //   claim points = distinct verified people whose drops you claimed
 //   refer points = refWeight × people you referred during the window
-//   base         = drop + claim + refer
+//   shop points  = shopDayPoints × days you paid a live shop (≥ shopMinWei),
+//                  at most shopMaxDays days; never your own shop
+//   base         = drop + claim + refer + shop
 //   network      = Σ over your active downline of weight × their base, where the
 //                  weight depends on the level (1 or 2) AND on whether that person
 //                  was referred during the window (bigger) or before it (smaller)
@@ -17,6 +19,7 @@
 
 import {
   MIN_DROP_WEI_DEFAULT, REFERRAL_BONUS_WEIGHT_DEFAULT, DOWNLINE_WEIGHTS_DEFAULT,
+  SHOP_MIN_WEI_DEFAULT, SHOP_MAX_DAYS_DEFAULT,
   type CompConfig,
 } from "@/lib/competition";
 
@@ -32,6 +35,10 @@ export interface ScoringWeights {
   bigPoints: number;
   /** Closed-circle rule: overlap share above which a pair starts to count less (null: off). */
   circleFull: number | null;
+  /** Points per day with a shop payment (0: off), the smallest payment that counts, and the most days a race. */
+  shopPoints: number;
+  shopMinWei: bigint;
+  shopMaxDays: number;
 }
 
 const clamp01 = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
@@ -53,7 +60,33 @@ export function scoringWeights(cfg: CompConfig): ScoringWeights {
     bigDropWei: big !== null && big > 0n ? big : null,
     bigPoints: big !== null && big > 0n ? bigPoints : 1,
     circleFull: typeof cfg.circleOverlap === "number" && cfg.circleOverlap >= 0 && cfg.circleOverlap < 1 ? cfg.circleOverlap : null,
+    ...shopWeights(cfg),
   };
+}
+
+function shopWeights(cfg: CompConfig): Pick<ScoringWeights, "shopPoints" | "shopMinWei" | "shopMaxDays"> {
+  const pts = typeof cfg.shopDayPoints === "number" && Number.isFinite(cfg.shopDayPoints) && cfg.shopDayPoints > 0 ? cfg.shopDayPoints : 0;
+  let min = BigInt(SHOP_MIN_WEI_DEFAULT);
+  try { if (cfg.shopMinWei) min = BigInt(cfg.shopMinWei); } catch { /* keep the default */ }
+  const max = typeof cfg.shopMaxDays === "number" && Number.isFinite(cfg.shopMaxDays) && cfg.shopMaxDays >= 0
+    ? Math.floor(cfg.shopMaxDays) : SHOP_MAX_DAYS_DEFAULT;
+  return { shopPoints: pts, shopMinWei: min > 0n ? min : 1n, shopMaxDays: max };
+}
+
+export interface ShopPayment { payerRoot: string; ownerRoot: string; amountWei: bigint; day: string }
+
+/**
+ * Days each person paid a shop that count: a payment of at least shopMinWei to
+ * a shop that isn't their own, one per Nigeria day, at most shopMaxDays.
+ */
+export function shopDays(payments: ShopPayment[], w: ScoringWeights): Map<string, number> {
+  const days = new Map<string, Set<string>>();
+  if (w.shopPoints <= 0) return new Map();
+  for (const p of payments) {
+    if (p.amountWei < w.shopMinWei || p.payerRoot === p.ownerRoot) continue;
+    let s = days.get(p.payerRoot); if (!s) { s = new Set(); days.set(p.payerRoot, s); } s.add(p.day);
+  }
+  return new Map([...days].map(([r, s]) => [r, Math.min(s.size, w.shopMaxDays)]));
 }
 
 /** Below this many people in two players' combined circle, the closed-circle rule never applies. */
@@ -102,8 +135,8 @@ export function dropPoints(claimers: { big: boolean; weight?: number }[], w: Sco
   return claimers.reduce((t, c) => t + (c.big ? w.bigPoints : 1) * (c.weight ?? 1), 0);
 }
 
-export function basePoints(p: { dropPts: number; claims: number; refs: number }, w: ScoringWeights): number {
-  return p.dropPts + p.claims + w.refWeight * p.refs;
+export function basePoints(p: { dropPts: number; claims: number; refs: number; shopDays?: number }, w: ScoringWeights): number {
+  return p.dropPts + p.claims + w.refWeight * p.refs + w.shopPoints * (p.shopDays ?? 0);
 }
 
 export interface NetworkInput {

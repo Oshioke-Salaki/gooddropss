@@ -38,12 +38,21 @@ export interface CompConfig {
   // nothing when the circles are identical: a group that only plays with itself
   // can't farm points. Unset = off. See compScoring.circleWeigher.
   circleOverlap?: number;
+  // Shop points: paying a shop on GoodDrops with G$ earns a little, since shops
+  // aren't near everyone. Each Nigeria day with a payment of at least
+  // `shopMinWei` to a live shop is `shopDayPoints`, up to `shopMaxDays` days a
+  // race. Paying your own shop never counts. Unset or 0 points = off.
+  shopDayPoints?: number;
+  shopMinWei?: string;
+  shopMaxDays?: number;
 }
 
 // Reach-mode defaults, applied when a stored config predates these fields.
 export const MIN_DROP_WEI_DEFAULT = (100n * 10n ** 18n).toString(); // 100 G$
 export const REFERRAL_BONUS_WEIGHT_DEFAULT = 1.5;
 export const DOWNLINE_WEIGHTS_DEFAULT = [0.25, 0.1]; // 25% of L1's score, 10% of L2's
+export const SHOP_MIN_WEI_DEFAULT = (50n * 10n ** 18n).toString(); // 50 G$
+export const SHOP_MAX_DAYS_DEFAULT = 5;
 
 // December 2026 POINTS competition. Times are WAT (UTC+1, Nigeria, no DST): from
 // Wed 2 Dec to the end of Fri 11 Dec, 2026. Score = distinct people who claimed
