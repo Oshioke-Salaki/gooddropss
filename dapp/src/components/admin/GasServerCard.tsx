@@ -19,6 +19,8 @@ const WHY: Record<string, string> = {
   stale: "out of date, asked again", reverted: "would have failed", slow_down: "too many at once", cancelled: "called off", unavailable: "we couldn't pay",
 };
 const n = (x: number, places = 0) => x.toLocaleString("en-US", { maximumFractionDigits: places });
+/** CELO, always to 3 decimal places. */
+const celo = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 /** Our own gas server on the Health page: how it's doing, and who it pays for. */
@@ -81,9 +83,9 @@ export function GasServerView({ data, err, save, confirm }: {
       ) : (data || loading) && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Stat fit tone="accent" loading={loading} value={data?.celo == null ? "?" : `${n(data.celo, 1)} CELO`} label="In the gas wallet"
+            <Stat fit tone="accent" loading={loading} value={data?.celo == null ? "?" : `${celo(data.celo)} CELO`} label="In the gas wallet"
               sub={data?.daysLeft != null ? `About ${n(data.daysLeft)} ${data.daysLeft === 1 ? "day" : "days"} left` : undefined} />
-            <Stat fit loading={loading} value={`${n(data?.budget.used ?? 0, 1)} of ${n(data?.budget.max ?? 0)}`} label="CELO used today" />
+            <Stat fit loading={loading} value={`${celo(data?.budget.used ?? 0)} CELO`} label="Used today" sub={data ? `Limit ${n(data.budget.max)} a day` : undefined} />
             <Stat fit loading={loading} value={n((today?.ok ?? 0) + (today?.failed ?? 0))} label="Actions today" sub={data ? `${n(data.freeToday)} with Alchemy's` : undefined} />
             <Stat fit loading={loading} value={n(data?.waiting ?? 0)} label="Under way now" />
           </div>
@@ -185,10 +187,10 @@ function Days({ days }: { days: GasDay[] }) {
             <li key={d.day} className="py-3">
               <div className="flex items-baseline justify-between gap-3 text-sm/[140%]">
                 <span className="text-heading">{dayName(d.day)}</span>
-                <span className="text-heading tabular-nums">{n(d.celo, 2)} CELO</span>
+                <span className="text-heading tabular-nums">{celo(d.celo)} CELO</span>
               </div>
               <p className="text-sm/[145%] text-nav-muted">
-                {n(ran)} {ran === 1 ? "action" : "actions"}{d.failed > 0 && `, ${n(d.failed)} failed`}{ran > 0 && `, about ${(d.celo / ran).toFixed(3)} CELO each`}
+                {n(ran)} {ran === 1 ? "action" : "actions"}{d.failed > 0 && `, ${n(d.failed)} failed`}{ran > 0 && `, ${celo(d.celo / ran)} CELO each on average`}
               </p>
               {no.length > 0 && (
                 <p className="text-xs/[145%] text-nav-muted mt-1">Turned away: {no.map(([k, v]) => `${n(v)} ${WHY[k] ?? k}`).join(", ")}</p>

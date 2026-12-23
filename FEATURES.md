@@ -1802,7 +1802,7 @@ Pays the network fee for email and partner sign-ins from a small CELO wallet we 
 
 **What it pays for:** the same list as Alchemy's check (`lib/sponsorPolicy`), for verified people only. Limits: 40 actions a person a day (shared with Alchemy), 15 CELO a person, 150 CELO a day in all, of which 20 for new wallets, and a price ceiling of 600 gwei. If storage is down, it refuses.
 
-**Watching it:** the health page shows the balance, days left, spend and refusals per day. Admins see a banner when the wallet is low (under 100 CELO). `/api/cron/gas` clears anything stuck every 5 minutes.
+**Watching it:** the health page shows the balance and CELO used (to 3 decimal places), days left, spend and refusals per day. Admins see a banner when the wallet is low (under 100 CELO). `/api/cron/gas` clears anything stuck every 5 minutes.
 
 **To turn it on** (Vercel):
 - `GAS_WALLET_PRIVATE_KEY`: a new wallet holding only CELO, with no other job. A key already used for something else is refused.

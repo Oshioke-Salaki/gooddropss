@@ -66,13 +66,13 @@ export async function readStatus(d: Db, now = new Date()): Promise<GasStatus> {
     account ? waiting(d, account.address) : [],
   ]);
   const days = hashes.map((h, i) => parseDay(list[i], h));
-  const celo = chain ? round(Number(chain.balance / 10n ** 12n) / 1e6, 2) : null;
+  const celo = chain ? round(Number(chain.balance / 10n ** 12n) / 1e6) : null;
   return {
     ready: !!account, wallet: account?.address ?? null, mode, celo,
     level: celo === null ? "ok" : levelOf(celo), lowCelo: LIMITS.lowCelo,
     daysLeft: celo === null ? null : daysLeft(celo, days, today),
     waiting: queue.length, stuck: queue.some((w) => now.getTime() - w.at > HEAL_AFTER_MS * 2),
-    budget: { used: round(Number(used ?? 0) / MICRO, 2), max: LIMITS.dailyCelo },
+    budget: { used: round(Number(used ?? 0) / MICRO), max: LIMITS.dailyCelo },
     freeToday: Number(free ?? 0) || 0, days,
   };
 }
@@ -84,5 +84,5 @@ export async function lowBalance(): Promise<{ wallet: string; celo: number; leve
   // Every open admin tab asks this; once a minute is plenty.
   const celo = await memo(`gas:low:${account.address}`, 60_000, async () => Number((await walletState(account.address)).balance / 10n ** 12n) / 1e6);
   const level = levelOf(celo);
-  return level === "ok" ? null : { wallet: account.address, celo: round(celo, 1), level };
+  return level === "ok" ? null : { wallet: account.address, celo: round(celo), level };
 }
