@@ -6,7 +6,8 @@ import { movesG } from "@/lib/paused";
 import { getRedis, keys } from "@/lib/redis";
 import { isVerifiedHuman, resolveIdentityRoot } from "@/lib/identityRoot";
 import { memo } from "@/lib/serverCache";
-import { decide, isCelo } from "@/lib/sponsorPolicy";
+import { decide, innerCalls, isCelo } from "@/lib/sponsorPolicy";
+import { resendPaymentsOk } from "@/lib/resendServer";
 import { SPONSOR_MAX_PER_DAY, SPONSOR_PER_PERSON, sponsorDay } from "@/lib/sponsorLimits";
 
 export const runtime = "nodejs";
@@ -80,6 +81,7 @@ export async function POST(req: NextRequest) {
     const who = (await memo(`sp:root:${sender}`, 60 * 60_000, () => resolveIdentityRoot(sender))).toLowerCase();
     // Paused players can't move G$ out (lib/paused). Before the op is noted, so asking twice can't pass.
     if (movesG(d.kinds) && (await isBanned(redis, who))) return no("paused", sender);
+    if (d.kinds.includes("resend") && !(await resendPaymentsOk(innerCalls(op?.callData as Hex) ?? [], sender))) return no("not_our_resend", sender);
 
     // Same operation asked about again: already counted and approved.
     const first = await redis.set(keys.sponsorOp(sender, nonce), "1", { nx: true, ex: 3600 });

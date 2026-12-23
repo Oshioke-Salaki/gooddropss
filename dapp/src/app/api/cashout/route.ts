@@ -9,6 +9,7 @@ import { isBanned } from "@/lib/bans";
 import { resolveIdentityRoot } from "@/lib/identityRoot";
 import { PAUSED_SEND_MESSAGE } from "@/lib/paused";
 import { getRedis } from "@/lib/redis";
+import { againOnRecord } from "@/lib/resendServer";
 import { clientIp } from "@/lib/eventAuth";
 
 export const runtime = "nodejs";
@@ -134,5 +135,10 @@ export async function GET(req: NextRequest) {
   if (!ADDR_RE.test(wallet)) return fail("Invalid wallet", 400);
   const r = await gc<{ data: GcCashOut[] }>(`/v1/cashouts?wallet=${wallet}&limit=20`);
   if (!r.ok) return fail(r.error.message, r.error.status, r.error.code);
-  return NextResponse.json({ data: (r.data.data ?? []).map((c) => toView(c, null)) }, { headers: NO_STORE });
+  // One that came back and was then sent again and paid counts as paid.
+  const data = await Promise.all((r.data.data ?? []).map(async (c) => {
+    const again = c.status === "refunded" ? await againOnRecord(c.id).catch(() => null) : null;
+    return again?.paid ? { ...toView(c, null), status: "paid" as const, naira: again.naira } : toView(c, null);
+  }));
+  return NextResponse.json({ data }, { headers: NO_STORE });
 }

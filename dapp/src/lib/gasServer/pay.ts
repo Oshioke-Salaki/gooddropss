@@ -8,10 +8,11 @@
 
 import { randomUUID } from "node:crypto";
 import { decodeErrorResult, type Hex, type PrivateKeyAccount } from "viem";
-import { ENTRY_POINT, ENTRY_POINT_ABI, handleOpsData, type GasAnswer, type Refusal } from "@/lib/gas/op";
+import { ENTRY_POINT, ENTRY_POINT_ABI, decodeCalls, handleOpsData, type GasAnswer, type Refusal } from "@/lib/gas/op";
 import { isBanned } from "@/lib/bans";
 import { movesG } from "@/lib/paused";
 import { getRedis, keys } from "@/lib/redis";
+import { resendPaymentsOk } from "@/lib/resendServer";
 import { SPONSOR_MAX_PER_DAY, SPONSOR_PER_PERSON, sponsorDay } from "@/lib/sponsorLimits";
 import { GWEI, broadcast, feesFor, gasLimit, look, sign, tryCalls, tryOp, type View } from "./chain";
 import { LIMITS, MAX_WAITING, MICRO, gasWallet, isOn, readMode, toMicro } from "./config";
@@ -124,6 +125,7 @@ async function prepare(d: Db, account: PrivateKeyAccount, { op, auth, kinds }: C
   }
 
   if (movesG(kinds) && (await isBanned(getRedis(), view.root!))) throw new Refuse("paused", "paused player");
+  if (kinds.includes("resend") && !(await resendPaymentsOk(decodeCalls(op.callData) ?? [], op.sender))) throw new Refuse("bad_request", "not our resend");
 
   // Some may be on chain already and only waiting to be written down.
   const ahead = queue.filter((w) => w.nonce >= view.walletNonce);

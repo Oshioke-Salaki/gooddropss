@@ -114,6 +114,7 @@ export interface Store {
   del(k: string): Promise<void>;
   hset(k: string, field: string, v: string, ex?: number): Promise<void>;
   hgetall(k: string): Promise<Record<string, string>>;
+  hdel(k: string, field: string): Promise<void>;
   hincrby(k: string, field: string, by: number): Promise<void>;
   sadd(k: string, v: string): Promise<void>;
   scard(k: string): Promise<number>;
@@ -139,6 +140,7 @@ class RedisStore implements Store {
     const h = (await this.r.hgetall<Record<string, unknown>>(k)) ?? {};
     return Object.fromEntries(Object.entries(h).map(([f, v]) => [f, str(v) ?? ""]));
   }
+  async hdel(k: string, f: string) { await this.r.hdel(k, f); }
   async hincrby(k: string, f: string, by: number) { await this.r.hincrby(k, f, by); }
   async sadd(k: string, v: string) { await this.r.sadd(k, v); }
   async scard(k: string) { return this.r.scard(k); }
@@ -163,6 +165,7 @@ class MemoryStore implements Store {
   async del(k: string) { this.kv.delete(k); }
   async hset(k: string, f: string, v: string) { (this.h.get(k) ?? this.h.set(k, new Map()).get(k)!).set(f, v); }
   async hgetall(k: string) { return Object.fromEntries(this.h.get(k) ?? []); }
+  async hdel(k: string, f: string) { this.h.get(k)?.delete(f); }
   async hincrby(k: string, f: string, by: number) { const m = this.h.get(k) ?? this.h.set(k, new Map()).get(k)!; m.set(f, String(Number(m.get(f) ?? 0) + by)); }
   async sadd(k: string, v: string) { (this.s.get(k) ?? this.s.set(k, new Set()).get(k)!).add(v); }
   async scard(k: string) { return this.s.get(k)?.size ?? 0; }
@@ -190,6 +193,7 @@ const K = {
   totals: () => `gd:cashout:totals`,                                    // hash count, microG, kobo
   people: () => `gd:cashout:people`,                                    // set of identity roots who were paid
   paidLog: () => `gd:cashout:paid`,                                     // list of PaidRecord, newest first
+  returned: (wallet: string) => `gd:cashout:back:${wallet.toLowerCase()}`, // hash order id → when it came back (lib/resendServer)
   event: (id: string) => `gd:cashout:evt:${id}`,                       // NX: webhook event handled
   lock: (root: string) => `gd:cashout:lock:${root.toLowerCase()}`,     // NX: one new cash out at a time per person
   rl: (kind: string, who: string) => `gd:cashout:rl:${kind}:${who.toLowerCase()}`,
@@ -276,10 +280,25 @@ export async function syncCashOut(s: Store, c: GcCashOut): Promise<OrderRecord |
   if (!o) return null; // not one of ours
   await markDay(s, o.root, o.day, o.id, o.amountWei, Date.parse(c.expiresAt ?? "") || 0, c.status);
   if (c.status === "paid") await countPaid(s, o, c);
+  if (c.status === "refunded") await markReturned(s, o);
   return o;
 }
 
-async function countPaid(s: Store, o: OrderRecord, c: GcCashOut) {
+// ── Money that came back (the bank couldn't be paid) ──────────────────────────
+// A note per wallet, so opening the app costs one small read. See lib/resendServer.
+
+/** Remember that this withdrawal came back, unless it has since been sent again and paid. */
+export async function markReturned(s: Store, o: OrderRecord) {
+  if (await s.get(K.counted(o.id))) return;
+  await s.hset(K.returned(o.wallet), o.id, String(Date.now()));
+}
+
+/** Withdrawals that came back to this wallet: order id → when we noted it. */
+export const returnedOrders = (s: Store, wallet: string) => s.hgetall(K.returned(wallet));
+export const clearReturned = (s: Store, wallet: string, id: string) => s.hdel(K.returned(wallet), id);
+
+/** Add a withdrawal to the central total, once only. */
+export async function countPaid(s: Store, o: OrderRecord, c: GcCashOut) {
   if (!(await s.set(K.counted(o.id), "1", { nx: true }))) return; // already counted
   const naira = typeof c.receive?.naira === "number" ? c.receive.naira : o.naira;
   const microG = Math.round(Number(c.amountG || o.amountG) * 1e6);

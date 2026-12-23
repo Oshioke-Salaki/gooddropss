@@ -501,3 +501,15 @@
   .tu-shimmer, .tu-rise, .tu-breathe, .tu-coin { animation: none; }
   .tu-coin { opacity: 0; }
 }
+
+/* Money moving from the wallet to the bank (cashout/FinishWithdrawal). */
+@keyframes fw-travel { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+@keyframes fw-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fw-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.fw-dot { animation: fw-travel 1.5s cubic-bezier(.45,.05,.55,.95) infinite both; }
+.fw-in { animation: fw-in .28s cubic-bezier(.22,1,.36,1) both; }
+.fw-pop { animation: fw-pop .42s cubic-bezier(.22,1,.36,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .fw-dot { animation: none; left: 50%; }
+  .fw-in, .fw-pop { animation: none; }
+}

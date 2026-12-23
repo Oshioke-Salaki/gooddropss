@@ -24,6 +24,7 @@ const ProfileSetup = dynamic(() => import("@/components/profile/ProfileSetup").t
 const UbiPrompt = dynamic(() => import("@/components/UbiPrompt").then((m) => m.UbiPrompt), { ssr: false });
 const FirstDropNudge = dynamic(() => import("@/components/FirstDropNudge").then((m) => m.FirstDropNudge), { ssr: false });
 const FlowVotePrompt = dynamic(() => import("@/components/FlowVotePrompt").then((m) => m.FlowVotePrompt), { ssr: false });
+const FinishWithdrawalPrompt = dynamic(() => import("@/components/cashout/FinishWithdrawalPrompt").then((m) => m.FinishWithdrawalPrompt), { ssr: false });
 const ReclaimPrompt = dynamic(() => import("@/components/ReclaimPrompt").then((m) => m.ReclaimPrompt), { ssr: false });
 const AvatarKitIntro = dynamic(() => import("@/components/avatar/AvatarKitIntro").then((m) => m.AvatarKitIntro), { ssr: false });
 const ProfileDrawerHost = dynamic(() => import("@/components/profile/ProfileDrawer").then((m) => m.ProfileDrawerHost), { ssr: false });
@@ -98,6 +99,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               without one, and hosts the "set a name" sheet any surface can open
               via the gd:setName event (wallet pill, post-claim screen, leaderboard). */}
           <ProfileSetup />
+          <FinishWithdrawalPrompt />
           <UbiPrompt />
           <FirstDropNudge />
           <FlowVotePrompt />

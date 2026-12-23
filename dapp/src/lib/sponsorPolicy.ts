@@ -12,6 +12,7 @@ import { ERC20_ABI, GOOD_DROPS_ABI, GOOD_DROPS_ADDRESS, G_TOKEN_ADDRESS } from "
 import { FLOW_COUNCIL, FLOW_COUNCIL_ABI, FLOW_RECIPIENT } from "@/lib/flowstate";
 import { GOODCASH_ROUTER, TRANSFER_AND_CALL_ABI } from "@/lib/goodcash";
 import { AON_SEEDER } from "@/lib/alwaysOn/address";
+import { USDT, USDT_ABI } from "@/lib/resend";
 
 /** Alchemy Modular Account v2 (the EIP-7702 delegate) entry points. */
 const ACCOUNT_ABI = parseAbi([
@@ -24,7 +25,7 @@ const EXECUTE_USER_OP = "0x8dd7712f";
 export const MAX_CALLS = 4;
 
 export type InnerCall = { target: Address; value: bigint; data: Hex };
-export type CallKind = "claim" | "drop" | "manage" | "approve" | "transfer" | "vote" | "cashout";
+export type CallKind = "claim" | "drop" | "manage" | "approve" | "transfer" | "vote" | "cashout" | "resend";
 
 /** The calls a user operation will make, or null if we can't read it. */
 export function innerCalls(callData: Hex | undefined): InnerCall[] | null {
@@ -65,6 +66,12 @@ export function classify(call: InnerCall): CallKind | null {
       const votes = d.args[0];
       if (votes.length === 0) return null;
       return votes.every((v) => same(v.recipient, FLOW_RECIPIENT) && v.amount > 0n && v.amount <= 1_000_000n) ? "vote" : null;
+    }
+    // Sending a returned withdrawal to the bank again. This only reads the shape;
+    // the server also checks it's exactly a payment we set up (lib/resendServer).
+    if (same(call.target, USDT)) {
+      const d = decodeFunctionData({ abi: USDT_ABI, data: call.data });
+      return d.functionName === "transfer" && d.args[1] > 0n ? "resend" : null;
     }
     if (same(call.target, G_TOKEN_ADDRESS)) {
       // Cash out to a bank: only G$ sent to GoodCash's fixed router, which pays

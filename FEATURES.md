@@ -1829,3 +1829,22 @@ Where it's enforced:
 - "Looks fine" hides a warning until it happens again. Groups where everyone is paused aren't shown.
 
 Connections are stored as a hash, never the address, with positions to about a kilometre, for two hours. Matches are used for 30 days. Code: `lib/sharedConnection` (rules), `lib/sharedConnectionStore`, `components/admin/SharedConnections`, `app/api/admin/connections`.
+
+## 46. Finish your withdrawal
+
+When a bank can't take a withdrawal, GoodCash returns the money to the player's wallet as digital dollars, which they can't use in GoodDrops. This sends it to a bank again with one tap.
+
+**What players see:** "Finish your withdrawal" opens once per visit, after the app has settled, with the naira amount and the bank account. They can send it, change the account, or choose "Not now". It's also on the returned withdrawal in the Withdraw screen. We never mention dollars or tokens.
+
+**Who sees it:** only people whose GoodDrops withdrawal came back. We don't look for dollars in wallets, because they could have come from anywhere. When GoodCash reports a withdrawal as refunded, we save a note for that wallet; opening the app reads that one note.
+
+**How it works:** GoodCash's "send again" service (`/orders/:id/resend`) gives a one-time address, and the player's wallet pays it. This service isn't in GoodCash's partner documents. GoodCash charges its 1% again; GoodDrops doesn't. The smallest amount is about $0.52.
+
+**Safety:**
+- The server checks for an earlier payment before it sets up another, and one person can only do one at a time.
+- We pay the network fee only if the payment matches one we set up: same wallet, address and amount.
+- If we can't tell whether a payment went through, the app keeps checking and never sends again.
+- If the amount drops by more than 2%, the player sees the new amount and must confirm.
+- Paused players can't use it.
+
+Code: `lib/resend` (rules), `lib/resendServer`, `app/api/cashout/returned`, `app/api/cashout/[id]/again`, `hooks/useFinishWithdrawal`, `components/cashout/FinishWithdrawal*`. Tests: `lib/resend.test.ts`.

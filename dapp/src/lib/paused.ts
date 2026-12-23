@@ -12,8 +12,8 @@ export class PausedError extends Error {
   constructor() { super(PAUSED_SEND_MESSAGE); this.name = "PausedError"; }
 }
 
-const OUT = new Set<CallKind | null>(["transfer", "drop", "approve", "cashout"]);
-/** Would any of these take G$ out of the wallet? */
+const OUT = new Set<CallKind | null>(["transfer", "drop", "approve", "cashout", "resend"]);
+/** Would any of these take money out of the wallet? */
 export const movesG = (kinds: (CallKind | null)[]) => kinds.some((k) => OUT.has(k));
 
 const clear = new Map<string, number>();

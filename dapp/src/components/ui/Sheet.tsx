@@ -113,7 +113,7 @@ export function Sheet({
             className="lg:hidden block w-9 h-1 mx-auto -mt-2 mb-4 rounded-full bg-line"
           />
           <div className="flex items-center justify-between gap-4">
-            <h2 className="text-xl/none text-heading truncate">{title}</h2>
+            <h2 className="text-xl/none text-heading truncate py-1 -my-1">{title}</h2>
             {headerAction ?? (
             <button
               type="button"

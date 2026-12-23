@@ -71,6 +71,7 @@ type Events = {
   cashout_sent: { amountG: number };
   cashout_paid: { amountG: number };
   cashout_failed: { reason: string };
+  cashout_again: { action: "shown" | "later" | "sent" | "paid" | "returned" };
   reclaim_prompt: { action: "shown" | "done" | "later" | "failed"; drops: number };
   avatar_kit: { action: "saved" | "shared" | "picture"; via?: "sheet" | "x" };
   avatar_intro: { action: "shown" | "build" | "later" };

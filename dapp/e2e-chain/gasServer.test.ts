@@ -130,6 +130,7 @@ async function person(upgraded = true): Promise<PrivateKeyAccount> {
 /** Sign in: Magic now signs for this wallet, the way Magic does (silently, v as 27/28). */
 function signIn(key: PrivateKeyAccount) {
   sponsorTest.reset(); ownTest.reset(); switchTest.reset();
+  sessionStorage.removeItem("gd:sponsor-off-until"); // an earlier test's failed sponsorship must not carry over
   h.alchemy.length = 0;
   h.magic = {
     user: { isLoggedIn: async () => true, getInfo: async () => ({ publicAddress: key.address }) },
@@ -483,6 +484,8 @@ describe("attacks", () => {
   });
 
   it("limits: the person's day, the CELO budget, new wallets' own budget, the price, an empty gas wallet", async () => {
+    // The fork's price sinks towards nothing as blocks pass; start from a normal day's.
+    await test.setNextBlockBaseFeePerGas({ baseFeePerGas: 200_000_000_000n }); await test.mine({ blocks: 1 });
     const op = async () => ({ op: toWire(await signed(key, [sendG(stranger())])) });
     const root = (await pub.readContract({ address: ID, abi: IDENTITY_LINK_ABI, functionName: "getWhitelistedRoot", args: [key.address] })) as string;
     await redis.put(keys.sponsorWho(root, sponsorDay()), "40");

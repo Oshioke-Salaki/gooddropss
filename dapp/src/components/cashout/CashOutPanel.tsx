@@ -8,7 +8,9 @@ import { useSheetDrag } from "@/hooks/useSheetDrag";
 import { BigAmountInput } from "@/components/ui/BigAmountInput";
 import { useEscapeLayer, useFocusReturn } from "@/components/ui/layers";
 import { formatG$ } from "@/lib/utils";
+import { AccountFields, INPUT, useNewAccount } from "@/components/cashout/AccountFields";
 import { track } from "@/lib/analytics";
+import { FINISH_EVENT } from "@/lib/resend";
 import { formatNaira, splitAmount, GOODDROPS_FEE_PERCENT, withdrawCapG, type Bank, type CashOutView, type Quote } from "@/lib/goodcash";
 import { dollarsFromG, formatDollars, gFromDollars, gPriceLine, rateFromQuote, type CashOutRate } from "@/lib/cashoutRate";
 import { forgetAccount, loadSavedAccounts, rememberAccount, useCashOut, type SavedAccount, type Setup } from "@/hooks/useCashOut";
@@ -27,7 +29,7 @@ type Step = "amount" | "bank" | "banks" | "review";
 
 const BTN = "shrink-0 w-full h-12 rounded-full bg-brand text-white text-[15px]/none flex items-center justify-center gap-2 cursor-pointer hover:bg-brand/90 transition-[transform,background-color] duration-150 active:scale-[0.98] disabled:bg-[#A4A4A4] disabled:cursor-not-allowed disabled:active:scale-100";
 const CHIP = "h-8 px-3.5 rounded-full bg-surface text-[13px]/none text-heading cursor-pointer hover:bg-[#ECECEC] transition-[transform,background-color] duration-150 active:scale-[0.95]";
-const INPUT = "w-full border border-line h-12 px-5 text-[15px]/none rounded-full placeholder:text-nav-muted text-heading outline-none focus:border-brand transition-colors disabled:opacity-60";
+
 
 /** Plain decimal G$ from wei, whole G$ only (cash outs don't need cents). */
 const wholeG = (wei: bigint) => (wei / 10n ** 18n).toString();
@@ -139,30 +141,11 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
   // while they add a new account.
   const [saved, setSaved] = useState<SavedAccount[]>(() => loadSavedAccounts(address));
   const [picked, setPicked] = useState<number | null>(() => (loadSavedAccounts(address).length ? 0 : null));
-  const [bank, setBank] = useState<Bank | null>(null);
-  const [accountNumber, setAccountNumber] = useState("");
-  const [accountName, setAccountName] = useState("");
-  const [verifying, setVerifying] = useState(false);
-  const [verifyErr, setVerifyErr] = useState("");
-  useEffect(() => {
-    setAccountName(""); setVerifyErr("");
-    if (!bank || accountNumber.length !== 10) return;
-    let cancelled = false;
-    setVerifying(true);
-    fetch("/api/cashout/verify", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bankCode: bank.code, accountNumber }),
-    })
-      .then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => ({})) }))
-      .then(({ ok, d }) => { if (cancelled) return; if (ok && d.accountName) setAccountName(d.accountName); else setVerifyErr(d.error ?? "We couldn't check that account. Try again."); })
-      .catch(() => { if (!cancelled) setVerifyErr("You seem to be offline."); })
-      .finally(() => { if (!cancelled) setVerifying(false); });
-    return () => { cancelled = true; };
-  }, [bank, accountNumber]);
+  const form = useNewAccount();
 
   const account: SavedAccount | null = picked !== null && saved[picked]
     ? saved[picked]
-    : bank && accountName ? { bankCode: bank.code, bankName: bank.name, accountNumber, accountName } : null;
+    : form.account;
 
   // ── What stops them continuing ─────────────────────────────────────────────
   const balanceG = Number(formatUnits(balance, 18));
@@ -323,28 +306,9 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-3">
-                <span className="text-sm/none text-nav-muted">Bank</span>
-                <button type="button" onClick={() => setStep("banks")}
-                  className={`${INPUT} flex items-center justify-between text-left cursor-pointer`}>
-                  <span className={bank ? "text-heading truncate" : "text-nav-muted"}>{bank?.name ?? "Choose your bank"}</span>
-                  <ChevronDown className="w-5 h-5 text-nav-muted shrink-0" />
-                </button>
-              </div>
-              <div className="flex flex-col gap-3">
-                <label htmlFor="cashout-account" className="text-sm/none text-nav-muted">Account number</label>
-                <div className="relative">
-                  <input id="cashout-account" inputMode="numeric" autoComplete="off" placeholder="10 digits" maxLength={10}
-                    value={accountNumber}
-                    onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                    className={`${INPUT} pr-14 tracking-[0.08em]`} />
-                  {verifying && <Loader2 className="w-5 h-5 animate-spin text-nav-muted absolute top-1/2 right-5 -translate-y-1/2" />}
-                </div>
-              </div>
-              {accountName && bank && (
-                <AccountCard account={{ bankCode: bank.code, bankName: bank.name, accountNumber, accountName }} selected />
-              )}
-              {verifyErr && <p role="status" className="text-sm/[145%] text-danger -mt-1">{verifyErr}</p>}
+              <AccountFields form={form} onPickBank={() => setStep("banks")} />
+              {form.account && <AccountCard account={form.account} selected />}
+              {form.error && <p role="status" className="text-sm/[145%] text-danger -mt-1">{form.error}</p>}
               {saved.length > 0 && (
                 <button type="button" onClick={() => setPicked(0)} className="self-start text-sm/none text-brand cursor-pointer hover:underline">
                   Use a saved account
@@ -356,13 +320,13 @@ export function CashOutPanel({ address, balance, available = true, onSend, onClo
             if (!account) return;
             // Remember it now, so it's there next time even if they stop here.
             const list = rememberAccount(address, account);
-            setSaved(list); setPicked(0); setBank(null); setAccountNumber("");
+            setSaved(list); setPicked(0); form.setBank(null); form.setAccountNumber("");
             flow.reset(); setStep("review");
           }}>Continue</button>
           <p className="text-center text-xs/[145%] text-nav-muted -mt-2">Only send to an account in your own name. Saved accounts stay on this device.</p>
         </>
       ) : step === "banks" ? (
-        <BankList banks={setup.banks ?? []} onPick={(b) => { setBank(b); setStep("bank"); }} />
+        <BankList banks={setup.banks ?? []} onPick={(b) => { form.setBank(b); setStep("bank"); }} />
       ) : (
         <Review
           amount={amount}
@@ -650,8 +614,11 @@ export function Progress({ phase, naira, accountName, bankLine, onDone, onAgain 
   const bad = status === "failed" || status === "refunded" || status === "expired";
 
   if (bad) {
-    const body = status === "refunded" || status === "failed"
-      ? "The bank couldn't be paid, so your money was sent back to your wallet in dollars (USDT). It's safe there."
+    const cameBack = status === "refunded" && !!c;
+    const body = cameBack
+      ? "Your bank didn't accept the payment, so your money came back to your wallet. It's safe. You can send it to your bank again."
+      : status === "failed"
+      ? "The bank couldn't be paid. Your money comes back to your wallet, and it's safe."
       : "This withdrawal closed before anything was sent. Nothing left your wallet.";
     return (
       <div className="flex flex-col items-center text-center gap-5 py-2">
@@ -660,7 +627,14 @@ export function Progress({ phase, naira, accountName, bankLine, onDone, onAgain 
           <p className="text-base/[120%] text-heading">{status === "expired" ? "Withdrawal closed" : "Your bank wasn't paid"}</p>
           <p className="text-sm/[150%] text-nav-muted max-w-[320px]">{body}</p>
         </div>
-        <button className={BTN} onClick={onAgain}>Start a new withdrawal</button>
+        {cameBack ? (
+          <div className="w-full flex flex-col gap-1">
+            <button className={BTN} onClick={() => window.dispatchEvent(new CustomEvent(FINISH_EVENT, { detail: { id: c.id } }))}>Finish your withdrawal</button>
+            <button type="button" onClick={onAgain} className="h-10 text-sm/none text-nav-muted cursor-pointer hover:text-heading">Start a new withdrawal</button>
+          </div>
+        ) : (
+          <button className={BTN} onClick={onAgain}>Start a new withdrawal</button>
+        )}
       </div>
     );
   }
@@ -729,7 +703,7 @@ export function RecentCashOuts({ wallet, onOpen }: { wallet: string; onOpen: (c:
     return () => { cancelled = true; };
   }, [wallet]);
   if (!list || list.length === 0) return null;
-  const label: Record<string, string> = { sent: "On its way", processing: "On its way", paid: "Paid", failed: "Returned", refunded: "Returned" };
+  const label: Record<string, string> = { sent: "On its way", processing: "On its way", paid: "Paid", failed: "Returned", refunded: "Finish it" };
   return (
     <div className="border-t border-line pt-4 -mb-1">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
@@ -751,7 +725,7 @@ export function RecentCashOuts({ wallet, onOpen }: { wallet: string; onOpen: (c:
                   <span className="block text-[15px]/[130%] text-heading">{formatNaira(c.naira)}</span>
                   <span className="block text-xs/[130%] text-nav-muted">{fmtG(Number(c.amountG))} G$ · {new Date(c.createdAt).toLocaleDateString("en-NG", { day: "numeric", month: "short" })}</span>
                 </span>
-                <span className={`text-xs/none py-1.5 px-2.5 rounded-full shrink-0 ${c.status === "paid" ? "bg-brand-soft text-brand" : c.status === "failed" || c.status === "refunded" ? "bg-surface text-heading" : "bg-streak-bg text-streak"}`}>
+                <span className={`text-xs/none py-1.5 px-2.5 rounded-full shrink-0 ${c.status === "paid" ? "bg-brand-soft text-brand" : c.status === "refunded" ? "bg-brand text-white" : c.status === "failed" ? "bg-surface text-heading" : "bg-streak-bg text-streak"}`}>
                   {label[c.status] ?? c.status}
                 </span>
               </button>
