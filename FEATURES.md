@@ -1784,3 +1784,28 @@ Code: `lib/compScoring` (`shopDays`, `basePoints`, tested), `lib/competitionV2` 
 "The team" means the admin wallets in `lib/admins`. G$ from the reward wallet counts as the player's own prize.
 
 Code: `lib/playerMoney/*` (transfers, trail, report, ask), `lib/ownerOnly`, `components/admin/PlayerMoney*`, `components/admin/OwnerGate`, `app/api/admin/player-money/*`.
+
+## 44. Our own gas server
+
+Pays the network fee for email and partner sign-ins from a small CELO wallet we own, instead of through Alchemy. **Off until the owner switches it on.** Wallets with their own CELO (MiniPay, Valora, MetaMask) never use it.
+
+**How it works.** The player's wallet signs the action as before (EntryPoint v0.7, no contract change). `POST /api/gas/send` checks it, runs it as a trial, then sends it from the gas wallet. A brand-new wallet's one-time upgrade goes in the same transaction. `useSponsoredWrite` hasn't changed for the rest of the app.
+
+**The switch** is on `/admin/health`: off, testers only, a percentage of wallets, or everyone. Off takes effect within seconds, with no redeploy. If our server can't pay, the app asks Alchemy, but only once our server has promised never to send that request.
+
+**One tap never runs twice**
+- A signed request can run only once on chain. Our server also records the exact transaction, in the same step that takes its number in the queue, before sending it.
+- A "no" is binding: the request is marked dead, so a late copy can't send it.
+- The browser remembers an unfinished action for up to a day and settles it before anything new. The same action within 3 minutes counts as a retry; later, the player is told the first one went through.
+- An action that got stuck for more than 5 minutes is cancelled, never run late.
+
+**What it pays for:** the same list as Alchemy's check (`lib/sponsorPolicy`), for verified people only. Limits: 40 actions a person a day (shared with Alchemy), 15 CELO a person, 150 CELO a day in all, of which 20 for new wallets, and a price ceiling of 600 gwei. If storage is down, it refuses.
+
+**Watching it:** the health page shows the balance, days left, spend and refusals per day. Admins see a banner when the wallet is low (under 100 CELO). `/api/cron/gas` clears anything stuck every 5 minutes.
+
+**To turn it on** (Vercel):
+- `GAS_WALLET_PRIVATE_KEY`: a new wallet holding only CELO, with no other job. A key already used for something else is refused.
+- `CRON_SECRET` must be set for the clean-up job.
+- Optional limits: `GAS_DAILY_CELO`, `GAS_DAILY_JOIN_CELO`, `GAS_PERSON_CELO`, `GAS_IP_PER_MINUTE`, `GAS_IP_PER_DAY`, `GAS_TRY_PER_MINUTE`, `GAS_MAX_GWEI`, `GAS_LOW_CELO`.
+
+Code: `lib/gas/*` (browser), `lib/gasServer/*` (server; the storage rules are in `scripts.ts`), `components/admin/GasServerCard`, `app/api/gas/send`, `app/api/admin/gas`, `app/api/cron/gas`. Tests: `lib/gasServer/*.test.ts` and `e2e-chain/gasServer.test.ts`.

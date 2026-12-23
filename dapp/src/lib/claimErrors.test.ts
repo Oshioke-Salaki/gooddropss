@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { friendlyClaimError, friendlyUbiError, extractErrorText } from "@/lib/claimErrors";
+import { unfinishedSend, friendlyClaimError, friendlyUbiError, extractErrorText } from "@/lib/claimErrors";
 
 describe("friendlyClaimError — the real reported errors", () => {
   it("maps 'insufficient funds for gas' to the gas message (not raw)", () => {
@@ -148,5 +148,26 @@ describe("friendlyClaimError: connection in another country", () => {
     expect(fe.kind).toBe("location");
     expect(fe.terminal).toBe(false);
     expect(fe.message).toMatch(/Turn off any VPN/);
+  });
+});
+
+describe("an action that may still go through", () => {
+  it("never tells the player to simply try again", () => {
+    for (const text of [
+      "This is taking longer than usual. Check your activity before trying again.",
+      "Your last action is still going through. Give it a few seconds, then try again.",
+      "Your last action went through after all. Check your activity before trying again.",
+    ]) expect(friendlyClaimError(new Error(text)).message).toBe(text);
+    expect(friendlyClaimError(new Error("The transaction was sent but hasn't confirmed yet")).message).toMatch(/^This is taking longer than usual/);
+  });
+});
+
+describe("which send is unfinished", () => {
+  it("tells this one from an earlier one", () => {
+    expect(unfinishedSend(new Error("This is taking longer than usual. Check your activity before trying again."))).toBe("this");
+    expect(unfinishedSend(new Error("Your last action is still going through. Give it a few seconds, then try again."))).toBe("earlier");
+    expect(unfinishedSend(new Error("Your last action went through after all. Check your activity before trying again."))).toBe("earlier");
+    expect(unfinishedSend(new Error("Your transaction was sent but hasn't confirmed yet. Check again in a minute."))).toBe("this");
+    expect(unfinishedSend(new Error("Failed to fetch"))).toBeNull();
   });
 });

@@ -5,7 +5,7 @@ import { celo } from "viem/chains";
 import { parseUnits, type Address, type Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import { useSponsoredWrite } from "@/lib/useSponsoredWrite";
-import { friendlyClaimError, isFeeShortfall } from "@/lib/claimErrors";
+import { friendlyClaimError, isFeeShortfall, unfinishedSend } from "@/lib/claimErrors";
 import { ERC20_ABI, G_TOKEN_ADDRESS } from "@/lib/contracts";
 import { track } from "@/lib/analytics";
 import {
@@ -46,6 +46,8 @@ export type Phase =
   | { kind: "error"; message: string; code?: string };
 
 const ACTIVE_KEY = (w: string) => `gd:cashout:active:${w.toLowerCase()}`;
+/** The cash out being sent right now: kept until we know how it ended, so a closed page can find it again. */
+const UNSURE_KEY = (w: string) => `gd:cashout:unsure:${w.toLowerCase()}`;
 const LAST_ACCOUNT_KEY = (w: string) => `gd:cashout:account:${w.toLowerCase()}`;
 
 export interface SavedAccount { bankCode: string; bankName: string; accountNumber: string; accountName: string }
@@ -150,19 +152,6 @@ export function useCashOut() {
     }
   }, [address]);
 
-  /** Resume a cash out still in flight from an earlier visit (or another tab). */
-  const resume = useCallback(async (): Promise<boolean> => {
-    if (!address) return false;
-    const id = read(ACTIVE_KEY(address));
-    if (!id) return false;
-    const r = await api<{ cashOut: CashOutView }>(`/api/cashout/${id}`);
-    if (!r.ok || !r.body.cashOut) { if (r.status === 404) write(ACTIVE_KEY(address), null); return false; }
-    const c = r.body.cashOut;
-    if (c.status === "awaiting_signature") { write(ACTIVE_KEY(address), null); return false; }
-    void watch(id, c);
-    return true;
-  }, [address, watch]);
-
   /** Report the hash until GoodCash sees it mined (202 = not yet). */
   const report = useCallback(async (id: string, hash: Hex) => {
     for (let i = 0; i < 40 && alive.current; i++) {
@@ -173,6 +162,41 @@ export function useCashOut() {
     }
     return null;
   }, []);
+
+  /** Look for a cash out we lost sight of. True if it turned up and is being followed. */
+  const findUnsure = useCallback(async (wallet: Address, tries: number): Promise<boolean> => {
+    let u: { cashOut: CashOutView; payTo: Address; at: number } | null = null;
+    try { u = JSON.parse(read(UNSURE_KEY(wallet)) ?? "null"); } catch { /* unreadable */ }
+    const mine = read(UNSURE_KEY(wallet));
+    if (!u?.cashOut?.id || Date.now() - u.at > 35 * 60_000) { write(UNSURE_KEY(wallet), null); return false; }
+    for (let i = 0; i < tries && alive.current; i++) {
+      if (i) await sleep(5000);
+      if (read(UNSURE_KEY(wallet)) !== mine) return false; // settled elsewhere, or a newer one took over
+      const hash = await findOnChain(wallet, u.payTo);
+      if (!hash) continue;
+      write(UNSURE_KEY(wallet), null);
+      write(ACTIVE_KEY(wallet), u.cashOut.id);
+      setPhase({ kind: "sending", id: u.cashOut.id });
+      const reported = await report(u.cashOut.id, hash);
+      void watch(u.cashOut.id, reported ?? { ...u.cashOut, status: "sent", txHash: hash });
+      return true;
+    }
+    return false;
+  }, [report, watch]);
+
+  /** Resume a cash out still in flight from an earlier visit (or another tab). */
+  const resume = useCallback(async (): Promise<boolean> => {
+    if (!address) return false;
+    if (await findUnsure(address as Address, 1)) return true;
+    const id = read(ACTIVE_KEY(address));
+    if (!id) return false;
+    const r = await api<{ cashOut: CashOutView }>(`/api/cashout/${id}`);
+    if (!r.ok || !r.body.cashOut) { if (r.status === 404) write(ACTIVE_KEY(address), null); return false; }
+    const c = r.body.cashOut;
+    if (c.status === "awaiting_signature") { write(ACTIVE_KEY(address), null); return false; }
+    void watch(id, c);
+    return true;
+  }, [address, watch, findUnsure]);
 
   const start = useCallback(async (args: {
     /** G$ GoodCash turns into naira, and GoodDrops' 1% on top (sent to our wallet). */
@@ -246,6 +270,8 @@ export function useCashOut() {
       return;
     }
 
+    const before = read(UNSURE_KEY(wallet));
+    write(UNSURE_KEY(wallet), JSON.stringify({ cashOut, payTo: order.payTo, at: Date.now() }));
     setPhase({ kind: "signing" });
     let hash: Hex | null = null;
     let sendErr: unknown = null;
@@ -260,26 +286,43 @@ export function useCashOut() {
     }
     if (!hash) {
       const fe = friendlyClaimError(sendErr);
+      const unfinished = unfinishedSend(sendErr);
+      // This one was certainly never sent, so go back to whatever came before it.
+      if (fe.kind === "rejected" || isFeeShortfall(fe.kind) || unfinished === "earlier") write(UNSURE_KEY(wallet), before);
       if (fe.kind === "rejected") { setPhase({ kind: "idle" }); return; } // closed the wallet: nothing sent
       if (isFeeShortfall(fe.kind)) { setPhase({ kind: "error", message: fe.message }); return; }
+      if (unfinished === "earlier") {
+        // If the earlier one was a cash out, show that instead.
+        if (!(await findUnsure(wallet, 1))) setPhase({ kind: "error", message: fe.message });
+        return;
+      }
       // Unclear whether it went out. Look for it before saying anything.
       write(ACTIVE_KEY(wallet), cashOut.id);
       setPhase({ kind: "checking", id: cashOut.id });
       for (let i = 0; i < 8 && !hash; i++) { hash = await findOnChain(wallet, order.payTo as Address); if (!hash) await sleep(4000); }
+      if (!hash && unfinished) {
+        // It can still run for a few minutes, so never say nothing left. Keep looking.
+        write(ACTIVE_KEY(wallet), null);
+        setPhase({ kind: "error", message: fe.message });
+        void findUnsure(wallet, 72);
+        return;
+      }
       if (!hash) {
         // Nothing on chain after ~30 s. The order closes on its own; nothing was taken.
+        write(UNSURE_KEY(wallet), null);
         write(ACTIVE_KEY(wallet), null);
         setPhase({ kind: "error", message: "Your withdrawal didn't go through. Nothing left your wallet. Please try again." });
         return;
       }
     }
 
+    write(UNSURE_KEY(wallet), null);
     write(ACTIVE_KEY(wallet), cashOut.id);
     track("cashout_sent", { amountG: Number(args.amountG) });
     setPhase({ kind: "sending", id: cashOut.id });
     const reported = await report(cashOut.id, hash);
     void watch(cashOut.id, reported ?? { ...cashOut, status: "sent", txHash: hash });
-  }, [address, chainId, switchChainAsync, writeBatchAsync, report, watch]);
+  }, [address, chainId, switchChainAsync, writeBatchAsync, report, watch, findUnsure]);
 
   const reset = useCallback(() => { watching.current = null; setPhase({ kind: "idle" }); }, []);
   const open = useCallback((c: CashOutView) => { void watch(c.id, c); }, [watch]);

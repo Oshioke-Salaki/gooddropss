@@ -28,6 +28,10 @@
     {
       "path": "/api/cron/seed",
       "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/cron/gas",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

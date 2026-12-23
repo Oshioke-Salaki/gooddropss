@@ -73,6 +73,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { address } = useAccount();
   const [pending, setPending] = useState(0);
   const [gas, setGas] = useState<(RewardGas & RewardFunds & { wallet: string }) | null>(null);
+  const [gasWalletLow, setGasWalletLow] = useState<{ wallet: string; celo: number; level: "low" | "empty" } | null>(null);
   const [reports, setReports] = useState(0);
   const [pendingBiz, setPendingBiz] = useState(0);
   const [eventReview, setEventReview] = useState(0);
@@ -128,7 +129,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { if (alive && d && typeof d.payoutsLeft === "number") setGas(d); })
         .catch(() => {});
-    const loadAll = () => { loadSuggestions(); loadReports(); loadBusinesses(); loadEvents(); loadAon(); loadGas(); };
+    // Our own gas server's wallet: when it runs out, Alchemy has to pay instead.
+    const loadGasWallet = () =>
+      fetch("/api/admin/gas?low=1", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (alive && d && "low" in d) setGasWalletLow(d.low); })
+        .catch(() => {});
+    const loadAll = () => { loadSuggestions(); loadReports(); loadBusinesses(); loadEvents(); loadAon(); loadGas(); loadGasWallet(); };
     loadAll();
     window.addEventListener("gd:landmarks-updated", loadSuggestions);
     window.addEventListener("gd:moderation-updated", loadReports);
@@ -349,6 +356,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Page content */}
       <main className="min-w-0 flex-1">
         {gas && (gas.level !== "ok" || gas.gLevel !== "ok") && <GasBanner gas={gas} />}
+        {gasWalletLow && (
+          <Link href="/admin/health" role="alert" className={clsx("mx-4 lg:mx-10 mt-4 rounded-2xl px-4 py-3.5 flex items-center gap-3 text-sm/[140%]", gasWalletLow.level === "empty" ? "bg-danger/10 text-danger" : "bg-[#FFF4E5] text-[#8A4B00]")}>
+            <Fuel className="w-5 h-5 shrink-0" strokeWidth={1.9} />
+            <span>
+              <span className="text-heading">{gasWalletLow.level === "empty" ? "The gas server's wallet is empty." : "The gas server's wallet is running low."}</span>{" "}
+              {gasWalletLow.celo} CELO left. {gasWalletLow.level === "empty" && "Alchemy is paying for now. "}Open Health to top it up.
+            </span>
+          </Link>
+        )}
         {children}
       </main>
     </div>

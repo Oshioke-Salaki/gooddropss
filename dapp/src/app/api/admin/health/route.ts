@@ -11,6 +11,8 @@ import { antispoofMode } from "@/lib/antispoof";
 import { GOOD_DROPS_BADGES_ADDRESS, GOOD_DROPS_BADGES_ABI } from "@/lib/contracts";
 import { normalizePk } from "@/lib/pk";
 import { readRewardGas } from "@/lib/rewardGasServer";
+import { gasWallet, readMode } from "@/lib/gasServer/config";
+import { lowBalance } from "@/lib/gasServer/status";
 
 export const runtime = "nodejs";
 
@@ -162,6 +164,20 @@ export async function GET() {
       });
     } catch {
       checks.push({ key: "gasFaucet", label: "Gas top-up faucet", status: "warn", detail: "Configured but balance check failed (RPC)." });
+    }
+  }
+
+  // ── Our gas server (details are in the card above the list) ───────────────
+  if (!gasWallet()) {
+    checks.push({ key: "gasServer", label: "Our gas server", status: "off", detail: "GAS_WALLET_PRIVATE_KEY unset. Alchemy pays for everyone." });
+  } else {
+    try {
+      const [mode, low] = await Promise.all([readMode(), lowBalance()]);
+      checks.push(mode.mode === "off"
+        ? { key: "gasServer", label: "Our gas server", status: "off", detail: "Switched off. Alchemy pays for everyone." }
+        : { key: "gasServer", label: "Our gas server", status: low ? (low.level === "empty" ? "error" : "warn") : "ok", detail: low ? `${low.celo} CELO left in the gas wallet.` : "On, with enough CELO." });
+    } catch {
+      checks.push({ key: "gasServer", label: "Our gas server", status: "warn", detail: "Couldn't check it. Alchemy pays whenever it can't be reached." });
     }
   }
 

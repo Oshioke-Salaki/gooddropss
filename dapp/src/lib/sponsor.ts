@@ -27,12 +27,12 @@
 
 import type { Magic } from "magic-sdk";
 import type { SmartAccountExtension } from "@magic-ext/smart-account";
-import {
-  decodeErrorResult, decodeEventLog, encodeFunctionData, parseAbi,
-  type Abi, type Address, type Hex, type TransactionReceipt,
-} from "viem";
+import { encodeFunctionData, parseAbi, type Abi, type Address, type Hex } from "viem";
 import { publicClient } from "@/lib/publicClient";
-import { GOOD_DROPS_ABI, ERC20_ABI } from "@/lib/contracts";
+import { ENTRY_POINT, ENTRY_POINT_ABI } from "@/lib/gas/entryPoint";
+import { CallRevertedError, decodeRevert, userOpIn } from "@/lib/gas/outcome";
+import { loadPending } from "@/lib/gas/pending";
+import { ownGasOn } from "@/lib/gas/switch";
 import { decideCalls, classify } from "@/lib/sponsorPolicy";
 import { partnerByConnector } from "@/lib/partner";
 import { tagCalldata } from "@/lib/attribution";
@@ -58,16 +58,8 @@ function keyFor(connectorId: string | undefined): string | null {
 export const SPONSOR_CONFIGURED =
   !!API_KEY && !!POLICY_ID && !!MAGIC_KEY && process.env.NEXT_PUBLIC_SPONSOR_DISABLED !== "1";
 
-/** ERC-4337 EntryPoint v0.7, which Alchemy's bundler uses on Celo. */
-export const ENTRY_POINT: Address = "0x0000000071727De22E5E9d8BAf0edAc6f37da032";
-const ENTRY_POINT_EVENTS = parseAbi([
-  "event UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)",
-  "event UserOperationRevertReason(bytes32 indexed userOpHash, address indexed sender, uint256 nonce, bytes revertReason)",
-]);
-const USER_OP_EVENT = ENTRY_POINT_EVENTS[0];
-
-/** Errors the user's call can revert with, for readable messages. */
-const REVERT_ABI = [...GOOD_DROPS_ABI, ...ERC20_ABI].filter((x) => x.type === "error") as Abi;
+export { ENTRY_POINT, CallRevertedError };
+const USER_OP_EVENT = ENTRY_POINT_ABI[2];
 
 const SEND_TIMEOUT_MS  = 45_000;  // Magic + bundler normally take 3–15s; claim proofs live 90s
 const LANDED_WAIT_MS   = 15_000;  // after a throw, how long we look for the op on-chain
@@ -156,11 +148,31 @@ function tripBreaker(key: string = MAGIC_KEY) {
  */
 export async function canSponsor(address: string | undefined, connectorId: string | undefined): Promise<boolean> {
   const key = keyFor(connectorId);
-  if (!SPONSOR_CONFIGURED || !address || !key || breakerOpen(key)) return false;
+  if (!SPONSOR_CONFIGURED || !address || !key) return false;
+  // Either way of paying will do: Alchemy, or our own gas server where it's on.
+  if (breakerOpen(key) && !(await ownGasOn(address))) return false;
   return (await magicSessionAddress(key)) === address.toLowerCase();
 }
 
 export type SponsoredCall = { to: Address; data: Hex; value?: bigint };
+
+const toInner = (calls: SponsoredCall[]) => calls.map((c) => ({ target: c.to, value: c.value ?? 0n, data: c.data }));
+
+/**
+ * Before any new action from this wallet, however it's paid for: is an earlier
+ * one through our gas server still unresolved? Returns its hash if it was this
+ * same action and it worked; null when the way is clear (nearly always, at no cost).
+ */
+export async function settleEarlier(sender: Address, calls: SponsoredCall[]): Promise<Hex | null> {
+  if (!loadPending(sender)) return null;
+  const own = await loadOwnGas();
+  if (!own) throw new Error("Your last action is still going through. Give it a few seconds, then try again.");
+  return own.settleFirst(sender, toInner(calls));
+}
+
+// Our own gas server's side of the browser, loaded only when it's used.
+const loadOwnGas = () =>
+  Promise.all([import("@/lib/gas/ownGas"), import("@/lib/gas/wallet")]).then(([a, b]) => ({ ...a, magicSigner: b.magicSigner }), () => null);
 
 // GoodDollar identity, read in the browser (the server helper pulls in Redis).
 const IDENTITY: Address = "0xC361A6E67822a0EDc17D899227dd9FC50BD62F42";
@@ -186,7 +198,7 @@ async function isVerifiedClient(address: Address): Promise<boolean> {
  * identity read is skipped for calls that could never be sponsored anyway.
  */
 export async function policyAllows(sender: Address, calls: SponsoredCall[]): Promise<boolean> {
-  const inner = calls.map((c) => ({ target: c.to, value: c.value ?? 0n, data: c.data }));
+  const inner = toInner(calls);
   if (inner.some((c) => classify(c) === null)) return false;
   return decideCalls(inner, await isVerifiedClient(sender)).ok;
 }
@@ -208,19 +220,6 @@ export function toCall(p: WriteParams): SponsoredCall {
   };
 }
 
-/** Thrown when the user's call itself reverted; never retried another way. */
-export class CallRevertedError extends Error {
-  constructor(public readonly revert: { name: string; reason?: string } | null) {
-    // "error: Name()" is what friendlyClaimError reads first.
-    super(
-      revert?.reason ? `Execution reverted: ${revert.reason}`
-      : revert ? `Execution reverted with error: ${revert.name}()`
-      : "Execution reverted.",
-    );
-    this.name = "CallRevertedError";
-  }
-}
-
 /** Thrown when sponsorship didn't happen and nothing landed: safe to fall back. */
 export class SponsorUnavailableError extends Error {
   constructor(public readonly reason: string) {
@@ -232,32 +231,6 @@ export class SponsorUnavailableError extends Error {
 /** Why a sponsored send was refused, without the API key its URL carries. */
 export function sponsorReason(e: unknown): string {
   return (e instanceof Error ? e.message : String(e)).replace(/(\/v2\/)[\w-]+/g, "$1…");
-}
-
-function decodeRevert(data: Hex | undefined): { name: string; reason?: string } | null {
-  if (!data || data === "0x") return null;
-  try {
-    const d = decodeErrorResult({ abi: REVERT_ABI, data });
-    // Plain require("...") strings decode as Error(string).
-    if (d.errorName === "Error" && typeof d.args?.[0] === "string") return { name: "Error", reason: d.args[0] };
-    return { name: d.errorName };
-  } catch { return null; }
-}
-
-/** The user op for `sender` in this receipt, if any. */
-function userOpIn(receipt: TransactionReceipt, sender: string) {
-  let event: { success: boolean; userOpHash: Hex } | null = null;
-  let revert: Hex | undefined;
-  for (const log of receipt.logs) {
-    if (log.address.toLowerCase() !== ENTRY_POINT.toLowerCase()) continue;
-    try {
-      const d = decodeEventLog({ abi: ENTRY_POINT_EVENTS, data: log.data, topics: log.topics });
-      if ((d.args.sender as string).toLowerCase() !== sender) continue;
-      if (d.eventName === "UserOperationEvent") event = { success: d.args.success, userOpHash: d.args.userOpHash };
-      else revert = d.args.revertReason;
-    } catch { /* another EntryPoint event */ }
-  }
-  return event ? { ...event, revert } : null;
 }
 
 /** Look on-chain for a user op from `sender` mined at or after `fromBlock`. */
@@ -300,6 +273,19 @@ export async function sendSponsored(
   try { m = await getSponsorMagic(key); } catch { throw new SponsorUnavailableError("magic unavailable"); }
   if (!m) throw new SponsorUnavailableError("not configured");
   const who = sender.toLowerCase();
+
+  // Our own gas server first, where it's switched on for this wallet. It only
+  // hands over to Alchemy when it's certain nothing was sent.
+  const own = (await ownGasOn(sender)) ? await loadOwnGas() : null;
+  if (own) {
+    try { return await own.sendOwn(sender, toInner(calls), own.magicSigner(m), simulate); }
+    catch (e) {
+      if (!(e instanceof own.NotSentError)) throw e;
+      if (e.why === "limit") throw new SponsorUnavailableError("daily limit"); // the same limit applies there
+    }
+  }
+  if (breakerOpen(key!)) throw new SponsorUnavailableError("paused");
+
   // +1: the op can't be in a block that already exists, and an earlier step's op
   // (the approve before a createDrop) may be in this one.
   let fromBlock: bigint;

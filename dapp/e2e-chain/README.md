@@ -30,3 +30,19 @@ Takes about 3 minutes. Magic and Alchemy are stood in for: the test signs the
 user operation itself and lands it through the real EntryPoint. Only a live
 send proves their servers, so run `node scripts/check-attribution.mjs` after a
 deploy.
+
+## Our own gas server
+
+`gasServer.test.ts` runs the app's real sending code against the real route and
+server: every action we pay for, attacks, and each thing that can break, checking
+that one tap never makes two drops or two sends. It needs no env file.
+
+It's long, so run parts side by side, each on its own port:
+
+`FORK_PORT=8551 npx vitest run --config vitest.chain.config.ts e2e-chain/gasServer.test.ts -t "every action we pay for"`
+
+The other parts: `"attacks|many people"` and `"things break"`. Magic's signing is
+stood in for, so its real wallets still need a live test.
+
+The storage rules also run on a real Redis:
+`GAS_TEST_REDIS_PORT=6399 npx vitest run src/lib/gasServer/store.test.ts`

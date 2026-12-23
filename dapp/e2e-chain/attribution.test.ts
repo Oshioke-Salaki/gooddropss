@@ -65,7 +65,7 @@ import {
 import { ATTRIBUTION_CODE, ATTRIBUTION_SUFFIX } from "@/lib/attribution";
 import { celoWallet } from "@/lib/celoWallet";
 import { signClaimProof } from "@/lib/claimProof";
-import { FLOW_COUNCIL, FLOW_COUNCIL_ABI, FLOW_RECIPIENT, ballotFor, toBallot } from "@/lib/flowstate";
+import { FLOW_COUNCIL, FLOW_COUNCIL_ABI, ballotFor, toBallot } from "@/lib/flowstate";
 import { CASH_OUT_PAID_EVENT, GOODCASH_ROUTER, TRANSFER_AND_CALL_ABI, encodeOrderData } from "@/lib/goodcash";
 import { makeClaimSDK, makeIdentitySDK } from "@/lib/goodSdk";
 import { ENTRY_POINT, __test as sponsorTest } from "@/lib/sponsor";
@@ -73,6 +73,7 @@ import { decide } from "@/lib/sponsorPolicy";
 import { SeederChain } from "@/lib/alwaysOn/seeder";
 import { useSponsoredWrite } from "@/lib/useSponsoredWrite";
 import { useTaggedWrite } from "@/lib/useTaggedWrite";
+import { giveToken, giveVotes } from "./fork";
 import { IDENTITY_LINK_ABI } from "@/lib/walletLink";
 
 const ID = "0xC361A6E67822a0EDc17D899227dd9FC50BD62F42" as const;
@@ -256,7 +257,7 @@ async function upgrade(who: Address) {
 const roots: Address[] = [];      // verified wallets with nothing linked yet
 const people: Address[] = [];     // recent players
 let funder: Address;
-const PEOPLE = 10; // one per newPerson() below
+const PEOPLE = 11; // one per newPerson() below
 
 /** A new wallet belonging to a verified person, holding G$ and (optionally) CELO. */
 async function newPerson(celoWei = parseEther("10")) {
@@ -400,17 +401,10 @@ describe("people's wallets", () => {
     const n = app.asked.length;
     await expect(claim()).rejects.toThrow("not enough celo for gas"); // no dollars either: stopped as before
     expect(app.asked.length).toBe(n);
-    // Give it dollars by impersonating a holder: any wallet among recent players may have some.
-    for (const a of people) {
-      const bal = await pub.readContract({ address: USDT, abi: ERC20_ABI, functionName: "balanceOf", args: [a] }) as bigint;
-      if (bal < 200_000n) continue;
-      await as(a, async (w) => ok(await w.writeContract({ account: a, chain: celo, address: USDT, abi: ERC20_ABI, functionName: "transfer", args: [app.address, 200_000n] })));
-      await claim().catch(() => {}); // the fork can't charge fees in dollars; what matters is that the wallet was asked
-      expect(app.asked.length).toBe(n + 1);
-      expect(app.asked[n].data!.endsWith(ATTRIBUTION_SUFFIX.slice(2))).toBe(true);
-      return;
-    }
-    throw new Error("no dollar holder found among recent players");
+    await giveToken(test, USDT, app.address, 200_000n);
+    await claim().catch(() => {}); // the fork can't charge fees in dollars; what matters is that the wallet was asked
+    expect(app.asked.length).toBe(n + 1);
+    expect(app.asked[n].data!.endsWith(ATTRIBUTION_SUFFIX.slice(2))).toBe(true);
   });
 
   it("cash out from a wallet that approves one step at a time", async () => {
@@ -510,22 +504,14 @@ describe("other sends", () => {
   });
 
   it("a Flow State vote", async () => {
-    for (const a of people) {
-      const [voter, votes] = await Promise.all([
-        pub.readContract({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "getVoter", args: [a] }),
-        pub.readContract({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "getVotes", args: [a] }).catch(() => []),
-      ]);
-      const b = toBallot(voter, votes);
-      if (!b.isVoter || b.available <= 0) continue;
-      await test.impersonateAccount({ address: a });
-      await test.setBalance({ address: a, value: parseEther("10") });
-      const app = await signIn(a, { id: "injected" });
-      await tagged(await app.writeContractAsync({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "vote", args: [ballotFor(b)] }));
-      const after = await pub.readContract({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "getVotes", args: [a] });
-      expect(after.find((v) => v.recipient.toLowerCase() === FLOW_RECIPIENT.toLowerCase())?.amount).toBe(BigInt(b.forUs + b.available));
-      return;
-    }
-    throw new Error("no voter with free votes among recent players");
+    const key = await newPerson();
+    await giveVotes(test, h.RPC, key.address, 10n);
+    const read = async () => toBallot(
+      await pub.readContract({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "getVoter", args: [key.address] }),
+      await pub.readContract({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "getVotes", args: [key.address] }));
+    const app = await signIn(key, { id: "injected" });
+    await tagged(await app.writeContractAsync({ address: FLOW_COUNCIL, abi: FLOW_COUNCIL_ABI, functionName: "vote", args: [ballotFor(await read())] }));
+    expect(await read()).toMatchObject({ forUs: 10, available: 0 });
   });
 
   it("the server's wallets: badges, rewards, Always On drops", async () => {

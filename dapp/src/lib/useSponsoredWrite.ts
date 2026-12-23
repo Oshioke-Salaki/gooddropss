@@ -9,7 +9,7 @@ import { track } from "@/lib/analytics";
 import { isMagicConnector } from "@/lib/partner";
 import { useTaggedWrite } from "@/lib/useTaggedWrite";
 import {
-  canSponsor, policyAllows, sendSponsored, toCall, SponsorUnavailableError, type WriteParams,
+  canSponsor, policyAllows, sendSponsored, settleEarlier, toCall, SponsorUnavailableError, type WriteParams,
 } from "@/lib/sponsor";
 
 export type WriteOptions = {
@@ -58,6 +58,10 @@ export function useSponsoredWrite() {
     };
 
     const call = toCall(p);
+    if (address && isMagicConnector(connectorId)) {
+      const done = await settleEarlier(address as Address, [call]);
+      if (done) return done;
+    }
     const [canS, allowed] = address
       ? await Promise.all([canSponsor(address, connectorId), policyAllows(address as Address, [call])])
       : [false, false];
@@ -96,6 +100,10 @@ export function useSponsoredWrite() {
   const writeBatchAsync = useCallback(async (steps: WriteParams[], opts?: WriteOptions): Promise<Hex[]> => {
     const calls = steps.map(toCall);
     let refused = false;
+    if (address && isMagicConnector(connectorId)) {
+      const done = await settleEarlier(address as Address, calls);
+      if (done) return [done];
+    }
     if (address && (await canSponsor(address, connectorId)) && (await policyAllows(address as Address, calls))) {
       try {
         const hash = await sendSponsored(address as Address, calls, () =>

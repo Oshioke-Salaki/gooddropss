@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import { RefreshCw, Activity } from "lucide-react";
+import { GasServerCard } from "@/components/admin/GasServerCard";
 import { AdminPage, Button, Card, EmptyState, Hint, RowsSkeleton, SectionTitle, Stat, Tag } from "@/components/admin/ui";
 
 type Level = "ok" | "warn" | "error" | "off";
@@ -61,6 +62,7 @@ export default function AdminHealthPage() {
         </Button>
       }
     >
+      <GasServerCard />
       <Hint text={err} tone="bad" className="mb-3" />
 
       {loading && !data ? (

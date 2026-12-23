@@ -46,6 +46,15 @@ export function extractErrorText(raw: unknown): string {
   return parts.join(" · ");
 }
 
+/**
+ * An email wallet's send whose end we don't know (lib/gas/ownGas, lib/sponsor): "this" one may
+ * still run, or an "earlier" one is in the way and this one was never sent.
+ */
+export function unfinishedSend(e: unknown): "this" | "earlier" | null {
+  const m = e instanceof Error ? e.message : String(e ?? "");
+  return /this is taking longer than usual|sent but hasn't confirmed yet/i.test(m) ? "this" : /your last action (is still going|went) through/i.test(m) ? "earlier" : null;
+}
+
 export function friendlyClaimError(raw: unknown): FriendlyError {
   const text = extractErrorText(raw);
   const m = text.toLowerCase();
@@ -53,6 +62,13 @@ export function friendlyClaimError(raw: unknown): FriendlyError {
   // User simply dismissed the wallet prompt — not an error worth showing.
   if (/user rejected|user denied|rejected the request|denied transaction|action_rejected|request rejected|user cancell?ed|cancell?ed by user/.test(m))
     return { message: "", terminal: false, kind: "rejected" };
+
+  // It may still go through (lib/gas/ownGas, lib/sponsor). Never say "try again"
+  // here: that's how the same G$ gets sent twice.
+  const going = /(this is taking longer than usual\. check your activity before trying again\.|your last action is still going through\. give it a few seconds, then try again\.|your last action went through after all\. check your activity before trying again\.)/i.exec(text);
+  if (going) return { message: going[1], terminal: false, kind: "network" };
+  if (/sent but hasn't confirmed yet/.test(m))
+    return { message: "This is taking longer than usual. Check your activity before trying again.", terminal: false, kind: "network" };
 
   // An event drop before its event starts (from /api/claim-proof). The server's
   // sentence names the event, so show it as-is.
