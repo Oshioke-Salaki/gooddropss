@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Lightbulb, Flag, Tag, Store, Medal, Repeat, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX, ClipboardList, Smartphone, PartyPopper,
+  Lightbulb, Flag, Tag, Store, Medal, Repeat, ChartColumn, Banknote, Gift, HeartPulse, Map, LogOut, Equal, X, CalendarDays, Fuel, Copy, Check, Wallet, UserX, UserSearch, ClipboardList, Smartphone, PartyPopper,
   ChevronDown, PanelLeftClose, PanelLeftOpen,
   type LucideIcon,
 } from "lucide-react";
@@ -32,6 +32,7 @@ const HOME: NavItem = { href: "/admin/analytics", label: "Analytics", Icon: Char
 const GROUPS: NavGroup[] = [
   { id: "money", label: "Money", items: [
     { href: "/admin/cashouts", label: "Money in & out", Icon: Banknote, ownerOnly: true },
+    { href: "/admin/player-money", label: "Player check", Icon: UserSearch, ownerOnly: true },
   ] },
   { id: "map", label: "Map", items: [
     { href: "/admin/suggestions", label: "Suggestions", Icon: Lightbulb, badge: "suggestions" },

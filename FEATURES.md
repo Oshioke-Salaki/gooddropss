@@ -1767,3 +1767,18 @@ Code: `lib/compScoring` (`shopDays`, `basePoints`, tested), `lib/competitionV2` 
 - A pause also covers the person's referral account.
 - Someone let through because the chain didn't answer isn't remembered as verified.
 - Race settings can't be saved on top of a failed read (`lib/competitionConfig.test.ts`).
+
+## 43. Player check (admin)
+
+`/admin/player-money`, under Money, for the owner wallet only (it shows cash-outs). Before sending a player more G$, paste their address or @username and see what they did with the last G$ the team sent.
+
+- **The answer first:** one of "Using it", "One person finds them", "Using some of it", "Spent at shops", "Sitting on it", "Moved it out" or "Too early to tell" (under a day old). The rules are in `lib/playerMoney/trail` (`verdictFor`, tested). Drops they took back don't count as hidden. A player's own G$ counts as spent first (`oursLeft`), so cashing out their own winnings never counts against them.
+- **The proof:** wallet balance, where G$ went since, drops they hid and who found them, everything the team sent, and recent activity. "Check from here" judges an earlier transfer, or one from someone else. All of a person's linked wallets count as one, and moves between them are ignored.
+- **Worth a second look:** when one person finds most of their drops, when the two find each other's drops, when finders send G$ back, and drops made for one person.
+- **Ask Claude:** runs only when the button is pressed. Claude gets amounts, times and "Person A", never a wallet, username, shop or clue. Its answer is kept for a day unless the player's activity changes; at most 100 questions a day.
+
+**Kept light.** Drops, names and linked wallets come from data the app already holds. Only G$ transfers are read from the chain: one shared list of what the team sent (30 days the first time), and the player's own transfers from their last top-up. Both are saved (`gd:pm:*`), so later checks read only new blocks. If any read fails, nothing is shown, because a history with holes could make an honest player look bad.
+
+"The team" means the admin wallets in `lib/admins`. G$ from the reward wallet counts as the player's own prize.
+
+Code: `lib/playerMoney/*` (transfers, trail, report, ask), `lib/ownerOnly`, `components/admin/PlayerMoney*`, `components/admin/OwnerGate`, `app/api/admin/player-money/*`.

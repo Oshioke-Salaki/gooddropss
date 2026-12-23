@@ -27,6 +27,9 @@ const ADMIN_SET = new Set<string>([
   ...ENV_ADMINS,
 ]);
 
+/** Every admin wallet, lowercase: the wallets the team sends players G$ from. */
+export const ADMIN_ADDRESSES: readonly string[] = [...ADMIN_SET];
+
 export function isAdminAddress(address?: string | null): boolean {
   if (!address) return false;
   return ADMIN_SET.has(address.toLowerCase());

@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAdminAuthed } from "@/lib/adminAuth";
 import { getRedis } from "@/lib/redis";
-import { isOwnerAddress } from "@/lib/admins";
-import { sessionAddress } from "@/lib/walletSession";
+import { ownerOnly } from "@/lib/ownerOnly";
 import { cashOutHealth, cashOutPaused, connectWebhook, gcConfig, setCashOutPaused, store, totals } from "@/lib/goodcashServer";
 import { topUpEnabled, topUpTotals } from "@/lib/topupServer";
 import { keyMode, topUpKey } from "@/lib/topup";
@@ -15,7 +13,7 @@ const WEBHOOK_URL = "https://www.gooddrops.xyz/api/goodcash/webhook";
 // cashed out, in G$ and in naira at the time of each cash out), money added with naira
 // (GoodCash top-ups), plus a health check.
 export async function GET(req: NextRequest) {
-  const denied = await ownerOnly();
+  const denied = await ownerOnly("Only the owner wallet can see withdrawals.");
   if (denied) return denied;
   const cfg = gcConfig();
   const s = store();
@@ -40,7 +38,7 @@ export async function GET(req: NextRequest) {
 // POST /api/admin/cashouts { action: "connect-webhook" } → register our webhook
 // with GoodCash using the server's own key; the signing secret never leaves the server.
 export async function POST(req: NextRequest) {
-  const denied = await ownerOnly();
+  const denied = await ownerOnly("Only the owner wallet can see withdrawals.");
   if (denied) return denied;
   const body = await req.json().catch(() => ({}));
   // Pause or resume withdrawals (GoodCash maintenance). Ones already under way finish either way.
@@ -69,17 +67,4 @@ async function withUsernames<R extends { wallet: string; root: string }>(rows: R
   } catch {
     return rows.map((r) => ({ ...r, username: null }));
   }
-}
-
-/**
- * Withdrawals are the owner's alone: the admin password AND a wallet session
- * (one signature, kept 30 days) for the owner wallet. Another admin's browser
- * gets a 403 even with the password.
- */
-async function ownerOnly(): Promise<NextResponse | null> {
-  if (!(await isAdminAuthed())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const redis = getRedis();
-  const who = redis ? await sessionAddress(redis) : null;
-  if (!isOwnerAddress(who)) return NextResponse.json({ error: "Only the owner wallet can see withdrawals.", code: "owner_only" }, { status: 403 });
-  return null;
 }
