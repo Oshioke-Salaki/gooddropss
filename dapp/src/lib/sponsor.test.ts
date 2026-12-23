@@ -146,6 +146,17 @@ describe("canSponsor", () => {
     expect(await s.canSponsor("0x000000000000000000000000000000000000bEEF", "magic")).toBe(false);
   });
 
+  it("follows someone who switches email accounts, without waiting for the old answer to expire", async () => {
+    const other = "0x3081c863b29cB55C18c17eB9030c18E6dC326304", first = magicState.address;
+    const s = await load();
+    expect(await s.canSponsor(first, "magic")).toBe(true);
+    try {
+      magicState.address = other;
+      expect(await s.canSponsor(other, "magic")).toBe(true);
+      expect(await s.canSponsor(first, "magic")).toBe(false);
+    } finally { magicState.address = first; }
+  });
+
   it("skips when our Magic session is signed out", async () => {
     magicState.loggedIn = false;
     const s = await load();

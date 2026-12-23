@@ -96,9 +96,10 @@ async function getSponsorMagic(key: string | null): Promise<Magic<[SmartAccountE
 // connected address must still match, and a failed send falls back safely.
 const sessionCache = new Map<string, { at: number; address: string | null }>();
 const sessionLookup = new Map<string, Promise<string | null>>();
-function magicSessionAddress(key: string): Promise<string | null> {
+function magicSessionAddress(key: string, expected: string): Promise<string | null> {
   const hit = sessionCache.get(key);
-  if (hit && Date.now() - hit.at < 5 * 60_000) return Promise.resolve(hit.address);
+  // Only a match is reused: anyone else may have just switched accounts.
+  if (hit?.address === expected && Date.now() - hit.at < 5 * 60_000) return Promise.resolve(hit.address);
   // Every component using the hook asks at once on mount; share one lookup.
   let p = sessionLookup.get(key);
   if (!p) {
@@ -152,7 +153,8 @@ export async function canSponsor(address: string | undefined, connectorId: strin
   if (!SPONSOR_CONFIGURED || !address || !key) return false;
   // Either way of paying will do: Alchemy, or our own gas server where it's on.
   if (breakerOpen(key) && !(await ownGasOn(address))) return false;
-  return (await magicSessionAddress(key)) === address.toLowerCase();
+  const who = address.toLowerCase();
+  return (await magicSessionAddress(key, who)) === who;
 }
 
 export type SponsoredCall = { to: Address; data: Hex; value?: bigint };
