@@ -83,9 +83,9 @@ export const resendCall = (o: Pick<ResendOrder, "payTo" | "amountMicro">) => ({
 /** The payout partner keeps up to two cents of a dollar per order. */
 const PARTNER_FEE_MICRO = 20_000;
 
-/** Whole naira the bank should get for this much, after fees. Rounded down. */
-export function estimateNaira(micro: bigint, nairaPerDollar: number, feePercent: number): number {
-  const dollars = Math.max(0, Number(micro) - PARTNER_FEE_MICRO) / 1e6 / (1 + feePercent / 100);
+/** Whole naira the bank should get for this much. GoodCash charges nothing to send again. Rounded down. */
+export function estimateNaira(micro: bigint, nairaPerDollar: number): number {
+  const dollars = Math.max(0, Number(micro) - PARTNER_FEE_MICRO) / 1e6;
   const n = Math.floor(dollars * nairaPerDollar);
   return Number.isFinite(n) ? n : 0;
 }

@@ -28,6 +28,7 @@ vi.mock("@/lib/goodcashServer", async (o) => {
     hincrby: async (_k: string, f: string) => { if (f === "count") h.counted++; }, sadd: async () => {}, scard: async () => 0, lpush: async () => {}, lrange: async () => [], incr: async () => 1,
   };
   return { ...real, store: () => store, gcConfig: () => ({ key: "k", mode: "live" }), cashOutEnabled: () => true, cashOutPaused: async () => false,
+    banks: async () => ({ ok: true, data: [{ code: "OPAYNGPC", name: "OPay" }] }),
     gc: async (p: string) => ({ ok: true, status: 200, data: p.startsWith("/v1/limits") ? { feePercent: 1 } : p.startsWith("/v1/banks") ? { accountName: "ADA OKAFOR" } : { nairaPerDollar: 1430 } }) };
 });
 
@@ -70,7 +71,7 @@ describe("the check before signing", () => {
     ["about to close", { validUntil: new Date(Date.now() + 60_000).toISOString() }, "expired"], ["no closing time", { validUntil: "" }, "expired"],
   ])("refuses %s", (_n, change, why) => expect(resendProblem({ ...ok, ...change }, W, 5_575_147n)).toBe(why));
   it("reads dollars exactly", () => { expect(microFrom("5.575147")).toBe(5_575_147n); expect(microFrom("7")).toBe(7_000_000n); expect(microFrom("x")).toBe(0n); expect(microFrom(5)).toBe(0n); });
-  it("estimates naira, rounded down, never below zero", () => { expect(estimateNaira(5_575_147n, 1430, 1)).toBe(7865); expect(estimateNaira(10_000n, 1430, 1)).toBe(0); });
+  it("estimates naira, rounded down, never below zero", () => { expect(estimateNaira(5_575_147n, 1430)).toBe(7943); expect(estimateNaira(10_000n, 1430)).toBe(0); });
   it("shows a clearly lower amount before sending", () => { expect(droppedTooMuch(7865, 7860)).toBe(false); expect(droppedTooMuch(7865, 7600)).toBe(true); });
   it("never offers to pay again once a payment is seen, or for a status it doesn't know", () => {
     expect(resendStatus("initiated", false)).toBe("ready"); expect(resendStatus("initiated", true)).toBe("processing");
@@ -81,7 +82,7 @@ describe("the check before signing", () => {
 describe("finding it when the app opens", () => {
   it("costs no outside request when nothing came back", async () => { expect(await returnedFor(OTHER)).toEqual([]); expect(h.calls).toEqual([]); });
   it("offers it with the naira and the bank", async () => expect(await returnedFor(W.toUpperCase().replace("0X", "0x"))).toEqual([
-    { id: ID, state: "waiting", naira: 7865, maxMicro: "5575147", bankName: "Smartcash", accountLast4: "1234", accountName: "ADA O." }]));
+    { id: ID, state: "waiting", naira: 7943, maxMicro: "5575147", bankName: "Smartcash", accountLast4: "1234", accountName: "ADA O." }]));
   it("is noted from GoodCash's own news that it came back", async () => {
     h.hash.clear();
     await syncCashOut(s(), { id: ID, mode: "live", status: "refunded", wallet: W, amountG: "50589", createdAt: order.createdAt });
@@ -96,10 +97,14 @@ describe("finding it when the app opens", () => {
 });
 
 describe("sending it again", () => {
-  it("makes one payment, to the same bank, with the fee they're shown", async () => {
+  it("makes one payment, to the same bank, with no second fee", async () => {
     const r = await sendAgain(order);
     expect(r).toMatchObject({ ok: true, order: { id: AGAIN, payTo: BANK, amountMicro: "5570000", naira: 7860.5 } });
-    expect(posts()).toEqual([{ url: `https://api.goodcash.xyz/orders/${ID}/resend`, body: { wallet: W, feePercent: 1 } }]);
+    expect(posts()).toEqual([{ url: `https://api.goodcash.xyz/orders/${ID}/resend`, body: { wallet: W } }]);
+  });
+  it("names the bank, never its code", async () => {
+    (h.made as { bank: object }).bank = { institutionName: "OPAYNGPC", last4: "9", accountName: "A" };
+    expect(await sendAgain(order)).toMatchObject({ ok: true, order: { bankName: "OPay" } });
   });
   it("won't make a second one while the first is on its way", async () => {
     await sendAgain(order); h.logs = [{}];

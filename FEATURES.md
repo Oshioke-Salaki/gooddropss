@@ -1838,7 +1838,7 @@ When a bank can't take a withdrawal, GoodCash returns the money to the player's 
 
 **Who sees it:** only people whose GoodDrops withdrawal came back. We don't look for dollars in wallets, because they could have come from anywhere. When GoodCash reports a withdrawal as refunded, we save a note for that wallet; opening the app reads that one note.
 
-**How it works:** GoodCash's "send again" service (`/orders/:id/resend`) gives a one-time address, and the player's wallet pays it. This service isn't in GoodCash's partner documents. GoodCash charges its 1% again; GoodDrops doesn't. The smallest amount is about $0.52.
+**How it works:** GoodCash's "send again" service (`/orders/:id/resend`) gives a one-time address, and the player's wallet pays it. GoodCash confirmed on 24 Dec 2026 that we can use it and that it won't change without notice; `sendAgain()` and `cameBack()` are coming to their SDK. Neither GoodCash nor GoodDrops charges a fee the second time. The smallest amount is about $0.52.
 
 **Safety:**
 - The server checks for an earlier payment before it sets up another, and one person can only do one at a time.

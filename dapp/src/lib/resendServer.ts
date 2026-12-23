@@ -12,8 +12,8 @@
 import { decodeFunctionData, parseAbiItem, type Address } from "viem";
 import { publicClient } from "@/lib/publicClient";
 import {
-  clearReturned, countPaid, gc, gcConfig, getOrder, returnedOrders, store, withPersonLock,
-  type GcLimits, type OrderRecord, type Store,
+  banks, clearReturned, countPaid, gc, gcConfig, getOrder, returnedOrders, store, withPersonLock,
+  type OrderRecord, type Store,
 } from "@/lib/goodcashServer";
 import type { Quote } from "@/lib/goodcash";
 import { classify, type InnerCall } from "@/lib/sponsorPolicy";
@@ -104,10 +104,17 @@ const latestAgain = async (s: Store, rootId: string) => parse<Again>(await s.get
 // ── What the app asks ─────────────────────────────────────────────────────────
 
 const rate = () => memo("resend:rate", 5 * 60_000, async () => {
-  const [q, l] = await Promise.all([gc<Quote>("/v1/quote?amountG=100000"), gc<GcLimits>("/v1/limits")]);
-  if (!q.ok || !l.ok) throw new Error("no rate");
-  return { nairaPerDollar: q.data.nairaPerDollar, feePercent: l.data.feePercent };
+  const q = await gc<Quote>("/v1/quote?amountG=100000");
+  if (!q.ok) throw new Error("no rate");
+  return q.data.nairaPerDollar;
 });
+
+/** GoodCash sometimes names a bank by its code ("OPAYNGPC"): show the name people know. */
+async function bankLabel(said: string | undefined): Promise<string> {
+  if (!said) return "your bank";
+  const list = await banks().catch(() => null);
+  return (list?.ok ? list.data.find((b) => b.code === said)?.name : undefined) ?? said;
+}
 
 /** This wallet's withdrawals still to be finished. One small read when there are none. */
 export async function returnedFor(wallet: string): Promise<ReturnedView[]> {
@@ -138,12 +145,11 @@ async function one(s: Store, wallet: string, id: string, notedAt: number): Promi
     return null;
   }
   const max = microFrom(i.data.available);
-  const { nairaPerDollar, feePercent } = await rate();
-  const naira = estimateNaira(max, nairaPerDollar, feePercent);
+  const naira = estimateNaira(max, await rate());
   if (naira <= 0) return null;
   return {
     id, state: "waiting", naira, maxMicro: max.toString(),
-    bankName: i.data.bank?.institutionName ?? "your bank", accountLast4: i.data.bank?.last4 ?? "", accountName: i.data.bank?.accountName ?? "",
+    bankName: await bankLabel(i.data.bank?.institutionName), accountLast4: i.data.bank?.last4 ?? "", accountName: i.data.bank?.accountName ?? "",
   };
 }
 
@@ -168,16 +174,16 @@ export async function sendAgain(o: OrderRecord, recipient?: { bankCode: string; 
       if (st === "paid") return no(409, "paid", "This withdrawal has already been paid to your bank.");
       if (st === "processing") return no(409, "moving", "This money is already on its way to your bank.");
     }
-    const [i, limits, block] = await Promise.all([
-      info(o.id, o.wallet), gc<GcLimits>("/v1/limits"), publicClient.getBlockNumber().catch(() => null),
+    const [i, block] = await Promise.all([
+      info(o.id, o.wallet), publicClient.getBlockNumber().catch(() => null),
     ]);
-    if (!i.ok || !limits.ok || block === null) return no(503, "unavailable", BUSY);
+    if (!i.ok || block === null) return no(503, "unavailable", BUSY);
     if (!i.data.canResend) {
       return i.data.reason === "already_sent" ? no(409, "moving", "This money is already on its way to your bank.")
         : no(409, i.data.reason ?? "unavailable", "There's nothing left to send for this withdrawal.");
     }
     const r = await call<Made>(`/orders/${o.id}/resend`, {
-      wallet: o.wallet, feePercent: limits.data.feePercent,
+      wallet: o.wallet, // no feePercent: GoodCash agreed to charge nothing the second time (24 Dec 2026)
       ...(recipient ? { recipient: { institution: recipient.bankCode, accountIdentifier: recipient.accountNumber, accountName: recipient.accountName } } : {}),
     });
     if (!r.ok) {
@@ -189,7 +195,7 @@ export async function sendAgain(o: OrderRecord, recipient?: { bankCode: string; 
     const order: ResendOrder = {
       id: String(m.orderId ?? ""), payTo: String(m.receiveAddress ?? ""), amountMicro: String(m.payAmountAtomic ?? ""),
       naira: Number.isFinite(naira) ? naira : 0, validUntil: String(m.validUntil ?? ""),
-      bankName: m.bank?.institutionName ?? "your bank", accountLast4: m.bank?.last4 ?? "", accountName: m.bank?.accountName ?? "",
+      bankName: await bankLabel(m.bank?.institutionName), accountLast4: m.bank?.last4 ?? "", accountName: m.bank?.accountName ?? "",
     };
     const available = microFrom(i.data.available), most = mostItCouldBe(o);
     const bad = !order.id || order.naira <= 0 ? "shape" : resendProblem(order, o.wallet, most !== null && most < available ? most : available);
