@@ -11,6 +11,7 @@ import {
 import { BrandMark } from "@/components/BrandMark";
 import { VerificationModal } from "@/components/VerificationModal";
 import { useVerification } from "@/hooks/useVerification";
+import { useWatchVerified } from "@/hooks/useWatchVerified";
 import { useTaggedWrite } from "@/lib/useTaggedWrite";
 import { publicClient } from "@/lib/publicClient";
 import { readIdentityStatus, IDENTITY_ADDRESS, type IdentityStatus } from "@/lib/identity";
@@ -258,6 +259,8 @@ export function SwitchFlow() {
   const oldIsLinkedChild = !!oldInfo?.linkedTo;
   const canLink = idState === "verified" && !oldIsLinkedChild;
   const needsRenew = idState === "lapsed" && !oldIsLinkedChild;
+  // The scan may finish in another tab or app: notice it ourselves.
+  useWatchVerified(needsRenew ? oldAddr : null, () => { if (oldAddr) void loadOld(oldAddr); });
   const sameWallet = !!emailAcct && !!oldAddr && emailAcct.address === oldAddr;
   const alreadyLinked = !!emailInfo && !!oldAddr && emailInfo.linkedTo === oldAddr;
   const emailLinkedElsewhere = !!emailInfo?.linkedTo && emailInfo.linkedTo !== oldAddr;
@@ -603,14 +606,13 @@ export function SwitchFlow() {
                 GoodDollar asks for a quick face scan every few months, and this wallet is due. Only an active verification
                 can be linked. It&apos;s free and takes about a minute.
               </p>
+              {step2Done ? <div className="mt-4"><Note tone="ok">This wallet is verified again.</Note></div> : (<>
               <button type="button" onClick={() => { reloadAfterVerify.current = true; verify.setIsVerifying(true); }}
                 className="mt-4 h-12 w-full rounded-full bg-brand text-white text-base/none cursor-pointer motion-safe:transition-colors hover:bg-brand/90">
                 Renew with a face scan
               </button>
-              <button type="button" onClick={() => oldAddr && loadOld(oldAddr)}
-                className="mt-3 w-full h-11 rounded-full border border-line bg-white text-sm/none text-heading cursor-pointer hover:bg-surface flex items-center justify-center gap-2">
-                <RefreshCw className="w-4 h-4" strokeWidth={2} /> I&apos;ve done it, check again
-              </button>
+              <p className="mt-3 text-center text-sm/[145%] text-nav-muted">This page carries on by itself once your scan is done.</p>
+              </>)}
             </Step>
           )}
 

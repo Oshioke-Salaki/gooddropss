@@ -1848,3 +1848,9 @@ When a bank can't take a withdrawal, GoodCash returns the money to the player's 
 - Paused players can't use it.
 
 Code: `lib/resend` (rules), `lib/resendServer`, `app/api/cashout/returned`, `app/api/cashout/[id]/again`, `hooks/useFinishWithdrawal`, `components/cashout/FinishWithdrawal*`. Tests: `lib/resend.test.ts`.
+
+## 47. Verification pages carry on by themselves
+
+On `/renew` and in the renewal step of `/switch-to-email`, nobody has to tell us they've done their face scan. While the wallet isn't verified, the page checks every 5 seconds (only while it's on screen) and at once when they come back to it. As soon as the wallet is verified, the switch page opens the next step and the renew page takes them back to GoodDrops. A wallet that's already verified when it connects goes straight through.
+
+Code: `lib/watchVerified` (with tests), `hooks/useWatchVerified`.

@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import { celo } from "viem/chains";
-import { ArrowRight, Loader2, RefreshCw, Wallet } from "lucide-react";
+import { ArrowRight, Loader2, Wallet } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { VerificationModal } from "@/components/VerificationModal";
 import { useVerification } from "@/hooks/useVerification";
+import { useWatchVerified } from "@/hooks/useWatchVerified";
 import { publicClient } from "@/lib/publicClient";
 import { readIdentityStatus, type IdentityStatus } from "@/lib/identity";
 import { readLinkedRoot, isUserCancel } from "@/lib/walletLink";
@@ -131,6 +132,8 @@ export function RenewFlow() {
   const done = state === "verified";
   const blocked = state === "blacklisted";
   const step1Done = ready && !blocked;
+  // The scan may finish in another tab or app: notice it ourselves.
+  useWatchVerified(step1Done && !done ? oldAddr : null, () => { if (oldAddr) void loadOld(oldAddr); });
 
   // Once renewed, refresh what GoodDrops remembers about both wallets, so the
   // email account counts as verified straight away (rankings, claims, profile).
@@ -173,6 +176,17 @@ export function RenewFlow() {
       router.push("/");
     }
   }
+
+  // Verified: straight back to the app, nothing to tap. Only when we know which
+  // email account they came for; otherwise the button below is theirs to use.
+  const letThrough = done && !!account && !!root;
+  const leave = useRef(backToApp);
+  useEffect(() => { leave.current = backToApp; });
+  useEffect(() => {
+    if (!letThrough) return;
+    const t = window.setTimeout(() => void leave.current(), 1500); // long enough to see it worked
+    return () => window.clearTimeout(t);
+  }, [letThrough]);
 
   return (
     <div className="min-h-dvh bg-surface font-sans">
@@ -275,10 +289,7 @@ export function RenewFlow() {
                   className="mt-4 h-12 w-full rounded-full bg-brand text-white text-base/none cursor-pointer motion-safe:transition-colors hover:bg-brand/90">
                   Start the face scan
                 </button>
-                <button type="button" onClick={() => oldAddr && loadOld(oldAddr)}
-                  className="mt-3 w-full h-11 rounded-full border border-line bg-white text-sm/none text-heading cursor-pointer hover:bg-surface flex items-center justify-center gap-2">
-                  <RefreshCw className="w-4 h-4" strokeWidth={2} /> I&apos;ve done it, check again
-                </button>
+                <p className="mt-3 text-center text-sm/[145%] text-nav-muted">This page carries on by itself once your scan is done.</p>
               </>
             )}
           </Step>
@@ -289,8 +300,8 @@ export function RenewFlow() {
             <Card>
               <p className="text-xl/[125%] text-heading">You&apos;re all set</p>
               <p className="mt-3 text-sm/[150%] text-nav-muted">
-                Your verification is active again. Go back to GoodDrops and carry on with your email account.
-                It can take a few minutes for everything to catch up.
+                {letThrough ? "Your verification is active. Taking you back to GoodDrops…"
+                  : "Your verification is active. Go back to GoodDrops and carry on with your email account."}
               </p>
               <button type="button" onClick={backToApp} disabled={leaving}
                 className="mt-5 h-12 w-full rounded-full bg-brand text-white text-base/none flex items-center justify-center gap-2 cursor-pointer
