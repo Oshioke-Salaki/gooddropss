@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useProfiles } from "@/hooks/useProfile";
 import {
-  Trophy, Gift, Star, UserPlus, Coins, MapPin, Target, Network,
+  Trophy, Gift, Star, UserPlus, Coins, MapPin, Target, Network, Store,
 } from "lucide-react";
 import { ordinal } from "@/app/leaderboard/components/RankBadge";
 import { Skeleton } from "@/app/leaderboard/components/Skeleton";
@@ -354,6 +355,28 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                     </Chip>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* Shop points: easy to miss inside "How to play", so they get their own place */}
+            {shopOn && phase !== "ended" && !onBreak && (
+              <div className="rounded-2xl bg-surface p-4 flex flex-col gap-y-3">
+                <div className="flex items-start gap-3">
+                  <span className="w-10 h-10 shrink-0 rounded-full bg-white flex items-center justify-center text-brand">
+                    <Store className="w-5 h-5" strokeWidth={1.75} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-base/[130%] text-heading">Buy from a shop, get {plural(shopDayPts)}</p>
+                    <p className="text-sm/[150%] text-nav-muted mt-1">
+                      Pay a shop on GoodDrops at least <span className="text-heading">{shopMinG.toLocaleString()} G$</span> and
+                      you get {plural(shopDayPts)} for that day, up to <span className="text-heading">{plural(shopDayPts * shopMaxDays)}</span> this
+                      race. Tap a shop on the map, go there and pay from the app.
+                    </p>
+                  </div>
+                </div>
+                <Link href="/" className="self-start h-10 px-4 rounded-full bg-white border border-line text-sm/none text-heading inline-flex items-center hover:bg-nav-controls motion-safe:transition-colors">
+                  Find a shop on the map
+                </Link>
               </div>
             )}
 

@@ -1757,7 +1757,7 @@ Paying a shop on GoodDrops with G$ earns a few points in the points race. It's k
 - **The rule:** each day you pay a live shop at least 50 G$ is 1 point, up to 5 points a race. Several payments or several shops on the same day still make 1 point.
 - **What doesn't count:** paying your own shop, from any of your wallets. Payments to suspended, rejected or pending shops don't count either. Payments come from the till's record (`lib/spotPaymentStore`), which only keeps payments read from the chain and made by a person.
 - **Settings:** points a day, the smallest payment and the most days are set on `/admin/competition` (`shopDayPoints`, `shopMinWei`, `shopMaxDays` on the race config). 0 points turns it off, and races before race 2 score exactly as before.
-- **On the board:** "How to play" adds a "Pay at a shop" step when it's on. A player's details show their shop points, and your own card shows your shop days. Shop points count toward your base score, so your team bonus includes them too.
+- **On the board:** a "Buy from a shop" box with a link to the map shows while the race is on or coming up, and "How to play" adds a "Pay at a shop" step when it's on. A player's details show their shop points, and your own card shows your shop days. Shop points count toward your base score, so your team bonus includes them too.
 
 Code: `lib/compScoring` (`shopDays`, `basePoints`, tested), `lib/competitionV2` (reads the payments), `app/competition/PointsBoard.tsx`.
 
