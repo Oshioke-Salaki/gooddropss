@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { COMP_DEFAULT, type CompConfig } from "./competition";
-import { basePoints, circleWeigher, dropPoints, isBigDrop, networkBonus, scoringWeights, shopDays, type NetworkInput, type ShopPayment } from "./compScoring";
+import { basePoints, circleWeigher, dropPoints, isBigDrop, networkBonus, scoringWeights, shopDays, showCircleTip, type NetworkInput, type ShopPayment } from "./compScoring";
 
 const G = 10n ** 18n;
 const w = scoringWeights(COMP_DEFAULT);
@@ -148,6 +148,15 @@ describe("closed-circle rule", () => {
   });
   it("drop points scale by each claimer's weight", () => {
     expect(dropPoints([{ big: true, weight: 0.5 }, { big: false, weight: 0 }, { big: false }], w)).toBe(2);
+  });
+});
+
+describe("the 'meet new people' tip", () => {
+  it("shows only when the rule takes a real share of someone's points", () => {
+    expect(showCircleTip(6, 8)).toBe(true);
+    expect(showCircleTip(0, 8)).toBe(false);
+    expect(showCircleTip(0.5, 1)).toBe(false); // a big share, but under a point
+    expect(showCircleTip(3, 300)).toBe(false); // 3 points of 300 is noise
   });
 });
 

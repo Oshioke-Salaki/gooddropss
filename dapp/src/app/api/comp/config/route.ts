@@ -131,7 +131,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json(await setCompConfig(redis, patch));
+  try { return NextResponse.json(await setCompConfig(redis, patch)); }
+  catch { return NextResponse.json({ error: "Couldn't save just now. Nothing was changed. Try again." }, { status: 503 }); }
 }
 
 function bad(field: string) {

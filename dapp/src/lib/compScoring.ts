@@ -94,7 +94,7 @@ export const CIRCLE_MIN_PEOPLE = 5;
 
 /**
  * The closed-circle rule. `contacts` holds, for each person, everyone they
- * dropped for or claimed from this season. For a pair (a, b), overlap is the
+ * dropped for or claimed from this season and in the month before it. For a pair (a, b), overlap is the
  * share of their combined circle (leaving out the two of them) that both know.
  *
  *   weight = 1                               when overlap ≤ full
@@ -193,6 +193,15 @@ export function networkBonus(n: NetworkInput, w: ScoringWeights): NetworkResult 
     add(p2, node, (isNew ? w.l2New : w.l2Old) * b, isNew);
   }
   return { depth, downline, fresh };
+}
+
+/**
+ * Is the closed-circle rule touching someone enough to tell them? Only when it
+ * takes at least 3 points and a tenth of what they'd have: smaller cuts come
+ * and go as people play, and mentioning them only worries honest players.
+ */
+export function showCircleTip(cut: number, base: number): boolean {
+  return cut >= 3 && cut >= 0.1 * (base + cut);
 }
 
 /** Two decimals, the way scores are shown and ranked. */

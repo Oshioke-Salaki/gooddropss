@@ -87,18 +87,27 @@ export function tierPrizeG(cfg: CompConfig, rank: number): number {
 
 const CONFIG_KEY = "gd:comp:config";
 
+async function readCompConfig(redis: Redis): Promise<CompConfig> {
+  const stored = await redis.get<Partial<CompConfig>>(CONFIG_KEY);
+  return stored ? { ...COMP_DEFAULT, ...stored } : COMP_DEFAULT;
+}
+
+/** The last config this instance read, so a storage blip never shows an old race. */
+let lastConfig: CompConfig | null = null;
+
 export async function getCompConfig(redis: Redis): Promise<CompConfig> {
   try {
-    const stored = await redis.get<Partial<CompConfig>>(CONFIG_KEY);
-    return stored ? { ...COMP_DEFAULT, ...stored } : COMP_DEFAULT;
+    return (lastConfig = await readCompConfig(redis));
   } catch {
-    return COMP_DEFAULT;
+    return lastConfig ?? COMP_DEFAULT;
   }
 }
 
 export async function setCompConfig(redis: Redis, patch: Partial<CompConfig>): Promise<CompConfig> {
-  const next = { ...(await getCompConfig(redis)), ...patch };
+  // Read strictly: saving on top of a fallback would replace the live race.
+  const next = { ...(await readCompConfig(redis)), ...patch };
   await redis.set(CONFIG_KEY, next);
+  lastConfig = next;
   return next;
 }
 

@@ -14,6 +14,7 @@ import {
   type Phase, type BoardEntry,
 } from "./shared";
 import { pointsRaceFor } from "@/lib/seasonLineup";
+import { showCircleTip } from "@/lib/compScoring";
 
 interface ClaimerRef { root: string; username: string | null; referred: boolean; gG: number; big?: boolean }
 interface Participant {
@@ -229,10 +230,16 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
         <Chip tone="surface">{fmtScore(p.claimPts ?? p.claims)} claim pts</Chip>
         <Chip tone="surface">{fmtScore(p.refs * weight)} referral pts</Chip>
         {(p.shopPts ?? 0) > 0 && <Chip tone="surface">{fmtScore(p.shopPts!)} shop pts</Chip>}
-        {(p.circleCut ?? 0) > 0 && <Chip tone="surface">−{fmtScore(p.circleCut!)} closed circle</Chip>}
         {p.depth > 0 && <Chip tone="surface">+{fmtScore(p.depth)} team · {p.downline}{p.depthFresh ? ` · ${fmtScore(p.depthFresh)} from this season` : ""}</Chip>}
         {p.prizeG > 0 && <Chip tone="brand" icon={<Gift strokeWidth={2} />}>In the money · {p.prizeG.toLocaleString()} G$</Chip>}
       </div>
+      {/* Only the player themselves sees this, and only when it matters. */}
+      {!showPast && p.root === you?.root && showCircleTip(p.circleCut ?? 0, p.base) && (
+        <p className="text-sm/[150%] text-nav-muted">
+          <span className="text-heading">Want more points?</span> You and your friends mostly play with each other, so those
+          drops and claims count for less. Drop for and claim from new people too, and they count for more.
+        </p>
+      )}
       <div>
         <p className="text-sm/none text-nav-muted mb-3">Claimed their drops · {p.claimers.length}</p>
         <div className="flex flex-wrap gap-2">
@@ -380,8 +387,8 @@ export function PointsBoard({ address, myLink, onSwitch, onSignIn, onPhase, runU
                     <li>Hide drops and find them for real, where you are.</li>
                     {circleOn && (
                       <li>
-                        A group that only drops for and claims from each other earns little from those drops and claims.
-                        Playing with the wider community always counts in full. If this touches your points, your details on the board show it.
+                        Play with your friends and the people you invite, and with new people too. Only a group that keeps
+                        to itself earns less from each other&apos;s drops and claims.
                       </li>
                     )}
                     <li>

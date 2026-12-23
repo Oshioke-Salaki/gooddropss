@@ -1760,3 +1760,10 @@ Paying a shop on GoodDrops with G$ earns a few points in the points race. It's k
 - **On the board:** "How to play" adds a "Pay at a shop" step when it's on. A player's details show their shop points, and your own card shows your shop days. Shop points count toward your base score, so your team bonus includes them too.
 
 Code: `lib/compScoring` (`shopDays`, `basePoints`, tested), `lib/competitionV2` (reads the payments), `app/competition/PointsBoard.tsx`.
+
+**Scoring safety, checked 23 Dec 2026**
+- The closed-circle rule also looks at who people played with in the 30 days before the race. In a race's first hours everyone shares the same few contacts, and honest players were losing points. Points still come only from the race itself.
+- A failed read of shop payments or of the paused list fails the whole board (the last good one is shown). It can never save a final board with points missing or a paused player on it.
+- A pause also covers the person's referral account.
+- Someone let through because the chain didn't answer isn't remembered as verified.
+- Race settings can't be saved on top of a failed read (`lib/competitionConfig.test.ts`).

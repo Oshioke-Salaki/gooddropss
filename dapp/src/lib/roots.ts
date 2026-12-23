@@ -37,9 +37,14 @@ interface KeysLite { identityRoot: (a: string) => string }
  * verified by the on-chain claim gate).
  */
 export async function filterVerified(roots: string[]): Promise<Set<string>> {
+  return (await checkVerified(roots)).ok;
+}
+
+/** As filterVerified, plus `confirmed`: only those the chain actually said are verified. */
+export async function checkVerified(roots: string[]): Promise<{ ok: Set<string>; confirmed: Set<string> }> {
   const uniq = [...new Set(roots.map((a) => a.toLowerCase()))];
-  const ok = new Set<string>();
-  if (uniq.length === 0) return ok;
+  const ok = new Set<string>(), confirmed = new Set<string>();
+  if (uniq.length === 0) return { ok, confirmed };
   try {
     const results = await publicClient.multicall({
       contracts: uniq.map((a) => ({
@@ -51,12 +56,12 @@ export async function filterVerified(roots: string[]): Promise<Set<string>> {
       const r = results[i];
       if (r.status !== "success") { ok.add(a); return; } // per-call failure → fail-open
       const root = (r.result as string).toLowerCase();
-      if (root && root !== ZERO) ok.add(a);
+      if (root && root !== ZERO) { ok.add(a); confirmed.add(a); }
     });
   } catch {
     uniq.forEach((a) => ok.add(a)); // total failure → fail-open
   }
-  return ok;
+  return { ok, confirmed };
 }
 
 export async function resolveRoots(addresses: string[]): Promise<Map<string, string>> {

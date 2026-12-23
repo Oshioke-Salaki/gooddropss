@@ -1,7 +1,6 @@
 import { fetchAllDrops } from "@/lib/subgraph";
-import { resolveRoots, filterVerified } from "@/lib/roots";
+import { resolveRoots, checkVerified } from "@/lib/roots";
 import { getRedis, keys } from "@/lib/redis";
-import { bannedRoots } from "@/lib/bans";
 import { DROP_STATUS } from "@/types";
 import type { CompConfig } from "@/lib/competition";
 import { scoringWeights, isBigDrop, dropPoints, basePoints, networkBonus, circleWeigher, round2, shopDays, type ShopPayment } from "@/lib/compScoring";
@@ -12,6 +11,13 @@ import type { SpotPayment } from "@/types";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 const ADDR_RE = /^0x[0-9a-f]{40}$/;
+/**
+ * The closed-circle rule looks at who people played with from this long before
+ * the race, not only during it. In a race's first hours a handful of players
+ * all share the same few contacts and would look like a closed group; with a
+ * month of history only real closed groups do. Points still come only from the race.
+ */
+const CIRCLE_HISTORY_SEC = 30 * 86_400;
 
 export interface ReachClaimer {
   root: string;        // a person who claimed your drop(s)
@@ -126,9 +132,11 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
 
   // ── Scoring set: in-window claims of drops worth ≥ minDrop ──
   const claimed = claimsAll.filter((d) => d.amount >= minWei);
-  // Shop payments only matter when the race gives points for them.
+  // Shop payments only matter when the race gives points for them. A failed read
+  // fails the whole board (the last good one is served), never a board without
+  // shop points: after the race that board would be saved for good.
   const shopPays = w.shopPoints > 0
-    ? (await shopPaymentsInWindow(redis, cfg).catch(() => [])).filter((x) => BigInt(x.p.amount) >= w.shopMinWei)
+    ? (await shopPaymentsInWindow(redis, cfg)).filter((x) => BigInt(x.p.amount) >= w.shopMinWei)
     : [];
   if (claimed.length === 0 && shopPays.length === 0 && (await redis.scard(keys.compReferrers(cfg.id))) === 0) return { entries: [], stats };
 
@@ -139,7 +147,12 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
     if (ADDR_RE.test(x.spotOwner)) addrs.add(x.spotOwner);
     if (ADDR_RE.test(x.spotWallet)) addrs.add(x.spotWallet);
   }
-  const roots = await resolveRoots([...addrs]);
+  // Claims from the month before the race, for the closed-circle rule only.
+  const earlier = w.circleFull === null ? [] : drops.filter((d) =>
+    d.status === DROP_STATUS.Claimed && d.claimer !== ZERO && d.amount >= minWei
+    && d.claimedAt >= cfg.startsAt - CIRCLE_HISTORY_SEC && d.claimedAt < cfg.startsAt);
+  const historyAddrs = earlier.flatMap((d) => [d.dropper.toLowerCase(), d.claimer.toLowerCase()]);
+  const roots = await resolveRoots([...addrs, ...historyAddrs]);
 
   // One person, one row. A GoodDollar root can change: when a verification lapses
   // and the wallet re-verifies on its own, it becomes a NEW root. Their referral
@@ -148,7 +161,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   // the new one, splitting them in two. Fold every root into the account it's
   // bound to, so it's all scored together. The binding is only ever written for
   // a referrer's own wallet and root, so this can't merge two different people.
-  const rawRoots = [...new Set([...addrs].map((a) => roots.get(a) ?? a))];
+  const rawRoots = [...new Set([...addrs, ...historyAddrs].map((a) => roots.get(a) ?? a))];
   const acctRaw = rawRoots.length ? await redis.mget<(string | null)[]>(...rawRoots.map((r) => keys.refAccount(r))) : [];
   const aliasOf = new Map<string, string>();
   rawRoots.forEach((r, i) => {
@@ -220,21 +233,26 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   // lapsed person's already-earned points are restored automatically on recompute —
   // no migration needed — and nobody unverified can slip in.
   const involvedArr = [...new Set([...candidates, ...parents, ...grandparents])];
-  const live = await filterVerified(involvedArr);
+  const { ok: live, confirmed } = await checkVerified(involvedArr);
   const seenKey = keys.compVerifiedSeen(cfg.id);
   const seenPrev = new Set<string>((await redis.smembers<string[]>(seenKey)) ?? []);
   const provenByClaim = claimerDroppers; // keys = roots that claimed in-window (on-chain proof)
   const verified = new Set<string>();
   for (const r of involvedArr) if (live.has(r) || seenPrev.has(r) || provenByClaim.has(r) || !!parentOf.get(r)) verified.add(r);
-  // Persist anyone newly proven verified so a later lapse can't erase their points.
-  const toPersist = [...new Set([...live, ...provenByClaim.keys()])].filter((r) => !seenPrev.has(r));
+  // Persist anyone newly PROVEN verified (not those let through because the chain
+  // didn't answer: that pass is for this read only) so a later lapse can't erase their points.
+  const toPersist = [...new Set([...confirmed, ...provenByClaim.keys()])].filter((r) => !seenPrev.has(r));
   if (toPersist.length) {
     try { await redis.sadd(seenKey, toPersist[0], ...toPersist.slice(1)); await redis.expire(seenKey, 60 * 60 * 24 * 120); } catch { /* best-effort */ }
   }
   // Paused players (proven GPS faking) are scored like everyone else so the
   // people who played with them keep every point, then left out of the ranking
   // below: they can never place or win.
-  const paused = await bannedRoots(redis);
+  // Read strictly: if the list can't be read, fail rather than rank a paused player.
+  const paused = new Set(((await redis.smembers<string[]>(keys.banned())) ?? []).map((r) => r.toLowerCase()));
+  // A pause is stored under the person's identity; their row may sit under their
+  // referral account instead, so cover that too.
+  for (const r of [...paused]) { const a = aliasOf.get(r); if (a) paused.add(a); }
   const verifiedCandidates = candidates.filter((c) => verified.has(c));
 
   // ── In-window referral counts — one pipelined round-trip ──
@@ -246,7 +264,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   if (refRoots.length) {
     const pipe = redis.pipeline();
     for (const r of refRoots) {
-      pipe.zrange(keys.referralCredited(r), cfg.startsAt, cfg.endsAt, { byScore: true, withScores: true });
+      pipe.zrange(keys.referralCredited(r), cfg.startsAt, cfg.endsAt - 1, { byScore: true, withScores: true });
     }
     const rows = await pipe.exec<(string | number)[][]>();
     refRoots.forEach((r, i) => {
@@ -262,6 +280,10 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   // Closed-circle rule: everyone each person dropped for or claimed from.
   const contacts = new Map<string, Set<string>>();
   for (const [dr, m] of dropperClaimers) for (const cl of m.keys()) { addTo(contacts, dr, cl); addTo(contacts, cl, dr); }
+  for (const d of earlier) {
+    const dr = rootOf(d.dropper), cl = rootOf(d.claimer);
+    if (dr !== cl) { addTo(contacts, dr, cl); addTo(contacts, cl, dr); }
+  }
   const circle = circleWeigher(contacts, w.circleFull);
 
   interface Base { reach: number; reachPts: number; bigReach: number; claims: number; claimPts: number; refs: number; shopDays: number; shopPts: number; base: number; circleCut: number; gDropped: number; dropsClaimed: number; claimers: ReachClaimer[] }
@@ -306,7 +328,7 @@ export async function computeScores(cfg: CompConfig): Promise<ScoreBoard> {
   }
   const net = networkBonus({
     base: new Map([...baseOf].map(([r, b]) => [r, b.base])),
-    parentOf, grandOf, verified,
+    parentOf, grandOf, verified, paused,
     joinedInWindow: (node) => { const t = joinedAt.get(node); return t !== undefined && inWin(t); },
   }, w);
   const depthOf = net.depth, downlineOf = net.downline;
