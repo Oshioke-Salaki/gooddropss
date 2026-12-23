@@ -6,19 +6,19 @@ import { isOwnerAddress } from "@/lib/admins";
 import { useWalletSession } from "@/hooks/useWalletSession";
 
 /**
- * Pages about players' money are the owner's alone. Other admins see a lock; the
- * owner confirms their wallet once (a 30-day session), because the server only
- * hands this data to a browser that has proven it holds the owner wallet.
+ * Pages about money are for the owner, or for the wallets `allow` names. Other
+ * admins see a lock; an allowed one confirms their wallet once (a 30-day session), because the server only
+ * hands this data to a browser that has proven it holds that wallet.
  */
-export function OwnerGate({ what, children }: { what: string; children: React.ReactNode }) {
+export function OwnerGate({ what, allow = isOwnerAddress, children }: { what: string; allow?: (address?: string | null) => boolean; children: React.ReactNode }) {
   const { address } = useAccount();
-  const owner = isOwnerAddress(address);
-  const { verified, checking, verify, verifying, error } = useWalletSession(owner ? address : undefined);
+  const allowed = allow(address);
+  const { verified, checking, verify, verifying, error } = useWalletSession(allowed ? address : undefined);
 
-  if (!owner) {
+  if (!allowed) {
     return (
-      <Notice icon={<Lock className="w-6 h-6" strokeWidth={1.75} />} title="Only the owner can see this"
-        body={`${what} is visible to the GoodDrops owner wallet only.`} />
+      <Notice icon={<Lock className="w-6 h-6" strokeWidth={1.75} />} title="This page is private"
+        body={`Your wallet can't open ${what}.`} />
     );
   }
   if (checking) return null;

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRedis } from "@/lib/redis";
-import { ownerOnly } from "@/lib/ownerOnly";
+import { isOwnerAddress } from "@/lib/admins";
+import { cashOutsWithout, topUpsWithout } from "@/lib/ownerPrivacy";
+import { moneyViewer, ownerOnly } from "@/lib/ownerOnly";
 import { cashOutHealth, cashOutPaused, connectWebhook, gcConfig, setCashOutPaused, store, totals } from "@/lib/goodcashServer";
 import { topUpEnabled, topUpTotals } from "@/lib/topupServer";
 import { keyMode, topUpKey } from "@/lib/topup";
@@ -13,17 +15,21 @@ const WEBHOOK_URL = "https://www.gooddrops.xyz/api/goodcash/webhook";
 // cashed out, in G$ and in naira at the time of each cash out), money added with naira
 // (GoodCash top-ups), plus a health check.
 export async function GET(req: NextRequest) {
-  const denied = await ownerOnly("Only the owner wallet can see withdrawals.");
-  if (denied) return denied;
+  const access = await moneyViewer();
+  if (access instanceof NextResponse) return access;
+  const mine = isOwnerAddress(access.viewer);
   const cfg = gcConfig();
   const s = store();
   if (!cfg || !s) return NextResponse.json({ configured: false });
   const all = new URL(req.url).searchParams.get("all") === "1";
-  const [t, health, paused, tu] = await Promise.all([totals(s, all ? 5000 : 50), cashOutHealth(), cashOutPaused(), topUpTotals(s, all ? 2000 : 50).catch((e) => {
+  const [allOut, health, paused, allIn] = await Promise.all([totals(s, all || !mine ? 5000 : 50), cashOutHealth(), cashOutPaused(), topUpTotals(s, all || !mine ? 2000 : 50).catch((e) => {
     // Top-up figures are extra: if they can't load, the withdrawal figures still must.
     console.error("[admin cashouts] top-ups", e);
     return { count: 0, naira: 0, people: 0, recent: [] };
   })]);
+  // The other admin gets everyone's money but the owner's: rows and totals both.
+  const t = mine ? allOut : cashOutsWithout(allOut, all ? 5000 : 50);
+  const tu = mine ? allIn : topUpsWithout(allIn, all ? 2000 : 50);
   const [recent, topUpRecent] = await Promise.all([withUsernames(t.recent), withUsernames(tu.recent.map((r) => ({ ...r, root: r.wallet })))]);
   // Add money (naira in): on only with our publishable key in the same mode as the secret key.
   const pk = topUpKey();
@@ -32,13 +38,13 @@ export async function GET(req: NextRequest) {
     enabled: topUpEnabled(),
     why: topUpEnabled() ? null : !pk ? "missing_key" : keyMode(pk) !== cfg.mode ? "mode_mismatch" : "off",
   };
-  return NextResponse.json({ configured: true, mode: cfg.mode, paused, ...t, recent, health, topUps }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ configured: true, canManage: mine, mode: cfg.mode, paused, ...t, recent, health, topUps }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 // POST /api/admin/cashouts { action: "connect-webhook" } → register our webhook
 // with GoodCash using the server's own key; the signing secret never leaves the server.
 export async function POST(req: NextRequest) {
-  const denied = await ownerOnly("Only the owner wallet can see withdrawals.");
+  const denied = await ownerOnly("Only the owner wallet can change this.");
   if (denied) return denied;
   const body = await req.json().catch(() => ({}));
   // Pause or resume withdrawals (GoodCash maintenance). Ones already under way finish either way.

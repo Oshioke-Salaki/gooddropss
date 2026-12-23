@@ -35,10 +35,19 @@ export function isAdminAddress(address?: string | null): boolean {
   return ADMIN_SET.has(address.toLowerCase());
 }
 
-// The owner: the only wallet that sees money-out pages (Withdrawals). The other
-// admins run the game; payouts and who cashed out stay with the owner alone.
+// The owner: sees everything on the Money pages and is the only one who can pause
+// withdrawals or connect GoodCash.
 export const OWNER_ADDRESS = "0xb2914810724fe2fb871960eb200dea427854b1c7";
 
 export function isOwnerAddress(address?: string | null): boolean {
   return !!address && address.toLowerCase() === OWNER_ADDRESS;
+}
+
+// The Money pages (Money in & out, Player check): the owner, and the admin who
+// sends players their G$. The owner's own money stays hidden from everyone but
+// the owner (lib/ownerPrivacy, and canLookUp in lib/ownerOnly).
+const MONEY_VIEWERS = new Set([OWNER_ADDRESS, "0xad0e3ffae25c836935a99289aaf2362ac7ad6584"]);
+
+export function canSeeMoney(address?: string | null): boolean {
+  return !!address && MONEY_VIEWERS.has(address.toLowerCase());
 }

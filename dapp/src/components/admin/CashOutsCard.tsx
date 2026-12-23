@@ -7,7 +7,7 @@ import { Button, Card, EmptyState, Hint, SectionTitle, Stat, Tag } from "./ui";
 import { loadMoney } from "./moneyData";
 
 interface Health { mode: "live" | "test"; partnerName: string | null; partnerFeePercent: number | null; webhookUrl: string | null; webhookReady: boolean }
-interface Data { configured: boolean; paused?: boolean; mode?: "live" | "test"; count?: number; g?: number; naira?: number; people?: number; health?: Health; error?: string }
+interface Data { configured: boolean; canManage?: boolean; paused?: boolean; mode?: "live" | "test"; count?: number; g?: number; naira?: number; people?: number; health?: Health; error?: string }
 
 const g = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 
@@ -81,16 +81,18 @@ export function CashOutsCard() {
                 <p className="text-sm/[145%] text-nav-muted mt-2">
                   {data.paused
                     ? "Players see \"Withdrawals are taking a short break\" and that their G$ is safe. Ones already under way still finish."
-                    : "Pause while GoodCash is upgrading. Players keep the button and see a calm note instead."}
+                    : !data.canManage ? "Players can withdraw to their bank." : "Pause while GoodCash is upgrading. Players keep the button and see a calm note instead."}
                 </p>
                 <Hint text={pauseErr} tone="bad" className="mt-2" />
               </div>
-              <Button variant={data.paused ? "primary" : "secondary"} busy={toggling} onClick={togglePause}>
-                {toggling ? "Saving…" : data.paused ? "Resume withdrawals" : "Pause withdrawals"}
-              </Button>
+              {data.canManage && (
+                <Button variant={data.paused ? "primary" : "secondary"} busy={toggling} onClick={togglePause}>
+                  {toggling ? "Saving…" : data.paused ? "Resume withdrawals" : "Pause withdrawals"}
+                </Button>
+              )}
             </div>
           )}
-          {h && (
+          {h && data?.canManage && (
             <div className="rounded-2xl border border-line p-4 mb-5 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2 text-sm/none text-heading">
@@ -113,7 +115,7 @@ export function CashOutsCard() {
             </div>
           )}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Stat fit className="col-span-2 lg:col-span-1" tone="accent" loading={loading} value={`${g(data?.g ?? 0)} G$`} label="Total withdrawn" />
+            <Stat fit className="col-span-2 lg:col-span-1" tone="accent" loading={loading} value={`${g(data?.g ?? 0)} G$`} label={data && !data.canManage ? "Withdrawn by players" : "Total withdrawn"} />
             <Stat fit className="col-span-2 lg:col-span-1" loading={loading} value={formatNaira(data?.naira ?? 0)} label="Naira paid out" />
             <Stat fit loading={loading} value={g(data?.count ?? 0)} label="Withdrawals" />
             <Stat fit loading={loading} value={g(data?.people ?? 0)} label="People" />
@@ -145,7 +147,7 @@ export function CashOutsSummary() {
         </Link>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Stat fit tone="accent" loading={loading} value={`${g(data?.g ?? 0)} G$`} label="Total withdrawn" />
+        <Stat fit tone="accent" loading={loading} value={`${g(data?.g ?? 0)} G$`} label={data && !data.canManage ? "Withdrawn by players" : "Total withdrawn"} />
         <Stat fit loading={loading} value={formatNaira(data?.naira ?? 0)} label="Naira paid out" />
         <Stat fit loading={loading} value={g(data?.count ?? 0)} label="Withdrawals" sub={data ? `${g(data.people ?? 0)} ${data.people === 1 ? "person" : "people"}` : undefined} />
       </div>

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ownerOnly } from "@/lib/ownerOnly";
+import { canLookUp, playerChecker } from "@/lib/ownerOnly";
 import { findPlayer, moneyReport, recentlySent } from "@/lib/playerMoney/report";
 import { getRedis } from "@/lib/redis";
 
@@ -11,8 +11,8 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
 // GET /api/admin/player-money              → players the team sent G$ to lately
 // GET /api/admin/player-money?who=&from=   → one player's money (`from`: judge this transfer instead of the last top-up)
 export async function GET(req: NextRequest) {
-  const denied = await ownerOnly("Only the owner wallet can check players' money.");
-  if (denied) return denied;
+  const access = await playerChecker();
+  if (access instanceof NextResponse) return access;
   const redis = getRedis();
   if (!redis) return NextResponse.json({ error: "Storage unavailable" }, { status: 503 });
   const q = new URL(req.url).searchParams;
@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
     if (!who) return NextResponse.json({ sent: await recentlySent(redis) }, { headers: NO_STORE });
     const address = await findPlayer(redis, who);
     if (!address) return NextResponse.json({ error: "No player found. Check the address or username." }, { status: 404 });
+    if (!(await canLookUp(access.viewer, address))) return NextResponse.json({ error: "The owner's own money is private." }, { status: 403 });
     return NextResponse.json(await moneyReport(redis, address, q.get("from")), { headers: NO_STORE });
   } catch (e) {
     console.error("[player-money]", e);

@@ -1770,7 +1770,9 @@ Code: `lib/compScoring` (`shopDays`, `basePoints`, tested), `lib/competitionV2` 
 
 ## 43. Player check (admin)
 
-`/admin/player-money`, under Money, for the owner wallet only (it shows cash-outs). Before sending a player more G$, paste their address or @username and see what they did with the last G$ the team sent.
+`/admin/player-money`, under Money, for the owner and the second admin wallet, which sends the top-ups (`canSeeMoney`). Only the owner can look up the owner, by any linked wallet (`canLookUp`), since their balance and totals would give away what they cashed out.
+
+**Money in & out for the second admin.** They see every player's money in and out, and totals that add up to exactly those rows. The owner's own money is taken out on the server (`lib/ownerPrivacy`, tested), so it never reaches their browser. Pausing withdrawals and connecting GoodCash stay with the owner. Before sending a player more G$, paste their address or @username and see what they did with the last G$ the team sent.
 
 - **The answer first:** one of "Using it", "One person finds them", "Using some of it", "Spent at shops", "Sitting on it", "Moved it out" or "Too early to tell" (under a day old). The rules are in `lib/playerMoney/trail` (`verdictFor`, tested). Drops they took back don't count as hidden. A player's own G$ counts as spent first (`oursLeft`), so cashing out their own winnings never counts against them.
 - **The proof:** wallet balance, where G$ went since, drops they hid and who found them, everything the team sent, and recent activity. "Check from here" judges an earlier transfer, or one from someone else. All of a person's linked wallets count as one, and moves between them are ignored.

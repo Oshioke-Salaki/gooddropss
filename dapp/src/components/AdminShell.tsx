@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { useAccount } from "wagmi";
-import { isOwnerAddress } from "@/lib/admins";
+import { canSeeMoney } from "@/lib/admins";
 import type { RewardFunds, RewardGas } from "@/lib/rewardGas";
 import type { Landmark, Spot } from "@/types";
 import { spotStatus } from "@/lib/spotStatus";
@@ -23,7 +23,7 @@ import { CountBadge } from "@/components/admin/ui";
 // wraps every /admin/* page after the password gate, so the whole console shares
 // one navigation surface and one background.
 type BadgeKey = "suggestions" | "reports" | "businesses" | "events" | "aon";
-interface NavItem { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey; ownerOnly?: boolean }
+interface NavItem { href: string; label: string; Icon: LucideIcon; badge?: BadgeKey; allow?: (address?: string | null) => boolean }
 interface NavGroup { id: string; label: string; items: NavItem[] }
 
 // Grouped by the job at hand, so 15 pages read as five short lists. Analytics
@@ -31,8 +31,8 @@ interface NavGroup { id: string; label: string; items: NavItem[] }
 const HOME: NavItem = { href: "/admin/analytics", label: "Analytics", Icon: ChartColumn };
 const GROUPS: NavGroup[] = [
   { id: "money", label: "Money", items: [
-    { href: "/admin/cashouts", label: "Money in & out", Icon: Banknote, ownerOnly: true },
-    { href: "/admin/player-money", label: "Player check", Icon: UserSearch, ownerOnly: true },
+    { href: "/admin/cashouts", label: "Money in & out", Icon: Banknote, allow: canSeeMoney },
+    { href: "/admin/player-money", label: "Player check", Icon: UserSearch, allow: canSeeMoney },
   ] },
   { id: "map", label: "Map", items: [
     { href: "/admin/suggestions", label: "Suggestions", Icon: Lightbulb, badge: "suggestions" },
@@ -71,7 +71,6 @@ const LINK_ACTIVE = "bg-nav-active-bg text-nav-active";
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { address } = useAccount();
-  const isOwner = isOwnerAddress(address);
   const [pending, setPending] = useState(0);
   const [gas, setGas] = useState<(RewardGas & RewardFunds & { wallet: string }) | null>(null);
   const [reports, setReports] = useState(0);
@@ -193,7 +192,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const visible = (items: NavItem[]) => items.filter((n) => !n.ownerOnly || isOwner);
+  const visible = (items: NavItem[]) => items.filter((n) => !n.allow || n.allow(address));
   const isActive = (href: string) => pathname.startsWith(href);
   const groups = GROUPS.map((g) => ({ ...g, items: visible(g.items) })).filter((g) => g.items.length > 0);
 
