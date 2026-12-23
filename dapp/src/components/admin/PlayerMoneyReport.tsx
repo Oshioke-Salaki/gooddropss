@@ -24,6 +24,7 @@ const day = (ts: number) => new Date(ts * 1000).toLocaleString("en-GB", { day: "
 export function PlayerMoneyReport({ report: r, busy, onPick }: { report: MoneyReport; busy: boolean; onPick: (id: string) => void }) {
   const s = r.since;
   const v = VERDICTS[s?.verdict ?? "none"];
+  const profile = `/hunter/${r.root}`;
   return (
     <>
       {r.paused && (
@@ -34,9 +35,16 @@ export function PlayerMoneyReport({ report: r, busy, onPick }: { report: MoneyRe
       )}
       <Card>
         <div className="flex items-center gap-3">
-          <ProfileAvatar address={r.root} size={48} username={r.username} />
+          <a href={profile} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden className="shrink-0">
+            <ProfileAvatar address={r.root} size={48} username={r.username} />
+          </a>
           <div className="min-w-0 flex-1">
-            <p className="text-lg/none text-heading truncate">{who(r.username, r.address)}</p>
+            <a href={profile} target="_blank" rel="noopener noreferrer" title="Open their profile in a new tab"
+              className="group flex items-center gap-1.5 w-fit max-w-full text-lg/none text-heading hover:text-brand transition-colors">
+              <span className="truncate py-1 -my-1 group-hover:underline underline-offset-4">{who(r.username, r.address)}</span>
+              <ArrowUpRight className="w-4 h-4 shrink-0 text-nav-muted group-hover:text-brand" strokeWidth={1.9} aria-hidden />
+              <span className="sr-only">(opens their profile in a new tab)</span>
+            </a>
             <p className="text-xs/[140%] text-nav-muted mt-1.5">{shortAddr(r.address)}{r.wallets > 1 ? `, ${r.wallets} linked wallets counted together` : ""}</p>
           </div>
           <div className="flex flex-col items-end gap-1.5">
