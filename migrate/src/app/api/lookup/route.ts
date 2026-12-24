@@ -11,14 +11,41 @@ function admin() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+// Slows down anyone trying lots of emails. Counted in memory, so each server
+// instance keeps its own tally. Generous, because phone networks share addresses.
+const MAX_TRIES = 30;
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_VISITORS = 10_000;
+const tries = new Map<string, number[]>();
+
+function tooManyTries(ip: string): boolean {
+  const now = Date.now();
+  const recent = (tries.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  const blocked = recent.length >= MAX_TRIES;
+  if (!blocked) recent.push(now);
+  // Re-inserting keeps active visitors at the end, so the oldest go first.
+  tries.delete(ip);
+  tries.set(ip, recent);
+  if (tries.size > MAX_VISITORS) tries.delete(tries.keys().next().value!);
+  return blocked;
+}
+
 // POST /api/lookup  { email }
 // Returns the legacy Focus-Pet account for this email so the UI knows which
 // wallet provider to present. Only privy/web3auth accounts can be migrated via
 // this email flow (minipay users hold self-custody wallets, no email).
 export async function POST(req: NextRequest) {
   try {
+    const ip = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    if (tooManyTries(ip)) {
+      return NextResponse.json(
+        { error: "Too many tries. Please wait a few minutes and try again." },
+        { status: 429, headers: { "Retry-After": "600" } },
+      );
+    }
+
     const { email } = await req.json();
-    if (!email || typeof email !== "string" || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    if (!email || typeof email !== "string" || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       return NextResponse.json({ error: "Enter a valid email" }, { status: 400 });
     }
 
@@ -28,8 +55,9 @@ export async function POST(req: NextRequest) {
     const { data, error } = await supabase
       .from("users")
       .select("email, auth_type, wallet_address")
-      .ilike("email", email.trim())
-      .limit(1)
+      // Exact match only: a pattern match would let % and _ find other people.
+      // Emails are stored in lowercase.
+      .eq("email", email.trim().toLowerCase())
       .maybeSingle();
 
     if (error) {
