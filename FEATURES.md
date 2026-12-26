@@ -1854,3 +1854,12 @@ Code: `lib/resend` (rules), `lib/resendServer`, `app/api/cashout/returned`, `app
 On `/renew` and in the renewal step of `/switch-to-email`, nobody has to tell us they've done their face scan. While the wallet isn't verified, the page checks every 5 seconds (only while it's on screen) and at once when they come back to it. As soon as the wallet is verified, the switch page opens the next step and the renew page takes them back to GoodDrops. A wallet that's already verified when it connects goes straight through.
 
 Code: `lib/watchVerified` (with tests), `hooks/useWatchVerified`.
+
+## 48. A second referral race
+
+600,000 G$ at 4,500 G$ a friend (133 paid referrals). It unlocks at 3 referrals and pays automatically, like the race before it, whose 700,000 G$ ran out early.
+
+- **Same dates as points race 2:** from 23 December, 9 am to the end of 3 January (Nigeria time). It was switched on after that start, so referrals made since points race 2 opened count in both. Older ones don't.
+- **Paused referrers aren't paid.** Their unpaid referrals take no slot and don't show on the board. If the pause list can't be read, nothing is paid until it can.
+
+Code: `lib/competitionReferral` (rule 5), `lib/seasonLineup`. Tests: `lib/competitionReferral.test.ts`.

@@ -15,7 +15,8 @@ describe("lineupStatus", () => {
     expect(lineupStatus(item("points"), now)).toEqual({ state: "live", text: "Race 1 · until 20 Dec" });
     expect(lineupStatus(item("feedback"), now)).toEqual({ state: "live", text: "until 21 Dec" });
     expect(lineupStatus(item("content"), now)).toEqual({ state: "live", text: "until 30 Dec" });
-    expect(lineupStatus(item("referrals"), now)).toEqual({ state: "live", text: "until 3 Jan" });
+    expect(lineupStatus(item("referrals"), now)).toEqual({ state: "live", text: "Race 1 · until 23 Dec" });
+    expect(lineupStatus(item("referrals"), at("2026-12-26T12:00:00Z"))).toEqual({ state: "live", text: "Race 2 · until 3 Jan" });
   });
   it("shows the short break between the two points races", () => {
     const now = at("2026-12-21T12:00:00Z");

@@ -33,9 +33,12 @@ export const LINEUP: LineupItem[] = [
     to: { tab: "points" },
   },
   {
-    id: "referrals", title: "Referral race", prize: "4,500 G$ a friend",
+    id: "referrals", title: "Referral races", prize: "4,500 G$ a friend",
     blurb: "With GoodCash. Unlocks at 3 friends, no limit, paid automatically.",
-    windows: [{ opens: OPEN, closes: wat(2027, 1, 4) - 1, label: "" }],
+    windows: [
+      { opens: OPEN, closes: wat(2026, 12, 23, 9) - 1, label: "Race 1" },
+      { opens: wat(2026, 12, 23, 9), closes: wat(2027, 1, 4) - 1, label: "Race 2" },
+    ],
     to: { tab: "referrals" },
   },
   {

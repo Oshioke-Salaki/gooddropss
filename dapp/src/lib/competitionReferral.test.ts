@@ -10,6 +10,7 @@ interface Fixture {
   credited: Record<string, [string, number][]>;
   /** "referrer|invitee" pairs already settled by a transfer */
   paidSlots?: string[];
+  paused?: string[];
 }
 
 let fixture: Fixture;
@@ -19,18 +20,20 @@ vi.mock("@/lib/redis", async (importOriginal) => {
   return {
     ...actual,
     getRedis: () => ({
-      smembers: async (key: string) =>
-        key.startsWith("gd:comp:ref:slots:") ? (fixture.paidSlots ?? []) : fixture.participants,
+      smembers: async (key: string) => {
+        if (key === actual.keys.banned()) return fixture.paused ?? [];
+        return key.startsWith("gd:comp:ref:slots:") ? (fixture.paidSlots ?? []) : fixture.participants;
+      },
       pipeline: () => {
-        const roots: string[] = [];
+        const roots: { root: string; from: number; to: number }[] = [];
         const api = {
-          zrange: (key: string) => {
-            roots.push(key.replace("gd:ref:credited:", ""));
+          zrange: (key: string, from: number, to: number) => {
+            roots.push({ root: key.replace("gd:ref:credited:", ""), from, to });
             return api;
           },
           exec: async () =>
-            roots.map((root) =>
-              (fixture.credited[root] ?? []).flatMap(([invitee, at]) => [invitee, at]),
+            roots.map(({ root, from, to }) =>
+              (fixture.credited[root] ?? []).filter(([, at]) => at >= from && at <= to).flatMap(([invitee, at]) => [invitee, at]),
             ),
         };
         return api;
@@ -168,5 +171,19 @@ describe("podium seasons", () => {
     };
     const board = await computeReferralBoard(podiumCfg);
     expect(board.entries.map((e) => e.root)).toEqual(["early", "late"]);
+  });
+});
+
+describe("paused referrers", () => {
+  it("take no slot and earn nothing", async () => {
+    fixture = { participants: ["alice", "bob"], credited: { alice: [["i1", 1], ["i2", 2]], bob: [["i3", 3], ["i4", 4]] }, paused: ["alice"] };
+    const board = await computeReferralBoard(cfg);
+    expect(board.entries.map((e) => e.root)).toEqual(["bob"]);
+    expect(earnedOf(board, "bob")).toBe(G(2));
+  });
+
+  it("keep what was already paid, so the pot still adds up", async () => {
+    fixture = { participants: ["alice"], credited: { alice: [["i1", 1], ["i2", 2]] }, paidSlots: ["alice|i1"], paused: ["alice"] };
+    expect((await computeReferralBoard(cfg)).stats.slotsUsed).toBe(1);
   });
 });

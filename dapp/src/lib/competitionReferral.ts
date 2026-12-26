@@ -40,6 +40,8 @@ export interface RefBoard { entries: RefEntry[]; stats: RefStats }
 //      payouts happen once at the end — fatal now that they go out continuously,
 //      because the displaced person has been paid and the pot would overspend.
 //      So "first come, first served" settles into "first PAID, first served".
+//   5. A paused referrer's unpaid referrals don't count: they take no slot and are
+//      never paid. If the pause list can't be read this throws, so nothing is paid.
 //
 // Cost: one SMEMBERS + one pipelined ZRANGE per participant. No per-user round
 // trips, no on-chain calls — this is cheap enough to serve behind a short CDN TTL.
@@ -55,7 +57,15 @@ export async function computeReferralBoard(cfg: RefCompConfig): Promise<RefBoard
   const redis = getRedis();
   if (!redis) return empty;
 
-  const participants = (await redis.smembers<string[]>(keys.compReferrers(cfg.id))) ?? [];
+  const [everyone, paidList, pausedList] = await Promise.all([
+    redis.smembers<string[]>(keys.compReferrers(cfg.id)),
+    redis.smembers<string[]>(keys.refPaidSlots(cfg.id)),
+    redis.smembers<string[]>(keys.banned()),
+  ]);
+  // Slots already settled by a real transfer. They're immovable (rule 4).
+  const paidSlots = new Set(paidList ?? []);
+  const paused = new Set((pausedList ?? []).map((r) => r.toLowerCase()));
+  const participants = everyone ?? [];
   if (participants.length === 0) return empty;
 
   // Each referrer's in-window invitees WITH their credit timestamps, in one batch.
@@ -77,6 +87,7 @@ export async function computeReferralBoard(cfg: RefCompConfig): Promise<RefBoard
       const invitee = String(flat[j]);
       const at = Number(flat[j + 1]);
       if (!Number.isFinite(at)) continue;
+      if (paused.has(referrer.toLowerCase()) && !paidSlots.has(`${referrer}|${invitee}`)) continue; // rule 5
       const row = { referrer, invitee, at };
       list.push(row);
       rows.push(row);
@@ -92,9 +103,6 @@ export async function computeReferralBoard(cfg: RefCompConfig): Promise<RefBoard
   // who never reaches the threshold shouldn't consume the pot.
   const unlocked = new Set<string>();
   for (const [root, list] of byReferrer) if (list.length >= cfg.threshold) unlocked.add(root);
-
-  // Slots already settled by a real transfer. They're immovable (rule 4).
-  const paidSlots = new Set((await redis.smembers<string[]>(keys.refPaidSlots(cfg.id))) ?? []);
 
   // First come, first served: oldest credit wins the slot. Ties break on invitee
   // root so the ordering is fully deterministic across runs.
