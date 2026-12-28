@@ -271,6 +271,12 @@ This is the rarest thing in crypto product development: **a user problem, a user
 
 ---
 
+## License
+
+The source code is open source under the [MIT License](LICENSE). The GoodDrops name, logo and artwork are not included: see [ASSETS.md](ASSETS.md).
+
+---
+
 ## Contact
 
 Built on GoodDollar. Powered by Celo.
