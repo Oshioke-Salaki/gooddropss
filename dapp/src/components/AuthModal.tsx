@@ -9,6 +9,7 @@ import { countValoraStep } from "@/lib/valoraClient";
 import { rememberValoraFailed, showOtherSignIns, valoraHasFailed } from "@/lib/valoraFallback";
 import { clearValoraPairingLink, useValoraPairingLink } from "@/components/ValoraDeepLink";
 import { PARTNERS, isMagicConnector, lastPartner, rememberLogin, type PartnerConfig } from "@/lib/partner";
+import { countPartnerStep } from "@/lib/partnerClient";
 import { track } from "@/lib/analytics";
 import { magicOf, type LazyMagicExtras } from "@/lib/lazyMagicConnector";
 import { AuthSheet } from "@/components/auth/AuthSheet";
@@ -340,8 +341,10 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
     if (!partner || !chosen || busy || !emailOk) return;
     setPartnerBusy(true);
     setErr("");
+    countPartnerStep(chosen.id, "started");
     const sdk = await magicOf<MagicSdk>(partner);
     if (!sdk?.auth?.loginWithEmailOTP) {
+      countPartnerStep(chosen.id, "failed");
       setPartnerBusy(false);
       setErr(`${chosen.name} sign-in is unavailable right now. Please use Google or email.`);
       return;
@@ -350,10 +353,13 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
       await sdk.auth.loginWithEmailOTP({ email: email.trim(), showUI: true });
       await connectAsync({ connector: partner, chainId: celo.id });
       track("sign_in_completed", { method: "partner" });
+      countPartnerStep(chosen.id, "signed_in");
       rememberLogin(`partner:${chosen.id}`);
       onClose();
     } catch (e) {
-      if (!isUserCancel(e)) {
+      const cancelled = isUserCancel(e);
+      countPartnerStep(chosen.id, cancelled ? "cancelled" : "failed");
+      if (!cancelled) {
         console.error("[auth] partner sign-in failed", e);
         setErr("That didn't work. Check the code and try again.");
       }
@@ -363,6 +369,7 @@ export function AuthModal({ open, onClose }: { open: boolean; onClose: () => voi
   }
 
   function openPartner(id: string) {
+    countPartnerStep(id, "tapped");
     setErr("");
     setPartnerId(id);
     setView("partner");

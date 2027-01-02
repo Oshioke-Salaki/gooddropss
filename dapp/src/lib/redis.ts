@@ -244,6 +244,11 @@ export const keys = {
   valoraFirst:       (via: string)    => `gd:valora:first:${via}`,
   valoraLast:        (via: string)    => `gd:valora:last:${via}`,
   valoraSteps:       (day: string)    => `gd:valora:steps:${day}`,
+  // Partners (lib/partnerStore): "<partner>:<via>:<wallet>" → first / last seen (s), and
+  // daily sign-in counters ("<partner>:<step>"). One key each, so a report is 2 + 7 reads.
+  partnerFirst:      ()               => `gd:partner:first`,
+  partnerLast:       ()               => `gd:partner:last`,
+  partnerSteps:      (day: string)    => `gd:partner:steps:${day}`,
   // NX cooldown: one Flow State voter claim in flight per wallet.
   flowClaimRl:       (address: string) => `gd:flow:claim:${address.toLowerCase()}`,
   // Wrapped (lib/wrapped/load): a person's year, its Claude-written words, and a daily cap on writing them.

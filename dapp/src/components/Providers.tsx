@@ -8,6 +8,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { AuthLoadingGate } from "@/components/AuthLoadingGate";
 import { ValoraDeepLink } from "@/components/ValoraDeepLink";
 import { ValoraRecorder } from "@/components/ValoraRecorder";
+import { PartnerRecorder } from "@/components/PartnerRecorder";
 import { ReferralCapture } from "@/components/ReferralCapture";
 import { ReferralAutoCredit } from "@/components/ReferralAutoCredit";
 import { BadgeCelebration } from "@/components/BadgeCelebration";
@@ -88,6 +89,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <AuthLoadingGate />
           <ValoraDeepLink />
           <ValoraRecorder />
+          <PartnerRecorder />
           <QueryCacheManager />
           <ChainGuard />
           <ReferralCapture />

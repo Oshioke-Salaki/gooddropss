@@ -126,3 +126,8 @@ export function lastPartner(): PartnerConfig | undefined {
     return undefined;
   } catch { return undefined; }
 }
+
+/** Has anyone signed in on this device before? The raw value, or null. */
+export function lastLogin(): string | null {
+  try { return localStorage.getItem(LAST_LOGIN_KEY); } catch { return null; }
+}

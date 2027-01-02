@@ -1863,3 +1863,19 @@ Code: `lib/watchVerified` (with tests), `hooks/useWatchVerified`.
 - **Paused referrers aren't paid.** Their unpaid referrals take no slot and don't show on the board. If the pause list can't be read, nothing is paid until it can.
 
 Code: `lib/competitionReferral` (rule 5), `lib/seasonLineup`. Tests: `lib/competitionReferral.test.ts`.
+
+## 49. Admin: Partners (who our partner apps bring us)
+
+`/admin/partners` (password-gated, read only) shows the people who come from GoodBuildIt, GoodCash and Moonshard, and what they do here. New partners added to `lib/partner` appear on their own.
+
+- **Who counts:** anyone signed in with "Continue with <partner>", and anyone who opened the partner's link and signed in another way. People are identity roots, so two wallets of one person count once.
+- **New to GoodDrops** means their first drop ever was with the partner's wallet (or after arriving through the link). It reads drop history, so it is right for people who joined before this page existed.
+- **Already played before** and **signed in but never played** are shown apart, with who came back on a second day, face checks, friends they've brought, and a 14-day chart.
+- **Someone who signed in before 2 January 2027** appears the next time they open GoodDrops.
+- **Signing in, 7 days:** taps, emails entered, successes, cancels and failures per partner. Three or more failures with no success shows a warning: their Magic dashboard probably doesn't allow our site.
+- **Partner link** (`gooddrops.xyz/?via=goodbuild`): opens that partner's sign-in for someone new on the device. It never changes how a returning player signs in.
+- **Copy an update to send:** totals only, no names or wallets.
+
+**Cost:** a wallet is noted at most once a day per device, in one storage round trip. The report is one round trip plus names, reuses the drops and identities the leaderboard already built, and is kept for a minute. Counts are unsigned, so nothing may ever pay out from them.
+
+Code: `lib/partnerStats` (the rules, tested), `lib/partnerStore`, `lib/partnerClient`, `components/PartnerRecorder`, `components/admin/PartnersBody`.
