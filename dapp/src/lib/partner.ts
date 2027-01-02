@@ -15,7 +15,7 @@
 //              Keeps the original connector id so signed-in sessions survive.
 //   GoodCash   built in (Dec 2026). Their publishable key is public by design;
 //              NEXT_PUBLIC_GOODCASH_SIGNIN=0 hides it without a code change.
-//   GoodBuild  built in (Dec 2026), goodbuildit.xyz. NEXT_PUBLIC_GOODBUILD_SIGNIN=0
+//   GoodBuildIt built in (Dec 2026), goodbuildit.xyz. NEXT_PUBLIC_GOODBUILD_SIGNIN=0
 //              hides it; sponsorship off until NEXT_PUBLIC_GOODBUILD_SPONSOR=1.
 
 export interface PartnerConfig {
@@ -77,7 +77,7 @@ function buildPartners(): PartnerConfig[] {
       id: "goodbuild",
       connectorId: `${PARTNER_PREFIX}-goodbuild`,
       key: GOODBUILD_KEY,
-      name: "GoodBuild",
+      name: "GoodBuildIt",
       url: "https://goodbuildit.xyz",
       logo: "/partners/goodbuild.png",
       verb: "use",

@@ -17,11 +17,12 @@ describe("partners", () => {
       ["goodbuild", "magic-partner-goodbuild"],
     ]);
     expect(p.partnerById("goodcash")?.verb).toBe("use");
+    expect(p.partnerById("goodbuild")?.name).toBe("GoodBuildIt");
     expect(p.partnerById("goodbuild")?.url).toBe("https://goodbuildit.xyz");
     expect(p.partnerById("goodbuild")?.sponsor).toBe(false);
   });
 
-  it("GoodCash and GoodBuild can each be switched off without a code change", async () => {
+  it("GoodCash and GoodBuildIt can each be switched off without a code change", async () => {
     let p = await load({ NEXT_PUBLIC_PARTNER_MAGIC_KEY: "", NEXT_PUBLIC_GOODCASH_SIGNIN: "0" });
     expect(p.PARTNERS.map((x) => x.id)).toEqual(["goodbuild"]);
     vi.unstubAllEnvs();
@@ -29,7 +30,7 @@ describe("partners", () => {
     expect(p.PARTNERS).toEqual([]);
   });
 
-  it("GoodBuild sponsorship is off until switched on", async () => {
+  it("GoodBuildIt sponsorship is off until switched on", async () => {
     const p = await load({ NEXT_PUBLIC_GOODBUILD_SPONSOR: "1" });
     expect(p.partnerById("goodbuild")?.sponsor).toBe(true);
   });
